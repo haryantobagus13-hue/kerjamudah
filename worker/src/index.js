@@ -26,9 +26,18 @@ async function handle(req,env){
   if(password.length<10||password.length>128)return fail("Kata sandi harus 10 sampai 128 karakter.");
   const passwordHash=await hashPassword(password);
   try{
-   const rows=await sql`INSERT INTO users(email,password_hash,full_name,phone,role) VALUES(${email},${passwordHash},${fullName},${phone||null},'member') RETURNING id,email,full_name,role`;
+   // Keep account and its profile atomic: either both rows are created, or neither is.
+   const rows=await sql`WITH new_user AS (
+    INSERT INTO users(email,password_hash,full_name,phone,role)
+    VALUES(${email},${passwordHash},${fullName},${phone||null},'member')
+    RETURNING id,email,full_name,role
+   ), new_profile AS (
+    INSERT INTO user_profiles(user_id)
+    SELECT id FROM new_user
+    RETURNING user_id
+   )
+   SELECT id,email,full_name,role FROM new_user`;
    const user=rows[0];
-   await sql`INSERT INTO user_profiles(user_id) VALUES(${user.id}) ON CONFLICT(user_id) DO NOTHING`;
    const token=await issueToken(user,env);return json({ok:true,data:{token,user}},201);
   }catch(err){if(String(err?.message||"").toLowerCase().includes("duplicate")||String(err?.message||"").includes("users_email_key"))return fail("Email sudah digunakan.",409);throw err}
  }
