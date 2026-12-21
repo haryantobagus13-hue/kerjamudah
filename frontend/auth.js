@@ -1,7 +1,12 @@
 const API_BASE = window.KERJAMUDAH_API_BASE || (location.hostname === "feat-profile-ui-foundation.kerjamudah.pages.dev" ? "https://kerjamudah-api-test.haryantobagus13.workers.dev" : "https://kerjamudah-api.haryantobagus13.workers.dev");
-const form = document.querySelector("#loginForm") || document.querySelector("#registerForm");
+const pageName = location.pathname.split("/").pop().toLowerCase();
+const kind = pageName === "register.html" ? "register" : "login";
+const expectedFormId = kind === "register" ? "registerForm" : "loginForm";
+const form = document.getElementById(expectedFormId);
 const statusEl = document.querySelector("#status");
-const kind = form?.id === "registerForm" ? "register" : "login";
+if (!form) {
+  if (statusEl) statusEl.textContent = "Formulir tidak cocok dengan halaman ini. Muat ulang halaman atau buka halaman masuk/daftar yang benar.";
+}
 const submitButton = form?.querySelector('button[type="submit"]');
 
 document.querySelectorAll("[data-toggle]").forEach((button) => {
