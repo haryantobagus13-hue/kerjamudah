@@ -9,6 +9,7 @@ const MAX_AVATAR_BYTES=5*1024*1024;
 const AVATAR_BUCKET="user-uploads";
 function storage(env){if(!env.AWS_ACCESS_KEY_ID||!env.AWS_SECRET_ACCESS_KEY||!env.AWS_ENDPOINT_URL_S3||!env.AWS_REGION)throw new Error("STORAGE_NOT_CONFIGURED");return new S3Client({region:env.AWS_REGION,endpoint:env.AWS_ENDPOINT_URL_S3,forcePathStyle:true,credentials:{accessKeyId:env.AWS_ACCESS_KEY_ID,secretAccessKey:env.AWS_SECRET_ACCESS_KEY}})}
 async function avatarReadUrl(env,key){if(!key)return null;return await getSignedUrl(storage(env),new GetObjectCommand({Bucket:AVATAR_BUCKET,Key:key}),{expiresIn:900})}
+async function readLimitedBody(req,max){const reader=req.body?.getReader();if(!reader)throw new Error("EMPTY_BODY");const chunks=[];let total=0;while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>max){await reader.cancel();throw new Error("BODY_TOO_LARGE")}chunks.push(value)}const out=new Uint8Array(total);let offset=0;for(const chunk of chunks){out.set(chunk,offset);offset+=chunk.byteLength}return out}
 function imageExtension(bytes,type){if(type==="image/jpeg"&&bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff)return "jpg";if(type==="image/png"&&bytes.slice(0,8).join(",")==="137,80,78,71,13,10,26,10")return "png";if(type==="image/webp"&&String.fromCharCode(...bytes.slice(0,4))==="RIFF"&&String.fromCharCode(...bytes.slice(8,12))==="WEBP")return "webp";return null}
 async function readJson(req){if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get("content-type")||""))throw new Error("INVALID_CONTENT_TYPE");const length=Number(req.headers.get("content-length")||0);if(length>MAX_BODY_BYTES)throw new Error("BODY_TOO_LARGE");const raw=await req.text();if(new TextEncoder().encode(raw).byteLength>MAX_BODY_BYTES)throw new Error("BODY_TOO_LARGE");return JSON.parse(raw)}
 const fail=(message,status=400)=>json({ok:false,message},status);
@@ -52,7 +53,7 @@ async function handle(req,env){
   const type=(req.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
   if(!["image/jpeg","image/png","image/webp"].includes(type))return fail("Gunakan foto JPG, PNG, atau WebP.");
   const declared=Number(req.headers.get("content-length")||0);if(declared>MAX_AVATAR_BYTES)return fail("Ukuran foto maksimal 5 MB.",413);
-  const bytes=new Uint8Array(await req.arrayBuffer());if(!bytes.length||bytes.length>MAX_AVATAR_BYTES)return fail("Ukuran foto maksimal 5 MB.",413);
+  let bytes;try{bytes=await readLimitedBody(req,MAX_AVATAR_BYTES)}catch(err){return fail(err.message==="BODY_TOO_LARGE"?"Ukuran foto maksimal 5 MB.":"File foto tidak dapat dibaca.",413)}if(!bytes.length)return fail("File foto kosong.");
   const ext=imageExtension(bytes,type);if(!ext)return fail("Isi file tidak cocok dengan format gambar yang dipilih.");
   const key="avatars/"+user.sub+"/"+crypto.randomUUID()+"."+ext;
   const s3=storage(env);await s3.send(new PutObjectCommand({Bucket:AVATAR_BUCKET,Key:key,Body:bytes,ContentType:type,CacheControl:"private, max-age=300"}));
