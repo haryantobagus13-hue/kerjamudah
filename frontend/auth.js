@@ -32,8 +32,8 @@ if (kind === "register" && form) {
     form.elements.namedItem(name)?.addEventListener("change", saveDraft);
   });
 }
-if (!form) {
-  if (statusEl) statusEl.textContent = "Formulir tidak cocok dengan halaman ini. Muat ulang halaman atau buka halaman masuk/daftar yang benar.";
+if (!form && statusEl) {
+  statusEl.textContent = "Formulir tidak cocok dengan halaman ini. Muat ulang halaman atau buka halaman masuk/daftar yang benar.";
 }
 const submitButton = form?.querySelector('button[type="submit"]');
 
@@ -92,8 +92,8 @@ form?.addEventListener("submit", async (event) => {
     return;
   }
 
-  submitButton.disabled = true;
-  statusEl.textContent = kind === "register" ? "Sedang membuat akun..." : "Sedang memeriksa akun...";
+  if (submitButton) submitButton.disabled = true;
+  if (statusEl) statusEl.textContent = kind === "register" ? "Sedang membuat akun..." : "Sedang memeriksa akun...";
 
   try {
     let response;
@@ -116,13 +116,16 @@ form?.addEventListener("submit", async (event) => {
     }
 
     // Simpan token sesi dan data profil saja, bukan kata sandi.
-    if (kind === "register") { try { sessionStorage.removeItem(draftKey); } catch {} }\n    localStorage.setItem("km_token", result.data.token);
+    if (kind === "register") {
+      try { sessionStorage.removeItem(draftKey); } catch {}
+    }
+    localStorage.setItem("km_token", result.data.token);
     if (result.data.user) localStorage.setItem("km_user", JSON.stringify(result.data.user));
-    statusEl.textContent = "Berhasil. Membuka profil...";
+    if (statusEl) statusEl.textContent = "Berhasil. Membuka profil...";
     location.href = "./profile.html";
   } catch (error) {
-    statusEl.textContent = error.message || "Terjadi kendala. Silakan coba lagi.";
+    if (statusEl) statusEl.textContent = error.message || "Terjadi kendala. Silakan coba lagi.";
   } finally {
-    submitButton.disabled = false;
+    if (submitButton) submitButton.disabled = false;
   }
 });
