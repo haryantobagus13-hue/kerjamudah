@@ -105,7 +105,7 @@ async function handle(req,env){
   const q=(url.searchParams.get("q")||"").trim().slice(0,80);
   const city=(url.searchParams.get("city")||"").trim().slice(0,100);
   const rawCategory=url.searchParams.get("category_id");
-  const categoryId=rawCategory&&/^\\d+$/.test(rawCategory)?Number(rawCategory):null;
+  const categoryId=rawCategory&&/^\d+$/.test(rawCategory)?Number(rawCategory):null;
   const rawType=url.searchParams.get("employment_type");
   const employmentType=["full_time","part_time","contract","temporary","internship","freelance"].includes(rawType)?rawType:null;
   const rows=await sql`SELECT j.id,j.title,j.description,j.requirements,j.employment_type,j.workplace_type,j.city,j.province,j.salary_min,j.salary_max,j.salary_period,j.education_level,j.application_deadline,j.published_at,j.created_at,COALESCE(c.name,j.custom_category) AS category,u.full_name AS employer_name
@@ -118,7 +118,7 @@ async function handle(req,env){
    ORDER BY j.published_at DESC NULLS LAST,j.created_at DESC LIMIT 50`;
   return json({ok:true,data:rows});
  }
- const jobDetailMatch=path.match(/^\\/api\\/jobs\\/([0-9a-f-]{36})$/i);
+ const jobDetailMatch=path.match(/^\/api\/jobs\/([0-9a-f-]{36})$/i);
  if(jobDetailMatch&&req.method==="GET"){
   const rows=await sql`SELECT j.id,j.title,j.description,j.requirements,j.employment_type,j.workplace_type,j.city,j.province,j.address,j.salary_min,j.salary_max,j.salary_period,j.education_level,j.application_deadline,j.published_at,j.created_at,COALESCE(c.name,j.custom_category) AS category,u.full_name AS employer_name
    FROM jobs j JOIN users u ON u.id=j.employer_id LEFT JOIN job_categories c ON c.id=j.category_id
@@ -151,7 +151,7 @@ async function handle(req,env){
   }
   if(salaryMin!==null&&(!Number.isSafeInteger(salaryMin)||salaryMin<0)||salaryMax!==null&&(!Number.isSafeInteger(salaryMax)||salaryMax<0))return fail("Rentang gaji tidak valid.");
   if(salaryMin!==null&&salaryMax!==null&&salaryMax<salaryMin)return fail("Gaji maksimal tidak boleh lebih kecil dari gaji minimal.");
-  if(deadline&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(deadline))return fail("Tanggal batas lamaran tidak valid.");
+  if(deadline&&!/^\d{4}-\d{2}-\d{2}$/.test(deadline))return fail("Tanggal batas lamaran tidak valid.");
   const rows=await sql`INSERT INTO jobs(employer_id,category_id,custom_category,title,description,requirements,employment_type,workplace_type,city,province,address,salary_min,salary_max,salary_period,education_level,application_deadline,status,published_at)
    VALUES(${user.sub},${categoryId},${customCategory||null},${title},${description},${requirements||null},${employmentType},${workplaceType},${city||null},${province||null},${address||null},${salaryMin},${salaryMax},${salaryPeriod},${education||null},${deadline||null},'open',now())
    RETURNING id,title,status,created_at,published_at`;
@@ -171,7 +171,7 @@ async function handle(req,env){
   let body;try{body=await readJson(req)}catch{return fail("Format data tidak valid.")}
   const jobId=String(body.job_id||""),coverLetter=String(body.cover_letter||"").trim().slice(0,3000),cvUrl=String(body.cv_url||"").trim();
   if(!/^[0-9a-f-]{36}$/i.test(jobId))return fail("Lowongan yang dipilih tidak valid.");
-  if(cvUrl&&!/^https:\\/\\//i.test(cvUrl))return fail("Alamat CV harus menggunakan HTTPS.");
+  if(cvUrl&&!/^https:\/\//i.test(cvUrl))return fail("Alamat CV harus menggunakan HTTPS.");
   const jobs=await sql`SELECT employer_id FROM jobs WHERE id=${jobId} AND status='open' AND (application_deadline IS NULL OR application_deadline>=CURRENT_DATE) LIMIT 1`;
   if(!jobs.length)return fail("Lowongan tidak ditemukan atau masa lamaran sudah berakhir.",404);
   if(jobs[0].employer_id===user.sub)return fail("Kamu tidak dapat melamar lowongan milik akun sendiri.");
@@ -187,7 +187,7 @@ async function handle(req,env){
    WHERE a.applicant_id=${user.sub} ORDER BY a.applied_at DESC LIMIT 100`;
   return json({ok:true,data:rows});
  }
- const employerApplicantsMatch=path.match(/^\\/api\\/jobs\\/([0-9a-f-]{36})\\/applications$/i);
+ const employerApplicantsMatch=path.match(/^\/api\/jobs\/([0-9a-f-]{36})\/applications$/i);
  if(employerApplicantsMatch&&req.method==="GET"){
   let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
   const owned=await sql`SELECT id FROM jobs WHERE id=${employerApplicantsMatch[1]} AND employer_id=${user.sub} LIMIT 1`;
@@ -197,7 +197,7 @@ async function handle(req,env){
    WHERE a.job_id=${employerApplicantsMatch[1]} ORDER BY a.applied_at DESC LIMIT 200`;
   return json({ok:true,data:rows});
  }
- const applicationStatusMatch=path.match(/^\\/api\\/applications\\/([0-9a-f-]{36})\\/status$/i);
+ const applicationStatusMatch=path.match(/^\/api\/applications\/([0-9a-f-]{36})\/status$/i);
  if(applicationStatusMatch&&req.method==="PATCH"){
   let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
   let body;try{body=await readJson(req)}catch{return fail("Format data tidak valid.")}
