@@ -16,9 +16,15 @@ async function handle(req,env){
   if(password.length<10||password.length>128)return fail("Kata sandi harus 10 sampai 128 karakter.");
   const role=body.role==="provider"?"provider":"customer",passwordHash=await hashPassword(password);
   try{
-   const rows=await sql`INSERT INTO users(email,password_hash,full_name,phone,role) VALUES(${email},${passwordHash},${fullName},${phone||null},${role}) RETURNING id,email,full_name,role`;
-   const user=rows[0];
-   if(role==="provider"){const display=String(body.display_name||fullName).trim().slice(0,100),city=String(body.city||"").trim().slice(0,100);await sql`INSERT INTO provider_profiles(user_id,display_name,city,whatsapp) VALUES(${user.id},${display},${city||null},${phone||null})`;}
+   let user;
+   if(role==="provider"){
+    const display=String(body.display_name||fullName).trim().slice(0,100),city=String(body.city||"").trim().slice(0,100);
+    const rows=await sql`WITH new_user AS (INSERT INTO users(email,password_hash,full_name,phone,role) VALUES(${email},${passwordHash},${fullName},${phone||null},'provider') RETURNING id,email,full_name,role), new_profile AS (INSERT INTO provider_profiles(user_id,display_name,city,whatsapp) SELECT id,${display},${city||null},${phone||null} FROM new_user RETURNING user_id) SELECT id,email,full_name,role FROM new_user`;
+    user=rows[0];
+   }else{
+    const rows=await sql`INSERT INTO users(email,password_hash,full_name,phone,role) VALUES(${email},${passwordHash},${fullName},${phone||null},'customer') RETURNING id,email,full_name,role`;
+    user=rows[0];
+   }
    const token=await issueToken(user,env);return json({ok:true,data:{token,user}},201);
   }catch(err){if(String(err?.message||"").toLowerCase().includes("duplicate")||String(err?.message||"").includes("users_email_key"))return fail("Email sudah digunakan.",409);throw err}
  }
