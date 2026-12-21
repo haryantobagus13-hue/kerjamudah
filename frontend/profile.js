@@ -21,9 +21,7 @@ function showMessage(message) {
 }
 
 function setAvatarImage(url) {
-  avatar.style.backgroundImage = url
-    ? 'url("' + String(url).replace(/["\\\\\n\r]/g, "") + '")'
-    : "";
+  avatar.style.backgroundImage = url ? "url(" + JSON.stringify(String(url)) + ")" : "";
   avatar.textContent = url ? "" : getInitials(form?.elements.full_name?.value);
 }
 
