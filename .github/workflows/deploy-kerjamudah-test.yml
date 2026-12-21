@@ -38,7 +38,7 @@ jobs:
 
   deploy-test-worker:
     needs: validate-test-config
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
     runs-on: ubuntu-latest
     defaults:
       run:
