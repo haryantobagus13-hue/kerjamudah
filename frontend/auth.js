@@ -1,4 +1,4 @@
-const API_BASE = "https://kerjamudah-api.haryantobagus13.workers.dev";
+const API_BASE = window.KERJAMUDAH_API_BASE || (location.hostname === "feat-profile-ui-foundation.kerjamudah.pages.dev" ? "https://kerjamudah-api-test.haryantobagus13.workers.dev" : "https://kerjamudah-api.haryantobagus13.workers.dev");
 const form = document.querySelector("#loginForm") || document.querySelector("#registerForm");
 const statusEl = document.querySelector("#status");
 const kind = form?.id === "registerForm" ? "register" : "login";
