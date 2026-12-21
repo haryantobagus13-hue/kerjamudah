@@ -50,10 +50,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: worker/package-lock.json
       - name: Install project Wrangler and dependencies
-        run: npm ci
+        run: npm install
       - name: Deploy only the isolated test Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
