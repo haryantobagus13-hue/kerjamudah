@@ -4,6 +4,34 @@ const kind = pageName === "register.html" ? "register" : "login";
 const expectedFormId = kind === "register" ? "registerForm" : "loginForm";
 const form = document.getElementById(expectedFormId);
 const statusEl = document.querySelector("#status");
+
+// Simpan sementara nama/email/telepon pada tab ini agar tidak hilang
+// bila halaman perlu dimuat ulang. Kata sandi tidak pernah disimpan.
+const draftKey = "km_register_draft";
+const draftFields = ["full_name", "email", "phone"];
+if (kind === "register" && form) {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(draftKey) || "{}");
+    draftFields.forEach((name) => {
+      const field = form.elements.namedItem(name);
+      if (field && !field.value && typeof saved[name] === "string") {
+        field.value = saved[name];
+      }
+    });
+  } catch {}
+  const saveDraft = () => {
+    const draft = {};
+    draftFields.forEach((name) => {
+      const field = form.elements.namedItem(name);
+      if (field) draft[name] = field.value;
+    });
+    try { sessionStorage.setItem(draftKey, JSON.stringify(draft)); } catch {}
+  };
+  draftFields.forEach((name) => {
+    form.elements.namedItem(name)?.addEventListener("input", saveDraft);
+    form.elements.namedItem(name)?.addEventListener("change", saveDraft);
+  });
+}
 if (!form) {
   if (statusEl) statusEl.textContent = "Formulir tidak cocok dengan halaman ini. Muat ulang halaman atau buka halaman masuk/daftar yang benar.";
 }
@@ -88,7 +116,7 @@ form?.addEventListener("submit", async (event) => {
     }
 
     // Simpan token sesi dan data profil saja, bukan kata sandi.
-    localStorage.setItem("km_token", result.data.token);
+    if (kind === "register") { try { sessionStorage.removeItem(draftKey); } catch {} }\n    localStorage.setItem("km_token", result.data.token);
     if (result.data.user) localStorage.setItem("km_user", JSON.stringify(result.data.user));
     statusEl.textContent = "Berhasil. Membuka profil...";
     location.href = "./profile.html";
