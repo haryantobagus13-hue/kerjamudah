@@ -1,8 +1,15 @@
 import { hashPassword, verifyPassword, issueToken, verifyToken } from "./auth.js";
 import { neon } from "@neondatabase/serverless";
+import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer"}});
 const MAX_BODY_BYTES=16*1024;
+const MAX_AVATAR_BYTES=5*1024*1024;
+const AVATAR_BUCKET="user-uploads";
+function storage(env){if(!env.AWS_ACCESS_KEY_ID||!env.AWS_SECRET_ACCESS_KEY||!env.AWS_ENDPOINT_URL_S3||!env.AWS_REGION)throw new Error("STORAGE_NOT_CONFIGURED");return new S3Client({region:env.AWS_REGION,endpoint:env.AWS_ENDPOINT_URL_S3,forcePathStyle:true,credentials:{accessKeyId:env.AWS_ACCESS_KEY_ID,secretAccessKey:env.AWS_SECRET_ACCESS_KEY}})}
+async function avatarReadUrl(env,key){if(!key)return null;return await getSignedUrl(storage(env),new GetObjectCommand({Bucket:AVATAR_BUCKET,Key:key}),{expiresIn:900})}
+function imageExtension(bytes,type){if(type==="image/jpeg"&&bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff)return "jpg";if(type==="image/png"&&bytes.slice(0,8).join(",")==="137,80,78,71,13,10,26,10")return "png";if(type==="image/webp"&&String.fromCharCode(...bytes.slice(0,4))==="RIFF"&&String.fromCharCode(...bytes.slice(8,12))==="WEBP")return "webp";return null}
 async function readJson(req){if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get("content-type")||""))throw new Error("INVALID_CONTENT_TYPE");const length=Number(req.headers.get("content-length")||0);if(length>MAX_BODY_BYTES)throw new Error("BODY_TOO_LARGE");const raw=await req.text();if(new TextEncoder().encode(raw).byteLength>MAX_BODY_BYTES)throw new Error("BODY_TOO_LARGE");return JSON.parse(raw)}
 const fail=(message,status=400)=>json({ok:false,message},status);
 const sqlFor=env=>neon(env.DATABASE_URL);
@@ -38,7 +45,28 @@ async function handle(req,env){
  if(path==="/api/profile"&&req.method==="GET"){
   let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
   const rows=await sql`SELECT u.id,u.full_name,u.email,u.phone,p.bio,p.city,p.province,p.education_level,p.education_detail,p.skills,p.experience_summary,p.avatar_url,p.preferred_language FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id WHERE u.id=${user.sub} AND u.is_active=true LIMIT 1`;
-  if(!rows.length)return fail("Profil tidak ditemukan.",404);return json({ok:true,data:rows[0]});
+  if(!rows.length)return fail("Profil tidak ditemukan.",404);const data={...rows[0],avatar_url:await avatarReadUrl(env,rows[0].avatar_url)};return json({ok:true,data});
+ }
+ if(path==="/api/profile/avatar"&&req.method==="POST"){
+  let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
+  const type=(req.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
+  if(!["image/jpeg","image/png","image/webp"].includes(type))return fail("Gunakan foto JPG, PNG, atau WebP.");
+  const declared=Number(req.headers.get("content-length")||0);if(declared>MAX_AVATAR_BYTES)return fail("Ukuran foto maksimal 5 MB.",413);
+  const bytes=new Uint8Array(await req.arrayBuffer());if(!bytes.length||bytes.length>MAX_AVATAR_BYTES)return fail("Ukuran foto maksimal 5 MB.",413);
+  const ext=imageExtension(bytes,type);if(!ext)return fail("Isi file tidak cocok dengan format gambar yang dipilih.");
+  const key="avatars/"+user.sub+"/"+crypto.randomUUID()+"."+ext;
+  const s3=storage(env);await s3.send(new PutObjectCommand({Bucket:AVATAR_BUCKET,Key:key,Body:bytes,ContentType:type,CacheControl:"private, max-age=300"}));
+  const previous=await sql`SELECT avatar_url FROM user_profiles WHERE user_id=${user.sub} LIMIT 1`;
+  await sql`INSERT INTO user_profiles(user_id,avatar_url,updated_at) VALUES(${user.sub},${key},now()) ON CONFLICT(user_id) DO UPDATE SET avatar_url=EXCLUDED.avatar_url,updated_at=now()`;
+  if(previous[0]?.avatar_url){try{await s3.send(new DeleteObjectCommand({Bucket:AVATAR_BUCKET,Key:previous[0].avatar_url}))}catch(err){console.error("Old avatar cleanup failed",err?.message||"unknown")}}
+  return json({ok:true,message:"Foto profil berhasil disimpan.",data:{avatar_url:await avatarReadUrl(env,key)}});
+ }
+ if(path==="/api/profile/avatar"&&req.method==="DELETE"){
+  let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
+  const rows=await sql`SELECT avatar_url FROM user_profiles WHERE user_id=${user.sub} LIMIT 1`;
+  await sql`UPDATE user_profiles SET avatar_url=NULL,updated_at=now() WHERE user_id=${user.sub}`;
+  if(rows[0]?.avatar_url){try{await storage(env).send(new DeleteObjectCommand({Bucket:AVATAR_BUCKET,Key:rows[0].avatar_url}))}catch(err){console.error("Avatar delete failed",err?.message||"unknown")}}
+  return json({ok:true,message:"Foto profil dihapus."});
  }
  if(path==="/api/profile"&&req.method==="PUT"){
   let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
@@ -66,4 +94,4 @@ async function handle(req,env){
  if(path==="/api/orders"&&req.method==="POST"){let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}if(!["member","customer"].includes(user.role))return fail("Akun ini tidak dapat membuat pesanan.",403);let body;try{body=await readJson(req)}catch{return fail("Format permintaan tidak valid.")}const serviceId=String(body.service_id||"");const note=String(body.note||"").trim().slice(0,1000);if(!serviceId)return fail("Pilih layanan terlebih dahulu.");const rows=await sql`SELECT id,provider_id,title,price_idr FROM services WHERE id=${serviceId} AND status='published' LIMIT 1`;if(!rows.length)return fail("Layanan tidak ditemukan.",404);if(rows[0].provider_id===user.sub)return fail("Kamu tidak dapat memesan layanan milik sendiri.");const o=rows[0];const created=await sql`INSERT INTO orders(customer_id,provider_id,service_id,title_snapshot,amount_idr,commission_idr,customer_note) VALUES(${user.sub},${o.provider_id},${o.id},${o.title},${o.price_idr},ROUND(${o.price_idr}*0.10),${note}) RETURNING id,status,amount_idr,created_at`;return json({ok:true,data:created[0]},201)}
  return fail("Halaman API tidak ditemukan.",404)
 }
-export default {async fetch(req,env){const origin=req.headers.get("origin");const allowed=(env.CORS_ORIGINS||"").split(",").map(x=>x.trim()).filter(Boolean);if(origin&&!allowed.includes(origin))return fail("Asal permintaan tidak diizinkan.",403);try{const response=await handle(req,env);const headers=new Headers(response.headers);if(origin&&allowed.includes(origin)){headers.set("access-control-allow-origin",origin);headers.set("access-control-allow-headers","content-type,authorization");headers.set("access-control-allow-methods","GET,POST,PUT,OPTIONS");headers.append("vary","Origin");}return new Response(response.body,{status:response.status,statusText:response.statusText,headers});}catch(err){console.error("KerjaMudah API error",err?.message||"unknown");return fail("Terjadi kendala. Silakan coba lagi.",500)}}};
+export default {async fetch(req,env){const origin=req.headers.get("origin");const allowed=(env.CORS_ORIGINS||"").split(",").map(x=>x.trim()).filter(Boolean);if(origin&&!allowed.includes(origin))return fail("Asal permintaan tidak diizinkan.",403);try{const response=await handle(req,env);const headers=new Headers(response.headers);if(origin&&allowed.includes(origin)){headers.set("access-control-allow-origin",origin);headers.set("access-control-allow-headers","content-type,authorization");headers.set("access-control-allow-methods","GET,POST,PUT,DELETE,OPTIONS");headers.append("vary","Origin");}return new Response(response.body,{status:response.status,statusText:response.statusText,headers});}catch(err){console.error("KerjaMudah API error",err?.message||"unknown");return fail("Terjadi kendala. Silakan coba lagi.",500)}}};
