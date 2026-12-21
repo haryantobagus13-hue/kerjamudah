@@ -1,12 +1,10 @@
 import { hashPassword, verifyPassword, issueToken, verifyToken } from "./auth.js";
 import { neon } from "@neondatabase/serverless";
-import { SignJWT, jwtVerify } from "jose";
 
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","access-control-allow-origin":"*","access-control-allow-headers":"content-type,authorization","access-control-allow-methods":"GET,POST,OPTIONS"}});
 const fail=(message,status=400)=>json({ok:false,message},status);
 const sqlFor=env=>neon(env.DATABASE_URL);
-const secretFor=env=>new TextEncoder().encode(env.JWT_SECRET);
-async function auth(req,env){const token=(req.headers.get("authorization")||"").replace(/^Bearer\\s+/i,"");if(!token)throw new Error("AUTH_REQUIRED");const {payload}=await jwtVerify(token,secretFor(env));return payload}
+async function auth(req,env){const token=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");return await verifyToken(token,env)}
 async function handle(req,env){
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:{"access-control-allow-origin":"*","access-control-allow-headers":"content-type,authorization","access-control-allow-methods":"GET,POST,OPTIONS"}});
  const url=new URL(req.url),path=url.pathname,sql=sqlFor(env);
