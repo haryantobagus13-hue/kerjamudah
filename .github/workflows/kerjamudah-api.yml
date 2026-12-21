@@ -9,6 +9,7 @@ on:
   pull_request:
     paths:
       - "worker/**"
+      - "frontend/**"
       - ".github/workflows/kerjamudah-api.yml"
 
 jobs:
