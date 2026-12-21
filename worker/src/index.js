@@ -12,7 +12,7 @@ async function handle(req,env){
  if(path==="/api/auth/register"&&req.method==="POST"){
   let body;try{body=await req.json()}catch{return fail("Format data tidak valid.")}
   const fullName=String(body.full_name||"").trim().slice(0,100),email=String(body.email||"").trim().toLowerCase(),password=String(body.password||""),phone=String(body.phone||"").trim().slice(0,24);
-  if(fullName.length<2||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||email.length>254)return fail("Nama atau email belum valid.");
+  if(fullName.length<2||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)return fail("Nama atau email belum valid.");
   if(password.length<10||password.length>128)return fail("Kata sandi harus 10 sampai 128 karakter.");
   const role=body.role==="provider"?"provider":"customer",passwordHash=await hashPassword(password);
   try{
@@ -30,7 +30,7 @@ async function handle(req,env){
   const user={id:rows[0].id,email:rows[0].email,full_name:rows[0].full_name,role:rows[0].role};return json({ok:true,data:{token:await issueToken(user,env),user}});
  }
  if(path==="/api/me"&&req.method==="GET"){
-  let payload;try{const token=(req.headers.get("authorization")||"").replace(/^Bearer\\s+/i,"");payload=await verifyToken(token,env)}catch{return fail("Silakan masuk kembali.",401)}
+  let payload;try{const token=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");payload=await verifyToken(token,env)}catch{return fail("Silakan masuk kembali.",401)}
   const rows=await sql`SELECT id,email,full_name,phone,role,created_at FROM users WHERE id=${payload.sub} AND is_active=true LIMIT 1`;if(!rows.length)return fail("Akun tidak ditemukan.",404);return json({ok:true,data:rows[0]});
  }
  if(path==="/api/categories"&&req.method==="GET"){const rows=await sql`SELECT id,name,slug FROM service_categories WHERE is_active=true ORDER BY id`;return json({ok:true,data:rows})}
