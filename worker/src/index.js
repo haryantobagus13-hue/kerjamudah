@@ -108,10 +108,10 @@ async function handle(req,env){
   const categoryId=rawCategory&&/^\d+$/.test(rawCategory)?Number(rawCategory):null;
   const rawType=url.searchParams.get("employment_type");
   const employmentType=["full_time","part_time","contract","temporary","internship","freelance"].includes(rawType)?rawType:null;
-  const rows=await sql`SELECT j.id,j.title,j.description,j.requirements,j.employment_type,j.workplace_type,j.city,j.province,j.salary_min,j.salary_max,j.salary_period,j.education_level,j.application_deadline,j.published_at,j.created_at,COALESCE(c.name,j.custom_category) AS category,u.full_name AS employer_name
+  const rows=await sql`SELECT j.id,j.title,j.description,j.requirements,j.employment_type,j.workplace_type,j.city,j.province,j.salary_min,j.salary_max,j.salary_period,j.education_level,j.application_deadline,j.published_at,j.created_at,COALESCE(NULLIF(j.custom_category,''),c.name) AS category,u.full_name AS employer_name
    FROM jobs j JOIN users u ON u.id=j.employer_id LEFT JOIN job_categories c ON c.id=j.category_id
    WHERE j.status='open' AND (j.application_deadline IS NULL OR j.application_deadline>=CURRENT_DATE)
-   AND (${q}='' OR j.title ILIKE ${"%"+q+"%"} OR j.description ILIKE ${"%"+q+"%"} OR COALESCE(c.name,j.custom_category) ILIKE ${"%"+q+"%"})
+   AND (${q}='' OR j.title ILIKE ${"%"+q+"%"} OR j.description ILIKE ${"%"+q+"%"} OR COALESCE(NULLIF(j.custom_category,''),c.name) ILIKE ${"%"+q+"%"})
    AND (${city}='' OR j.city ILIKE ${"%"+city+"%"} OR j.province ILIKE ${"%"+city+"%"})
    AND (${categoryId}::bigint IS NULL OR j.category_id=${categoryId})
    AND (${employmentType}::text IS NULL OR j.employment_type=${employmentType})
@@ -120,7 +120,7 @@ async function handle(req,env){
  }
  const jobDetailMatch=path.match(/^\/api\/jobs\/([0-9a-f-]{36})$/i);
  if(jobDetailMatch&&req.method==="GET"){
-  const rows=await sql`SELECT j.id,j.title,j.description,j.requirements,j.employment_type,j.workplace_type,j.city,j.province,j.address,j.salary_min,j.salary_max,j.salary_period,j.education_level,j.application_deadline,j.published_at,j.created_at,COALESCE(c.name,j.custom_category) AS category,u.full_name AS employer_name
+  const rows=await sql`SELECT j.id,j.title,j.description,j.requirements,j.employment_type,j.workplace_type,j.city,j.province,j.address,j.salary_min,j.salary_max,j.salary_period,j.education_level,j.application_deadline,j.published_at,j.created_at,COALESCE(NULLIF(j.custom_category,''),c.name) AS category,u.full_name AS employer_name
    FROM jobs j JOIN users u ON u.id=j.employer_id LEFT JOIN job_categories c ON c.id=j.category_id
    WHERE j.id=${jobDetailMatch[1]} AND j.status='open' LIMIT 1`;
   if(!rows.length)return fail("Lowongan tidak ditemukan atau sudah ditutup.",404);
