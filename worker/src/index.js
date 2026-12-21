@@ -1,3 +1,4 @@
+import { hashPassword, verifyPassword, issueToken, verifyToken } from "./auth.js";
 import { neon } from "@neondatabase/serverless";
 import { SignJWT, jwtVerify } from "jose";
 
@@ -10,6 +11,30 @@ async function handle(req,env){
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:{"access-control-allow-origin":"*","access-control-allow-headers":"content-type,authorization","access-control-allow-methods":"GET,POST,OPTIONS"}});
  const url=new URL(req.url),path=url.pathname,sql=sqlFor(env);
  if(path==="/api/health"&&req.method==="GET")return json({ok:true,app:"KerjaMudah API",database:"configured",environment:env.APP_ENV||"unknown"});
+ if(path==="/api/auth/register"&&req.method==="POST"){
+  let body;try{body=await req.json()}catch{return fail("Format data tidak valid.")}
+  const fullName=String(body.full_name||"").trim().slice(0,100),email=String(body.email||"").trim().toLowerCase(),password=String(body.password||""),phone=String(body.phone||"").trim().slice(0,24);
+  if(fullName.length<2||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||email.length>254)return fail("Nama atau email belum valid.");
+  if(password.length<10||password.length>128)return fail("Kata sandi harus 10 sampai 128 karakter.");
+  const role=body.role==="provider"?"provider":"customer",passwordHash=await hashPassword(password);
+  try{
+   const rows=await sql`INSERT INTO users(email,password_hash,full_name,phone,role) VALUES(${email},${passwordHash},${fullName},${phone||null},${role}) RETURNING id,email,full_name,role`;
+   const user=rows[0];
+   if(role==="provider"){const display=String(body.display_name||fullName).trim().slice(0,100),city=String(body.city||"").trim().slice(0,100);await sql`INSERT INTO provider_profiles(user_id,display_name,city,whatsapp) VALUES(${user.id},${display},${city||null},${phone||null})`;}
+   const token=await issueToken(user,env);return json({ok:true,data:{token,user}},201);
+  }catch(err){if(String(err?.message||"").toLowerCase().includes("duplicate")||String(err?.message||"").includes("users_email_key"))return fail("Email sudah digunakan.",409);throw err}
+ }
+ if(path==="/api/auth/login"&&req.method==="POST"){
+  let body;try{body=await req.json()}catch{return fail("Format data tidak valid.")}
+  const email=String(body.email||"").trim().toLowerCase(),password=String(body.password||"");if(!email||!password)return fail("Email dan kata sandi wajib diisi.");
+  const rows=await sql`SELECT id,email,full_name,role,password_hash,is_active FROM users WHERE email=${email} LIMIT 1`;
+  if(!rows.length||!rows[0].is_active||!(await verifyPassword(password,rows[0].password_hash)))return fail("Email atau kata sandi salah.",401);
+  const user={id:rows[0].id,email:rows[0].email,full_name:rows[0].full_name,role:rows[0].role};return json({ok:true,data:{token:await issueToken(user,env),user}});
+ }
+ if(path==="/api/me"&&req.method==="GET"){
+  let payload;try{const token=(req.headers.get("authorization")||"").replace(/^Bearer\\s+/i,"");payload=await verifyToken(token,env)}catch{return fail("Silakan masuk kembali.",401)}
+  const rows=await sql`SELECT id,email,full_name,phone,role,created_at FROM users WHERE id=${payload.sub} AND is_active=true LIMIT 1`;if(!rows.length)return fail("Akun tidak ditemukan.",404);return json({ok:true,data:rows[0]});
+ }
  if(path==="/api/categories"&&req.method==="GET"){const rows=await sql`SELECT id,name,slug FROM service_categories WHERE is_active=true ORDER BY id`;return json({ok:true,data:rows})}
  if(path==="/api/services"&&req.method==="GET"){const q=(url.searchParams.get("q")||"").trim().slice(0,80);const rows=await sql`SELECT s.id,s.title,s.description,s.price_idr,s.city,s.delivery_type,c.name AS category,p.display_name AS provider FROM services s JOIN users u ON u.id=s.provider_id LEFT JOIN provider_profiles p ON p.user_id=u.id LEFT JOIN service_categories c ON c.id=s.category_id WHERE s.status='published' AND (s.title ILIKE ${"%"+q+"%" } OR s.description ILIKE ${"%"+q+"%"}) ORDER BY s.created_at DESC LIMIT 50`;return json({ok:true,data:rows})}
  if(path==="/api/orders"&&req.method==="POST"){let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}let body;try{body=await req.json()}catch{return fail("Format permintaan tidak valid.")}const serviceId=String(body.service_id||"");const note=String(body.note||"").trim().slice(0,1000);if(!serviceId)return fail("Pilih layanan terlebih dahulu.");const rows=await sql`SELECT id,provider_id,title,price_idr FROM services WHERE id=${serviceId} AND status='published' LIMIT 1`;if(!rows.length)return fail("Layanan tidak ditemukan.",404);if(rows[0].provider_id===user.sub)return fail("Kamu tidak dapat memesan layanan milik sendiri.");const o=rows[0];const created=await sql`INSERT INTO orders(customer_id,provider_id,service_id,title_snapshot,amount_idr,commission_idr,customer_note) VALUES(${user.sub},${o.provider_id},${o.id},${o.title},${o.price_idr},ROUND(${o.price_idr}*0.10),${note}) RETURNING id,status,amount_idr,created_at`;return json({ok:true,data:created[0]},201)}
