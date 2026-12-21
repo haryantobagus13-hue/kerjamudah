@@ -9,7 +9,6 @@ permissions:
 jobs:
   deploy-test:
     runs-on: ubuntu-latest
-    environment: kerjamudah-test
     defaults:
       run:
         working-directory: worker
@@ -32,4 +31,4 @@ jobs:
         run: npx wrangler deploy --config wrangler.toml
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: "90b97e282478c2a4bd10b9824a185175"
