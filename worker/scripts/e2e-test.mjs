@@ -74,6 +74,31 @@ if (profile.data.data.education_level !== "Tidak sekolah" || profile.data.data.c
 }
 pass("profile update persists optional education and location");
 
+const pdfBytes = Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Count 0/Kids[]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n");
+const unauthCv = await fetch(base + "/api/cv", {
+  method: "POST", headers: { "content-type": "application/pdf" }, body: pdfBytes
+});
+if (unauthCv.status !== 401) throw new Error("Unauthenticated CV upload was not rejected.");
+const invalidCv = await fetch(base + "/api/cv", {
+  method: "POST", headers: { authorization: "Bearer " + applicantToken, "content-type": "text/plain" }, body: "not a PDF"
+});
+if (invalidCv.status !== 400) throw new Error("Non-PDF CV upload was not rejected.");
+const uploadedCvResponse = await fetch(base + "/api/cv", {
+  method: "POST", headers: { authorization: "Bearer " + applicantToken, "content-type": "application/pdf" }, body: pdfBytes
+});
+const uploadedCv = await uploadedCvResponse.json().catch(() => null);
+if (uploadedCvResponse.status !== 201 || uploadedCv?.ok !== true || !uploadedCv.data?.cv_key || !uploadedCv.data?.cv_url) {
+  throw new Error("Valid PDF upload failed or did not return private CV metadata: " + (uploadedCv?.message || uploadedCvResponse.status));
+}
+if (!uploadedCv.data.cv_key.startsWith("cvs/")) throw new Error("CV storage key is outside the private CV namespace.");
+const cvDownload = await fetch(uploadedCv.data.cv_url, { signal: AbortSignal.timeout(15000) });
+if (!cvDownload.ok || !(cvDownload.headers.get("content-type") || "").includes("application/pdf")) {
+  throw new Error("Signed CV download did not return a PDF.");
+}
+const downloadedPdf = Buffer.from(await cvDownload.arrayBuffer());
+if (downloadedPdf.subarray(0, 5).toString() !== "%PDF-") throw new Error("Downloaded CV content is invalid.");
+pass("private CV upload validates authentication, PDF type, storage and signed download");
+
 const invalidJob = await call("/api/jobs", {
   method: "POST", token: employerToken, expected: 400,
   body: {
@@ -110,7 +135,7 @@ pass("employer cannot apply to own job");
 
 const application = await call("/api/applications", {
   method: "POST", token: applicantToken, expected: 201,
-  body: { job_id: jobId, cover_letter: "Saya tertarik dengan lowongan pengujian ini." }
+  body: { job_id: jobId, cover_letter: "Saya tertarik dengan lowongan pengujian ini.", cv_key: uploadedCv.data.cv_key }
 });
 const applicationId = application.data.data.id;
 if (!applicationId) throw new Error("Application creation did not return an ID.");
@@ -121,7 +146,13 @@ await call("/api/applications", {
 });
 const myApplications = await call("/api/applications", { token: applicantToken });
 if (!myApplications.data.data.some((item) => item.id === applicationId)) throw new Error("Applicant history did not include the submitted application.");
-pass("applicant can apply once and view application history");
+const applicantCvEntry = myApplications.data.data.find((item) => item.id === applicationId);
+if (!applicantCvEntry?.cv_url) throw new Error("Applicant history did not return the private CV download link.");
+const applicantCvDownload = await fetch(applicantCvEntry.cv_url, { signal: AbortSignal.timeout(15000) });
+if (!applicantCvDownload.ok || (await applicantCvDownload.arrayBuffer()).byteLength < 5) {
+  throw new Error("Applicant could not download their uploaded CV.");
+}
+pass("applicant can apply once, view history and access own CV");
 
 const employerJobs = await call("/api/employer/jobs", { token: employerToken });
 if (!employerJobs.data.data.some((item) => item.id === jobId && Number(item.applicant_count) === 1)) {
@@ -130,7 +161,13 @@ if (!employerJobs.data.data.some((item) => item.id === jobId && Number(item.appl
 const applicants = await call("/api/jobs/" + jobId + "/applications", { token: employerToken });
 if (!applicants.data.data.some((item) => item.id === applicationId)) throw new Error("Employer applicant list did not include the application.");
 await call("/api/jobs/" + jobId + "/applications", { token: applicantToken, expected: 404 });
-pass("employer can view applicants; non-owner access is denied");
+const employerCvEntry = applicants.data.data.find((item) => item.id === applicationId);
+if (!employerCvEntry?.cv_url) throw new Error("Employer applicant list did not return the CV access link.");
+const employerCvDownload = await fetch(employerCvEntry.cv_url, { signal: AbortSignal.timeout(15000) });
+if (!employerCvDownload.ok || (await employerCvDownload.arrayBuffer()).byteLength < 5) {
+  throw new Error("Employer could not access the applicant CV through the signed link.");
+}
+pass("employer can view applicants and securely download submitted CV; non-owner access is denied");
 
 await call("/api/applications/" + applicationId + "/status", {
   method: "PATCH", token: employerToken,
