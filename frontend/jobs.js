@@ -22,7 +22,33 @@ function openPost(){if(!token()){toast("Masuk atau daftar dahulu untuk memasang 
 $("openPost").onclick=openPost;$("openPostBottom").onclick=openPost;
 document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>$(b.dataset.close).close()));
 $("postForm").addEventListener("submit",async e=>{e.preventDefault();const button=e.currentTarget.querySelector('[type="submit"]');button.disabled=true;$("postStatus").textContent="Sedang menyimpan lowongan...";$("postStatus").classList.remove("success");const d=new FormData(e.currentTarget),body=Object.fromEntries(d.entries());body.category_id=body.category_id||null;body.salary_min=body.salary_min||null;body.salary_max=body.salary_max||null;try{await api("/api/jobs",{method:"POST",body:JSON.stringify(body)});$("postStatus").textContent="Lowongan berhasil dipublikasikan."; $("postStatus").classList.add("success");e.currentTarget.reset();$("customCategoryWrap").hidden=true;setTimeout(()=>{$("postDialog").close();loadJobs()},800)}catch(error){$("postStatus").textContent=error.message}finally{button.disabled=false}});
-$("applyForm").addEventListener("submit",async e=>{e.preventDefault();if(!selectedJob)return;const button=e.currentTarget.querySelector('[type="submit"]');button.disabled=true;$("applyStatus").textContent="Sedang mengirim lamaran...";const d=new FormData(e.currentTarget);try{await api("/api/applications",{method:"POST",body:JSON.stringify({job_id:selectedJob.id,cover_letter:d.get("cover_letter"),cv_url:d.get("cv_url")})});appliedIds.add(selectedJob.id);$("applyStatus").textContent="Lamaran berhasil dikirim."; $("applyStatus").classList.add("success");setTimeout(()=>{$("applyDialog").close();e.currentTarget.reset();render()},800)}catch(error){$("applyStatus").textContent=error.message;$("applyStatus").classList.remove("success")}finally{button.disabled=false}});
+let pendingCvKey="",pendingCvName="";
+$("cvFile").addEventListener("change",()=>{pendingCvKey="";pendingCvName="";});
+$("applyForm").addEventListener("submit",async e=>{
+ e.preventDefault();if(!selectedJob)return;
+ const button=e.currentTarget.querySelector('[type="submit"]');button.disabled=true;
+ const d=new FormData(e.currentTarget),file=d.get("cv_file");let cvKey=pendingCvKey;
+ $("applyStatus").classList.remove("success");
+ try{
+  if(file&&file.size){
+   if(file.size>5*1024*1024)throw new Error("Ukuran CV maksimal 5 MB.");
+   if(!file.name.toLowerCase().endsWith(".pdf")||(file.type&&file.type!=="application/pdf"))throw new Error("Pilih file CV dengan format PDF.");
+   if(!cvKey||pendingCvName!==file.name){
+    $("applyStatus").textContent="Mengunggah CV PDF...";
+    const upload=await fetch(API_BASE+"/api/cv",{method:"POST",headers:{authorization:"Bearer "+token(),"content-type":"application/pdf"},body:file});
+    const uploaded=await upload.json().catch(()=>null);
+    if(!upload.ok||!uploaded?.ok||!uploaded.data?.cv_key)throw new Error(uploaded?.message||"CV belum berhasil diunggah.");
+    cvKey=uploaded.data.cv_key;pendingCvKey=cvKey;pendingCvName=file.name;
+   }
+  }
+  $("applyStatus").textContent="Mengirim lamaran...";
+  await api("/api/applications",{method:"POST",body:JSON.stringify({job_id:selectedJob.id,cover_letter:d.get("cover_letter"),cv_url:d.get("cv_url"),cv_key:cvKey})});
+  appliedIds.add(selectedJob.id);pendingCvKey="";pendingCvName="";
+  $("applyStatus").textContent="Lamaran berhasil dikirim.";$("applyStatus").classList.add("success");
+  setTimeout(()=>{$("applyDialog").close();e.currentTarget.reset();render();loadMyActivity()},800);
+ }catch(error){$("applyStatus").textContent=error.message;$("applyStatus").classList.remove("success")}
+ finally{button.disabled=false}
+});
 (async()=>{try{await loadCategories()}catch(error){$("jobCategory").innerHTML='<option value="">Kategori belum dapat dimuat</option>'}await loadApplications();await loadJobs();await loadMyActivity()})();
 
 function statusLabel(status){return ({submitted:"Terkirim",reviewing:"Sedang ditinjau",shortlisted:"Masuk daftar kandidat",accepted:"Diterima",rejected:"Ditolak",withdrawn:"Dibatalkan"})[status]||status}
