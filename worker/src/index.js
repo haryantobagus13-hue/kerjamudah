@@ -199,7 +199,8 @@ async function handle(req,env){
   let body;try{body=await readJson(req)}catch{return fail("Format data tidak valid.")}
   const jobId=String(body.job_id||""),coverLetter=String(body.cover_letter||"").trim().slice(0,3000),cvUrl=String(body.cv_url||"").trim(),cvKey=String(body.cv_key||"").trim();
   if(!/^[0-9a-f-]{36}$/i.test(jobId))return fail("Lowongan yang dipilih tidak valid.");
-  if(cvUrl&&!/^https:\/\//i.test(cvUrl))return fail("Alamat CV harus menggunakan HTTPS.");\n  const cvPrefix="cvs/"+user.sub+"/",cvName=cvKey.startsWith(cvPrefix)?cvKey.slice(cvPrefix.length):"";
+  if(cvUrl&&!/^https:\/\//i.test(cvUrl))return fail("Alamat CV harus menggunakan HTTPS.");
+  const cvPrefix="cvs/"+user.sub+"/",cvName=cvKey.startsWith(cvPrefix)?cvKey.slice(cvPrefix.length):"";
   if(cvKey&&!/^[0-9a-f-]{36}\.pdf$/i.test(cvName))return fail("File CV tidak valid atau bukan milik akun ini.");
   const jobs=await sql`SELECT employer_id FROM jobs WHERE id=${jobId} AND status='open' AND (application_deadline IS NULL OR application_deadline>=CURRENT_DATE) LIMIT 1`;
   if(!jobs.length)return fail("Lowongan tidak ditemukan atau masa lamaran sudah berakhir.",404);
