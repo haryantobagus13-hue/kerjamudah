@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#5b35c9">
+<title>Profil Saya — KerjaMudah</title>
+<link rel="stylesheet" href="./profile.css">
+</head>
+<body>
+<header class="bar"><a class="brand" href="./index.html"><span class="mark">K</span>Kerja<span>Mudah</span></a><a class="back" href="./index.html">← Beranda</a></header>
+<main class="wrap">
+  <section class="intro"><p class="eyebrow">AKUN KERJAMUDAH</p><h1>Profil Saya</h1><p>Lengkapi sedikit demi sedikit. Pendidikan dan pengalaman boleh dikosongkan.</p></section>
+  <section class="panel">
+    <div class="avatar-row">
+      <div class="avatar" id="avatarPreview" aria-label="Pratinjau foto profil">KM</div>
+      <div class="avatar-copy"><h2>Foto profil</h2><p>Gunakan foto diri agar orang lebih mudah mengenalimu.</p><label class="file-button" for="avatarFile">Pilih foto dari HP</label><input id="avatarFile" type="file" accept="image/jpeg,image/png,image/webp" hidden><small id="photoStatus">Pratinjau foto saja; penyimpanan foto akan diaktifkan setelah layanan penyimpanan aman tersambung.</small></div>
+    </div>
+    <form id="profileForm">
+      <div class="grid">
+        <label>Nama lengkap <em>Wajib</em><input name="full_name" required minlength="2" maxlength="100" autocomplete="name" placeholder="Nama lengkap kamu"></label>
+        <label>Nomor HP / WhatsApp<input name="phone" maxlength="24" inputmode="tel" autocomplete="tel" placeholder="08xxxxxxxxxx"></label>
+        <label>Email akun<input name="email" type="email" disabled></label>
+        <label>Kota / Kabupaten<input name="city" maxlength="100" placeholder="Contoh: Depok"></label>
+        <label>Provinsi<input name="province" maxlength="100" placeholder="Contoh: Jawa Barat"></label>
+        <label>Pendidikan terakhir <span class="optional">Tidak wajib</span>
+          <select name="education_level"><option value="">Pilih jika ingin diisi</option><option>Tidak sekolah</option><option>SD / Sederajat</option><option>SMP / Sederajat</option><option>SMA / Sederajat</option><option>SMK / Sederajat</option><option>Paket A</option><option>Paket B</option><option>Paket C</option><option>Diploma (D1/D2/D3)</option><option>Sarjana (S1)</option><option>Magister (S2)</option><option>Doktor (S3)</option><option>Lainnya</option></select>
+        </label>
+        <label class="wide">Keterangan pendidikan <span class="optional">Jika memilih “Lainnya”</span><input name="education_detail" maxlength="160" placeholder="Tulis pendidikan lainnya"></label>
+        <label class="wide">Tentang saya <span class="optional">Tidak wajib</span><textarea name="bio" rows="3" maxlength="500" placeholder="Ceritakan singkat tentang dirimu..."></textarea></label>
+        <label class="wide">Keahlian <span class="optional">Pisahkan dengan koma</span><input name="skills" maxlength="1000" placeholder="Contoh: memasak, desain, mengemudi"></label>
+        <label class="wide">Pengalaman kerja <span class="optional">Tidak wajib</span><textarea name="experience_summary" rows="4" maxlength="2000" placeholder="Ceritakan pengalaman kerja jika ada..."></textarea></label>
+        <label>Bahasa aplikasi<select name="preferred_language"><option value="id">Bahasa Indonesia</option><option value="en">English</option></select></label>
+      </div>
+      <p class="hint">Informasi pendidikan, keahlian, dan pengalaman tidak wajib. Kamu tetap bisa menggunakan KerjaMudah walaupun bagian tersebut kosong.</p>
+      <div class="actions"><span id="status" role="status" aria-live="polite"></span><button type="submit" id="saveButton">Simpan perubahan</button></div>
+    </form>
+  </section>
+  <p class="footnote">Jangan masukkan kata sandi atau informasi rahasia ke bagian profil.</p>
+</main>
+<script src="./profile.js"></script>
+</body></html>
