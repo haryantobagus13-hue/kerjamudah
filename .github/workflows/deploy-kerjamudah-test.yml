@@ -59,5 +59,4 @@ jobs:
         run: npx wrangler deploy --config wrangler.toml
       - name: Smoke-test deployed test API and database
         run: |
-          curl --fail --silent --show-error --retry 8 --retry-delay 3 --retry-all-errors \\
-            https://kerjamudah-api-test.haryantobagus13.workers.dev/api/health
+          curl --fail --silent --show-error --retry 8 --retry-delay 3 --retry-all-errors https://kerjamudah-api-test.haryantobagus13.workers.dev/api/health
