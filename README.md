@@ -40,3 +40,21 @@ Pembayaran harus melalui penyedia pembayaran berizin yang mendukung model market
 8. [ ] Pilih payment provider legal, sandbox, webhook, refund dan payout.
 9. [ ] Uji keamanan, privasi, syarat layanan dan transaksi.
 10. [ ] Deploy PWA, lalu bungkus APK Android setelah stabil.
+
+
+## Private profile photo storage
+
+The Worker avatar endpoints use the private Neon Object Storage bucket `user-uploads`:
+
+- `POST /api/profile/avatar`: authenticated raw-image upload (JPG, PNG, WebP; maximum 5 MiB).
+- `DELETE /api/profile/avatar`: authenticated removal.
+- `GET /api/profile`: returns the profile and a short-lived signed read URL when an avatar exists.
+
+Store only the object key in `user_profiles.avatar_url`; never store a presigned URL. The Worker needs branch-specific Neon S3 settings supplied as Worker environment bindings/secrets:
+
+- `AWS_ACCESS_KEY_ID` — scoped Neon credential token ID.
+- `AWS_SECRET_ACCESS_KEY` — matching scoped S3 secret (secret binding).
+- `AWS_ENDPOINT_URL_S3` — endpoint for the same Neon branch.
+- `AWS_REGION` — region for the same Neon branch.
+
+Use a Neon credential restricted to `storage:read` and `storage:write`, scoped to the relevant branch. Keep test and production credentials separate; do not commit credentials to Git or expose them in the browser. The bucket must remain `private`. A production Worker must use production-branch endpoint and credentials, not the test branch.
