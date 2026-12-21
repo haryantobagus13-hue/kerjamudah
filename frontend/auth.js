@@ -1,0 +1,8 @@
+const API_BASE="https://kerjamudah-api.haryantobagus13.workers.dev";
+const $=id=>document.getElementById(id),loginForm=$("loginForm"),registerForm=$("registerForm"),status=$("status"),loginTab=$("loginTab"),registerTab=$("registerTab");
+function mode(register){loginForm.hidden=register;registerForm.hidden=!register;loginTab.classList.toggle("active",!register);registerTab.classList.toggle("active",register);status.textContent=""}
+loginTab.addEventListener("click",()=>mode(false));registerTab.addEventListener("click",()=>mode(true));
+async function submit(form,kind){const button=form.querySelector("button[type=submit]");button.disabled=true;status.textContent=kind==="register"?"Membuat akun...":"Memeriksa akun...";const body=Object.fromEntries(new FormData(form));try{const response=await fetch(API_BASE+"/api/auth/"+kind,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});const result=await response.json().catch(()=>({}));if(!response.ok||!result.ok||!result.data?.token)throw new Error(result.message||"Permintaan belum berhasil. Coba lagi.");localStorage.setItem("km_token",result.data.token);if(result.data.user)localStorage.setItem("km_user",JSON.stringify(result.data.user));status.textContent="Berhasil. Membuka profil...";location.href="./profile.html"}catch(error){status.textContent=error.message||"Koneksi belum berhasil. Coba lagi."}finally{button.disabled=false}}
+loginForm.addEventListener("submit",event=>{event.preventDefault();submit(loginForm,"login")});
+registerForm.addEventListener("submit",event=>{event.preventDefault();submit(registerForm,"register")});
+if(localStorage.getItem("km_token"))status.textContent="Kamu sudah masuk. Silakan buka halaman profil atau masuk dengan akun lain.";
