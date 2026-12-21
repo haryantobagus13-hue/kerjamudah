@@ -1,0 +1,9 @@
+{
+  "name": "KerjaMudah",
+  "short_name": "KerjaMudah",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#fbfaff",
+  "theme_color": "#5b35c9",
+  "lang": "id"
+}
