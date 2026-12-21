@@ -23,4 +23,34 @@ $("openPost").onclick=openPost;$("openPostBottom").onclick=openPost;
 document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>$(b.dataset.close).close()));
 $("postForm").addEventListener("submit",async e=>{e.preventDefault();const button=e.currentTarget.querySelector('[type="submit"]');button.disabled=true;$("postStatus").textContent="Sedang menyimpan lowongan...";$("postStatus").classList.remove("success");const d=new FormData(e.currentTarget),body=Object.fromEntries(d.entries());body.category_id=body.category_id||null;body.salary_min=body.salary_min||null;body.salary_max=body.salary_max||null;try{await api("/api/jobs",{method:"POST",body:JSON.stringify(body)});$("postStatus").textContent="Lowongan berhasil dipublikasikan."; $("postStatus").classList.add("success");e.currentTarget.reset();$("customCategoryWrap").hidden=true;setTimeout(()=>{$("postDialog").close();loadJobs()},800)}catch(error){$("postStatus").textContent=error.message}finally{button.disabled=false}});
 $("applyForm").addEventListener("submit",async e=>{e.preventDefault();if(!selectedJob)return;const button=e.currentTarget.querySelector('[type="submit"]');button.disabled=true;$("applyStatus").textContent="Sedang mengirim lamaran...";const d=new FormData(e.currentTarget);try{await api("/api/applications",{method:"POST",body:JSON.stringify({job_id:selectedJob.id,cover_letter:d.get("cover_letter"),cv_url:d.get("cv_url")})});appliedIds.add(selectedJob.id);$("applyStatus").textContent="Lamaran berhasil dikirim."; $("applyStatus").classList.add("success");setTimeout(()=>{$("applyDialog").close();e.currentTarget.reset();render()},800)}catch(error){$("applyStatus").textContent=error.message;$("applyStatus").classList.remove("success")}finally{button.disabled=false}});
-(async()=>{try{await loadCategories()}catch(error){$("jobCategory").innerHTML='<option value="">Kategori belum dapat dimuat</option>'}await loadApplications();await loadJobs()})();
+(async()=>{try{await loadCategories()}catch(error){$("jobCategory").innerHTML='<option value="">Kategori belum dapat dimuat</option>'}await loadApplications();await loadJobs();await loadMyActivity()})();
+
+function statusLabel(status){return ({submitted:"Terkirim",reviewing:"Sedang ditinjau",shortlisted:"Masuk daftar kandidat",accepted:"Diterima",rejected:"Ditolak",withdrawn:"Dibatalkan"})[status]||status}
+async function loadMyActivity(){
+ const applicationsPanel=$("myApplications"),jobsPanel=$("myJobs");
+ if(!token()){applicationsPanel.innerHTML='<div class="jobs-empty">Masuk ke akunmu untuk melihat lamaran dan lowongan yang kamu kelola. <br><a href="./login.html">Masuk ke KerjaMudah →</a></div>';jobsPanel.innerHTML='<div class="jobs-empty">Masuk ke akunmu untuk melihat lowongan yang kamu pasang. <br><a href="./login.html">Masuk ke KerjaMudah →</a></div>';return}
+ try{
+  const rows=await api("/api/applications");
+  applicationsPanel.innerHTML=rows.length?rows.map(item=>'<article class="activity-card"><div><h3>'+esc(item.job_title)+'</h3><p>'+esc(item.employer_name||"Pemberi kerja")+' · '+esc([item.city,item.province].filter(Boolean).join(", ")||"Lokasi fleksibel")+' · '+new Date(item.applied_at).toLocaleDateString("id-ID")+'</p></div><span class="activity-status">'+esc(statusLabel(item.status))+'</span></article>').join(""):'<div class="jobs-empty">Kamu belum mengirim lamaran. Cari lowongan di bagian atas halaman.</div>';
+ }catch(error){applicationsPanel.innerHTML='<div class="jobs-empty">'+esc(error.message)+'</div>'}
+ try{
+  const rows=await api("/api/employer/jobs");
+  jobsPanel.innerHTML=rows.length?rows.map(item=>'<article class="activity-card"><div><h3>'+esc(item.title)+'</h3><p>'+esc([item.city,item.province].filter(Boolean).join(", ")||"Lokasi fleksibel")+' · '+Number(item.applicant_count||0)+' pelamar · '+esc(item.status)+'</p></div><button class="job-action" data-applicants="'+esc(item.id)+'" data-title="'+esc(item.title)+'">Lihat pelamar</button></article>').join(""):'<div class="jobs-empty">Kamu belum memasang lowongan. Gunakan tombol Pasang lowongan untuk mulai mencari kandidat.</div>';
+  jobsPanel.querySelectorAll("[data-applicants]").forEach(button=>button.addEventListener("click",()=>showApplicants(button.dataset.applicants,button.dataset.title)));
+ }catch(error){jobsPanel.innerHTML='<div class="jobs-empty">'+esc(error.message)+'</div>'}
+}
+async function showApplicants(jobId,title){
+ $("applicantsTitle").textContent="Pelamar: "+title;
+ $("applicantsList").innerHTML='<div class="jobs-empty">Memuat daftar pelamar...</div>';
+ $("applicantsDialog").showModal();
+ try{
+  const rows=await api("/api/jobs/"+jobId+"/applications");
+  $("applicantsList").innerHTML=rows.length?rows.map(item=>'<article class="applicant-card"><h3>'+esc(item.full_name)+'</h3><p>'+esc(item.email)+' · '+esc(item.phone||"Nomor telepon belum diisi")+'</p><p>'+esc([item.city,item.province].filter(Boolean).join(", ")||"Lokasi belum diisi")+' · Pendidikan: '+esc(item.education_level||"Tidak dicantumkan")+'</p><p>'+esc(item.cover_letter||"Tidak ada surat pengantar.")+'</p>'+(item.cv_url?'<a class="applicant-cv" href="'+esc(item.cv_url)+'" target="_blank" rel="noopener noreferrer">Buka CV →</a>':'<p>CV belum dilampirkan.</p>')+'<div class="applicant-controls"><select id="status-'+esc(item.id)+'"><option value="reviewing" '+(item.status==="reviewing"?"selected":"")+'>Sedang ditinjau</option><option value="shortlisted" '+(item.status==="shortlisted"?"selected":"")+'>Masuk daftar kandidat</option><option value="accepted" '+(item.status==="accepted"?"selected":"")+'>Diterima</option><option value="rejected" '+(item.status==="rejected"?"selected":"")+'>Ditolak</option></select><button type="button" data-save-status="'+esc(item.id)+'">Simpan status</button><span class="activity-status">'+esc(statusLabel(item.status))+'</span></div></article>').join(""):'<div class="jobs-empty">Belum ada orang yang melamar lowongan ini.</div>';
+  $("applicantsList").querySelectorAll("[data-save-status]").forEach(button=>button.addEventListener("click",async()=>{button.disabled=true;try{const status=$("status-"+button.dataset.saveStatus).value;await api("/api/applications/"+button.dataset.saveStatus+"/status",{method:"PATCH",body:JSON.stringify({status})});toast("Status pelamar berhasil diperbarui.");await showApplicants(jobId,title)}catch(error){toast(error.message)}finally{button.disabled=false}}));
+ }catch(error){$("applicantsList").innerHTML='<div class="jobs-empty">'+esc(error.message)+'</div>'}
+}
+document.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",()=>{
+ document.querySelectorAll("[data-tab]").forEach(item=>item.classList.toggle("active",item===button));
+ $("myApplications").hidden=button.dataset.tab!=="myApplications";
+ $("myJobs").hidden=button.dataset.tab!=="myJobs";
+}));
