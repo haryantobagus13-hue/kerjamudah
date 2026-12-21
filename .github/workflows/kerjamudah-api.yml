@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "worker/**"
+      - "frontend/**"
       - ".github/workflows/kerjamudah-api.yml"
   pull_request:
     paths:
@@ -24,3 +25,5 @@ jobs:
       - run: npm install
       - run: npm run check
       - run: npx wrangler deploy --dry-run
+      - name: Check profile page JavaScript syntax
+        run: node --check ../frontend/profile.js
