@@ -158,6 +158,20 @@ async function handle(req,env){
    RETURNING id,title,status,created_at,published_at`;
   return json({ok:true,message:"Lowongan berhasil dipublikasikan.",data:rows[0]},201);
  }
+
+ const employerJobStatusMatch=path.match(/^\\/api\\/jobs\\/([0-9a-f-]{36})\\/status$/i);
+ if(employerJobStatusMatch&&req.method==="PATCH"){
+  let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
+  let body;try{body=await readJson(req)}catch{return fail("Format data tidak valid.")}
+  const status=["open","paused","closed","filled"].includes(body.status)?body.status:null;
+  if(!status)return fail("Status lowongan tidak valid.");
+  const rows=await sql`UPDATE jobs SET status=${status},published_at=CASE WHEN ${status}='open' THEN COALESCE(published_at,now()) ELSE published_at END,updated_at=now()
+   WHERE id=${employerJobStatusMatch[1]} AND employer_id=${user.sub}
+   RETURNING id,title,status,updated_at`;
+  if(!rows.length)return fail("Lowongan tidak ditemukan atau bukan milik akun ini.",404);
+  return json({ok:true,message:"Status lowongan diperbarui.",data:rows[0]});
+ }
+
  if(path==="/api/employer/jobs"&&req.method==="GET"){
   let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
   const rows=await sql`SELECT j.id,j.title,j.status,j.city,j.province,j.created_at,j.published_at,COUNT(a.id)::int AS applicant_count
