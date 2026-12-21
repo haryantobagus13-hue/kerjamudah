@@ -9,8 +9,8 @@ Fokus produk: marketplace jasa online dan jasa lokal yang mudah dipahami di laya
 
 ## Status yang jujur
 - Frontend masih mode pratinjau: layanan contoh dan data form disimpan di perangkat, belum sinkron antar pengguna.
-- Database Neon KerjaMudah sudah dibuat dan 9 tabel awal sudah diverifikasi.
-- Backend Worker adalah starter source, belum dipasang/di-deploy ke Cloudflare.
+- Database Neon KerjaMudah memiliki 9 tabel dasar; migration profil satu-akun sedang diuji di branch terpisah.
+- Backend Worker masih belum dipasang/di-deploy ke Cloudflare. Branch fitur `feat/account-profile-foundation` menambahkan akun `member` tunggal dan API profil dasar; belum digabung atau dipublikasikan.
 - Belum ada login produksi, otorisasi admin final, upload gambar, chat, notifikasi, payment gateway, webhook, payout, refund/dispute, atau APK.
 - Jangan menerima uang sungguhan dari pratinjau ini.
 
@@ -34,8 +34,8 @@ Pembayaran harus melalui penyedia pembayaran berizin yang mendukung model market
 2. [x] Buat rancangan UI PWA responsif versi 2.
 3. [x] Buat repository GitHub KerjaMudah.
 4. [ ] Pasang Worker Cloudflare dan secret database dengan aman.
-5. [ ] Lengkapi login, verifikasi kontak, dan role customer/provider/admin.
-6. [ ] Lengkapi profil, katalog, upload gambar, pesanan dan status.
+5. [ ] Lengkapi login dan verifikasi kontak; satu akun `member` untuk aktivitas pelanggan/penyedia, admin tetap terpisah.
+6. [ ] Lengkapi profil sederhana, CV tersimpan, katalog, upload gambar, pesanan dan status.
 7. [ ] Tambahkan panel admin aman, audit log dan moderasi.
 8. [ ] Pilih payment provider legal, sandbox, webhook, refund dan payout.
 9. [ ] Uji keamanan, privasi, syarat layanan dan transaksi.
