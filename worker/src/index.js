@@ -159,7 +159,7 @@ async function handle(req,env){
   return json({ok:true,message:"Lowongan berhasil dipublikasikan.",data:rows[0]},201);
  }
 
- const employerJobStatusMatch=path.match(/^\\/api\\/jobs\\/([0-9a-f-]{36})\\/status$/i);
+ const employerJobStatusMatch=path.match(/^\/api\/jobs\/([0-9a-f-]{36})\/status$/i);
  if(employerJobStatusMatch&&req.method==="PATCH"){
   let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
   let body;try{body=await readJson(req)}catch{return fail("Format data tidak valid.")}
