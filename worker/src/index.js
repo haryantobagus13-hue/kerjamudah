@@ -6,9 +6,11 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer"}});
 const MAX_BODY_BYTES=16*1024;
 const MAX_AVATAR_BYTES=5*1024*1024;
+const MAX_CV_BYTES=5*1024*1024;
 const AVATAR_BUCKET="user-uploads";
 function storage(env){if(!env.AWS_ACCESS_KEY_ID||!env.AWS_SECRET_ACCESS_KEY||!env.AWS_ENDPOINT_URL_S3||!env.AWS_REGION)throw new Error("STORAGE_NOT_CONFIGURED");return new S3Client({region:env.AWS_REGION,endpoint:env.AWS_ENDPOINT_URL_S3,forcePathStyle:true,credentials:{accessKeyId:env.AWS_ACCESS_KEY_ID,secretAccessKey:env.AWS_SECRET_ACCESS_KEY}})}
 async function avatarReadUrl(env,key){if(!key)return null;return await getSignedUrl(storage(env),new GetObjectCommand({Bucket:AVATAR_BUCKET,Key:key}),{expiresIn:900})}
+async function cvReadUrl(env,key){if(!key)return null;return await getSignedUrl(storage(env),new GetObjectCommand({Bucket:AVATAR_BUCKET,Key:key}),{expiresIn:900})}
 async function readLimitedBody(req,max){const reader=req.body?.getReader();if(!reader)throw new Error("EMPTY_BODY");const chunks=[];let total=0;while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>max){await reader.cancel();throw new Error("BODY_TOO_LARGE")}chunks.push(value)}const out=new Uint8Array(total);let offset=0;for(const chunk of chunks){out.set(chunk,offset);offset+=chunk.byteLength}return out}
 function imageExtension(bytes,type){if(type==="image/jpeg"&&bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff)return "jpg";if(type==="image/png"&&bytes.slice(0,8).join(",")==="137,80,78,71,13,10,26,10")return "png";if(type==="image/webp"&&String.fromCharCode(...bytes.slice(0,4))==="RIFF"&&String.fromCharCode(...bytes.slice(8,12))==="WEBP")return "webp";return null}
 async function readJson(req){if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get("content-type")||""))throw new Error("INVALID_CONTENT_TYPE");const length=Number(req.headers.get("content-length")||0);if(length>MAX_BODY_BYTES)throw new Error("BODY_TOO_LARGE");const raw=await req.text();if(new TextEncoder().encode(raw).byteLength>MAX_BODY_BYTES)throw new Error("BODY_TOO_LARGE");return JSON.parse(raw)}
@@ -77,6 +79,17 @@ async function handle(req,env){
   await sql`UPDATE user_profiles SET avatar_url=NULL,updated_at=now() WHERE user_id=${user.sub}`;
   if(rows[0]?.avatar_url){try{await storage(env).send(new DeleteObjectCommand({Bucket:AVATAR_BUCKET,Key:rows[0].avatar_url}))}catch(err){console.error("Avatar delete failed",err?.message||"unknown")}}
   return json({ok:true,message:"Foto profil dihapus."});
+ }
+ if(path==="/api/cv"&&req.method==="POST"){
+  let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
+  const type=(req.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
+  if(type!=="application/pdf")return fail("Unggah CV dalam format PDF.");
+  const declared=Number(req.headers.get("content-length")||0);if(declared>MAX_CV_BYTES)return fail("Ukuran CV maksimal 5 MB.",413);
+  let bytes;try{bytes=await readLimitedBody(req,MAX_CV_BYTES)}catch(err){return fail(err.message==="BODY_TOO_LARGE"?"Ukuran CV maksimal 5 MB.":"File CV tidak dapat dibaca.",413)}
+  if(bytes.length<5||new TextDecoder().decode(bytes.slice(0,5))!=="%PDF-")return fail("Isi file bukan dokumen PDF yang valid.");
+  const key="cvs/"+user.sub+"/"+crypto.randomUUID()+".pdf";
+  await storage(env).send(new PutObjectCommand({Bucket:AVATAR_BUCKET,Key:key,Body:bytes,ContentType:"application/pdf",CacheControl:"private, max-age=300"}));
+  return json({ok:true,message:"CV PDF berhasil diunggah.",data:{cv_key:key,cv_url:await cvReadUrl(env,key)}},201);
  }
  if(path==="/api/profile"&&req.method==="PUT"){
   let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
@@ -184,33 +197,35 @@ async function handle(req,env){
   let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
   if(!["member","customer","provider"].includes(user.role))return fail("Akun ini tidak dapat melamar pekerjaan.",403);
   let body;try{body=await readJson(req)}catch{return fail("Format data tidak valid.")}
-  const jobId=String(body.job_id||""),coverLetter=String(body.cover_letter||"").trim().slice(0,3000),cvUrl=String(body.cv_url||"").trim();
+  const jobId=String(body.job_id||""),coverLetter=String(body.cover_letter||"").trim().slice(0,3000),cvUrl=String(body.cv_url||"").trim(),cvKey=String(body.cv_key||"").trim();
   if(!/^[0-9a-f-]{36}$/i.test(jobId))return fail("Lowongan yang dipilih tidak valid.");
-  if(cvUrl&&!/^https:\/\//i.test(cvUrl))return fail("Alamat CV harus menggunakan HTTPS.");
+  if(cvUrl&&!/^https:\/\//i.test(cvUrl))return fail("Alamat CV harus menggunakan HTTPS.");\n  if(cvKey&&!new RegExp("^cvs/"+user.sub+"/[0-9a-f-]{36}\\\\.pdf$","i").test(cvKey))return fail("File CV tidak valid atau bukan milik akun ini.");
   const jobs=await sql`SELECT employer_id FROM jobs WHERE id=${jobId} AND status='open' AND (application_deadline IS NULL OR application_deadline>=CURRENT_DATE) LIMIT 1`;
   if(!jobs.length)return fail("Lowongan tidak ditemukan atau masa lamaran sudah berakhir.",404);
   if(jobs[0].employer_id===user.sub)return fail("Kamu tidak dapat melamar lowongan milik akun sendiri.");
   try{
-   const rows=await sql`INSERT INTO job_applications(job_id,applicant_id,cover_letter,cv_url) VALUES(${jobId},${user.sub},${coverLetter||null},${cvUrl||null}) RETURNING id,job_id,status,applied_at`;
+   const rows=await sql`INSERT INTO job_applications(job_id,applicant_id,cover_letter,cv_url,cv_storage_key) VALUES(${jobId},${user.sub},${coverLetter||null},${cvUrl||null},${cvKey||null}) RETURNING id,job_id,status,applied_at`;
    return json({ok:true,message:"Lamaran berhasil dikirim.",data:rows[0]},201);
   }catch(err){if(String(err?.message||"").includes("job_applications_job_id_applicant_id_key"))return fail("Kamu sudah pernah melamar lowongan ini.",409);throw err}
  }
  if(path==="/api/applications"&&req.method==="GET"){
   let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
-  const rows=await sql`SELECT a.id,a.job_id,a.status,a.cover_letter,a.cv_url,a.applied_at,a.updated_at,j.title AS job_title,j.city,j.province,u.full_name AS employer_name
+  const rows=await sql`SELECT a.id,a.job_id,a.status,a.cover_letter,a.cv_url,a.cv_storage_key,a.applied_at,a.updated_at,j.title AS job_title,j.city,j.province,u.full_name AS employer_name
    FROM job_applications a JOIN jobs j ON j.id=a.job_id JOIN users u ON u.id=j.employer_id
    WHERE a.applicant_id=${user.sub} ORDER BY a.applied_at DESC LIMIT 100`;
-  return json({ok:true,data:rows});
+  const data=await Promise.all(rows.map(async row=>{const {cv_storage_key,...safe}=row;return {...safe,cv_url:await cvReadUrl(env,cv_storage_key)||safe.cv_url}}));
+  return json({ok:true,data});
  }
  const employerApplicantsMatch=path.match(/^\/api\/jobs\/([0-9a-f-]{36})\/applications$/i);
  if(employerApplicantsMatch&&req.method==="GET"){
   let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
   const owned=await sql`SELECT id FROM jobs WHERE id=${employerApplicantsMatch[1]} AND employer_id=${user.sub} LIMIT 1`;
   if(!owned.length)return fail("Lowongan tidak ditemukan atau bukan milik akun ini.",404);
-  const rows=await sql`SELECT a.id,a.status,a.cover_letter,a.cv_url,a.applied_at,a.updated_at,u.id AS applicant_id,u.full_name,u.email,u.phone,p.city,p.province,p.education_level,p.skills,p.experience_summary
+  const rows=await sql`SELECT a.id,a.status,a.cover_letter,a.cv_url,a.cv_storage_key,a.applied_at,a.updated_at,u.id AS applicant_id,u.full_name,u.email,u.phone,p.city,p.province,p.education_level,p.skills,p.experience_summary
    FROM job_applications a JOIN users u ON u.id=a.applicant_id LEFT JOIN user_profiles p ON p.user_id=u.id
    WHERE a.job_id=${employerApplicantsMatch[1]} ORDER BY a.applied_at DESC LIMIT 200`;
-  return json({ok:true,data:rows});
+  const data=await Promise.all(rows.map(async row=>{const {cv_storage_key,...safe}=row;return {...safe,cv_url:await cvReadUrl(env,cv_storage_key)||safe.cv_url}}));
+  return json({ok:true,data});
  }
  const applicationStatusMatch=path.match(/^\/api\/applications\/([0-9a-f-]{36})\/status$/i);
  if(applicationStatusMatch&&req.method==="PATCH"){
