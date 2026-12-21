@@ -5,7 +5,7 @@ compatibility_flags = ["nodejs_compat"]
 
 [vars]
 APP_ENV = "test"
-CORS_ORIGINS = "https://kerjamudah.pages.dev"
+CORS_ORIGINS = "https://kerjamudah.pages.dev,https://feat-profile-ui-foundation.kerjamudah.pages.dev"
 AWS_ENDPOINT_URL_S3 = "https://br-withered-rain-big5foil.storage.c-5.ap-southeast-1.aws.neon.tech"
 AWS_REGION = "ap-southeast-1"
 
