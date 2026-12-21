@@ -75,8 +75,9 @@
  <span class="eyebrow">LAMAR PEKERJAAN</span><h2 id="applyTitle">Kirim lamaran</h2>
  <p class="muted" id="applyEmployer"></p>
  <label>Surat pengantar (opsional)<textarea name="cover_letter" rows="5" maxlength="3000" placeholder="Ceritakan secara singkat mengapa kamu cocok untuk pekerjaan ini."></textarea></label>
- <label>Link CV PDF (opsional)<input name="cv_url" type="url" maxlength="1000" placeholder="https://..."></label>
- <p class="fine-print">Pastikan tautan CV dapat dibuka oleh pemberi kerja. Fitur unggah CV langsung akan disambungkan pada tahap berikutnya.</p>
+ <label>Unggah CV PDF (opsional)<input id="cvFile" name="cv_file" type="file" accept="application/pdf,.pdf"></label>
+ <p class="fine-print">Format PDF, ukuran maksimal 5 MB. File disimpan secara privat dan hanya dapat dibuka oleh pemberi kerja lowongan yang kamu lamar.</p>
+ <label>Atau tautan CV (opsional)<input name="cv_url" type="url" maxlength="1000" placeholder="https://..."></label>
  <p id="applyStatus" class="jobs-status" role="status" aria-live="polite"></p>
  <button class="btn btn-primary full" type="submit">Kirim lamaran</button>
 </form></dialog>
@@ -86,5 +87,5 @@
  <div id="applicantsList"><div class="jobs-empty">Memuat pelamar...</div></div>
 </div></dialog>
 <div id="jobsToast" class="toast" role="status" aria-live="polite"></div>
-<script src="./jobs.js?v=20261222-jobs-api-2"></script>
+<script src="./jobs.js?v=20261222-private-cv-1"></script>
 </body></html>
