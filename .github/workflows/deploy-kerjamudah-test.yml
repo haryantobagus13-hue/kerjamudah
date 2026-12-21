@@ -26,7 +26,7 @@ jobs:
         with:
           node-version: 22
       - name: Install dependencies
-        run: npm ci
+        run: npm install
       - name: Validate backend
         run: npm run check
       - name: Verify isolated Worker name
