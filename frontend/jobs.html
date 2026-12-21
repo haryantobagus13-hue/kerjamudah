@@ -32,6 +32,12 @@
   <div id="jobList" class="job-list"><div class="jobs-empty">Sedang memuat lowongan...</div></div>
   <p class="jobs-note">Lowongan yang tampil berasal dari data server KerjaMudah. Periksa detail dan informasi pemberi kerja sebelum melamar.</p>
  </section>
+ <section class="my-activity" id="myActivity">
+  <div class="jobs-section-head"><div><span class="eyebrow">AKTIVITAS AKUN</span><h2>Aktivitas pekerjaanmu</h2><p>Lihat lamaran yang kamu kirim dan lowongan yang kamu pasang.</p></div></div>
+  <div class="activity-tabs"><button type="button" class="activity-tab active" data-tab="myApplications">Lamaran saya</button><button type="button" class="activity-tab" data-tab="myJobs">Lowongan saya</button></div>
+  <div id="myApplications" class="activity-panel"><div class="jobs-empty">Masuk untuk melihat lamaranmu.</div></div>
+  <div id="myJobs" class="activity-panel" hidden><div class="jobs-empty">Masuk untuk melihat lowongan yang kamu pasang.</div></div>
+ </section>
  <section class="jobs-employer-cta">
   <div><span class="eyebrow">UNTUK PEMBERI KERJA</span><h2>Sedang mencari tenaga kerja?</h2><p>Pasang lowongan dan temukan kandidat yang sesuai.</p></div>
   <button class="btn btn-light" id="openPostBottom">Pasang lowongan gratis</button>
@@ -74,6 +80,11 @@
  <p id="applyStatus" class="jobs-status" role="status" aria-live="polite"></p>
  <button class="btn btn-primary full" type="submit">Kirim lamaran</button>
 </form></dialog>
+<dialog id="applicantsDialog" class="jobs-dialog"><div class="jobs-form">
+ <button type="button" class="modal-close" data-close="applicantsDialog" aria-label="Tutup">×</button>
+ <span class="eyebrow">DAFTAR KANDIDAT</span><h2 id="applicantsTitle">Pelamar lowongan</h2>
+ <div id="applicantsList"><div class="jobs-empty">Memuat pelamar...</div></div>
+</div></dialog>
 <div id="jobsToast" class="toast" role="status" aria-live="polite"></div>
 <script src="./jobs.js?v=20261222-jobs-api-1"></script>
 </body></html>
