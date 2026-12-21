@@ -95,6 +95,122 @@ async function handle(req,env){
    ON CONFLICT(user_id) DO UPDATE SET bio=EXCLUDED.bio,city=EXCLUDED.city,province=EXCLUDED.province,education_level=EXCLUDED.education_level,education_detail=EXCLUDED.education_detail,skills=EXCLUDED.skills,experience_summary=EXCLUDED.experience_summary,preferred_language=EXCLUDED.preferred_language,updated_at=now()`;
   return json({ok:true,message:"Profil berhasil diperbarui."});
  }
+
+ // Lowongan kerja: daftar publik dan detail.
+ if(path==="/api/job-categories"&&req.method==="GET"){
+  const rows=await sql`SELECT id,name,slug FROM job_categories WHERE is_active=true ORDER BY sort_order,name`;
+  return json({ok:true,data:rows});
+ }
+ if(path==="/api/jobs"&&req.method==="GET"){
+  const q=(url.searchParams.get("q")||"").trim().slice(0,80);
+  const city=(url.searchParams.get("city")||"").trim().slice(0,100);
+  const rawCategory=url.searchParams.get("category_id");
+  const categoryId=rawCategory&&/^\\d+$/.test(rawCategory)?Number(rawCategory):null;
+  const rawType=url.searchParams.get("employment_type");
+  const employmentType=["full_time","part_time","contract","temporary","internship","freelance"].includes(rawType)?rawType:null;
+  const rows=await sql`SELECT j.id,j.title,j.description,j.requirements,j.employment_type,j.workplace_type,j.city,j.province,j.salary_min,j.salary_max,j.salary_period,j.education_level,j.application_deadline,j.published_at,j.created_at,COALESCE(c.name,j.custom_category) AS category,u.full_name AS employer_name
+   FROM jobs j JOIN users u ON u.id=j.employer_id LEFT JOIN job_categories c ON c.id=j.category_id
+   WHERE j.status='open' AND (j.application_deadline IS NULL OR j.application_deadline>=CURRENT_DATE)
+   AND (${q}='' OR j.title ILIKE ${"%"+q+"%"} OR j.description ILIKE ${"%"+q+"%"} OR COALESCE(c.name,j.custom_category) ILIKE ${"%"+q+"%"})
+   AND (${city}='' OR j.city ILIKE ${"%"+city+"%"} OR j.province ILIKE ${"%"+city+"%"})
+   AND (${categoryId}::bigint IS NULL OR j.category_id=${categoryId})
+   AND (${employmentType}::text IS NULL OR j.employment_type=${employmentType})
+   ORDER BY j.published_at DESC NULLS LAST,j.created_at DESC LIMIT 50`;
+  return json({ok:true,data:rows});
+ }
+ const jobDetailMatch=path.match(/^\\/api\\/jobs\\/([0-9a-f-]{36})$/i);
+ if(jobDetailMatch&&req.method==="GET"){
+  const rows=await sql`SELECT j.id,j.title,j.description,j.requirements,j.employment_type,j.workplace_type,j.city,j.province,j.address,j.salary_min,j.salary_max,j.salary_period,j.education_level,j.application_deadline,j.published_at,j.created_at,COALESCE(c.name,j.custom_category) AS category,u.full_name AS employer_name
+   FROM jobs j JOIN users u ON u.id=j.employer_id LEFT JOIN job_categories c ON c.id=j.category_id
+   WHERE j.id=${jobDetailMatch[1]} AND j.status='open' LIMIT 1`;
+  if(!rows.length)return fail("Lowongan tidak ditemukan atau sudah ditutup.",404);
+  return json({ok:true,data:rows[0]});
+ }
+ // Membuat dan mengelola lowongan hanya untuk akun yang sudah masuk.
+ if(path==="/api/jobs"&&req.method==="POST"){
+  let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
+  if(!["member","customer","provider"].includes(user.role))return fail("Akun ini tidak dapat memasang lowongan.",403);
+  let body;try{body=await readJson(req)}catch{return fail("Format data tidak valid.")}
+  const title=String(body.title||"").trim().slice(0,140),description=String(body.description||"").trim().slice(0,8000),requirements=String(body.requirements||"").trim().slice(0,4000);
+  const rawCategory=body.category_id,categoryId=rawCategory?Number(rawCategory):null;
+  const customCategory=String(body.custom_category||"").trim().slice(0,100);
+  const employmentType=["full_time","part_time","contract","temporary","internship","freelance"].includes(body.employment_type)?body.employment_type:"full_time";
+  const workplaceType=["onsite","hybrid","remote"].includes(body.workplace_type)?body.workplace_type:"onsite";
+  const city=String(body.city||"").trim().slice(0,100),province=String(body.province||"").trim().slice(0,100),address=String(body.address||"").trim().slice(0,240);
+  const salaryMin=body.salary_min===""||body.salary_min==null?null:Number(body.salary_min),salaryMax=body.salary_max===""||body.salary_max==null?null:Number(body.salary_max);
+  const salaryPeriod=["hour","day","week","month","year","negotiable"].includes(body.salary_period)?body.salary_period:null;
+  const education=String(body.education_level||"").trim().slice(0,80);
+  const deadline=String(body.application_deadline||"").trim();
+  if(title.length<5||description.length<30)return fail("Judul minimal 5 karakter dan deskripsi minimal 30 karakter.");
+  if(categoryId!==null&&(!Number.isSafeInteger(categoryId)||categoryId<1))return fail("Kategori lowongan tidak valid.");
+  if(categoryId===null&&!customCategory)return fail("Pilih kategori atau isi kategori Lainnya.");
+  if(categoryId!==null){
+   const cat=await sql`SELECT slug FROM job_categories WHERE id=${categoryId} AND is_active=true LIMIT 1`;
+   if(!cat.length)return fail("Kategori lowongan tidak ditemukan.");
+   if(cat[0].slug==="lainnya"&&!customCategory)return fail("Tuliskan nama kategori pada kolom Lainnya.");
+  }
+  if(salaryMin!==null&&(!Number.isSafeInteger(salaryMin)||salaryMin<0)||salaryMax!==null&&(!Number.isSafeInteger(salaryMax)||salaryMax<0))return fail("Rentang gaji tidak valid.");
+  if(salaryMin!==null&&salaryMax!==null&&salaryMax<salaryMin)return fail("Gaji maksimal tidak boleh lebih kecil dari gaji minimal.");
+  if(deadline&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(deadline))return fail("Tanggal batas lamaran tidak valid.");
+  const rows=await sql`INSERT INTO jobs(employer_id,category_id,custom_category,title,description,requirements,employment_type,workplace_type,city,province,address,salary_min,salary_max,salary_period,education_level,application_deadline,status,published_at)
+   VALUES(${user.sub},${categoryId},${customCategory||null},${title},${description},${requirements||null},${employmentType},${workplaceType},${city||null},${province||null},${address||null},${salaryMin},${salaryMax},${salaryPeriod},${education||null},${deadline||null},'open',now())
+   RETURNING id,title,status,created_at,published_at`;
+  return json({ok:true,message:"Lowongan berhasil dipublikasikan.",data:rows[0]},201);
+ }
+ if(path==="/api/employer/jobs"&&req.method==="GET"){
+  let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
+  const rows=await sql`SELECT j.id,j.title,j.status,j.city,j.province,j.created_at,j.published_at,COUNT(a.id)::int AS applicant_count
+   FROM jobs j LEFT JOIN job_applications a ON a.job_id=j.id
+   WHERE j.employer_id=${user.sub} GROUP BY j.id ORDER BY j.created_at DESC LIMIT 100`;
+  return json({ok:true,data:rows});
+ }
+ // Pelamar hanya dapat mengirim satu lamaran untuk setiap lowongan.
+ if(path==="/api/applications"&&req.method==="POST"){
+  let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
+  if(!["member","customer","provider"].includes(user.role))return fail("Akun ini tidak dapat melamar pekerjaan.",403);
+  let body;try{body=await readJson(req)}catch{return fail("Format data tidak valid.")}
+  const jobId=String(body.job_id||""),coverLetter=String(body.cover_letter||"").trim().slice(0,3000),cvUrl=String(body.cv_url||"").trim();
+  if(!/^[0-9a-f-]{36}$/i.test(jobId))return fail("Lowongan yang dipilih tidak valid.");
+  if(cvUrl&&!/^https:\\/\\//i.test(cvUrl))return fail("Alamat CV harus menggunakan HTTPS.");
+  const jobs=await sql`SELECT employer_id FROM jobs WHERE id=${jobId} AND status='open' AND (application_deadline IS NULL OR application_deadline>=CURRENT_DATE) LIMIT 1`;
+  if(!jobs.length)return fail("Lowongan tidak ditemukan atau masa lamaran sudah berakhir.",404);
+  if(jobs[0].employer_id===user.sub)return fail("Kamu tidak dapat melamar lowongan milik akun sendiri.");
+  try{
+   const rows=await sql`INSERT INTO job_applications(job_id,applicant_id,cover_letter,cv_url) VALUES(${jobId},${user.sub},${coverLetter||null},${cvUrl||null}) RETURNING id,job_id,status,applied_at`;
+   return json({ok:true,message:"Lamaran berhasil dikirim.",data:rows[0]},201);
+  }catch(err){if(String(err?.message||"").includes("job_applications_job_id_applicant_id_key"))return fail("Kamu sudah pernah melamar lowongan ini.",409);throw err}
+ }
+ if(path==="/api/applications"&&req.method==="GET"){
+  let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
+  const rows=await sql`SELECT a.id,a.job_id,a.status,a.cover_letter,a.cv_url,a.applied_at,a.updated_at,j.title AS job_title,j.city,j.province,u.full_name AS employer_name
+   FROM job_applications a JOIN jobs j ON j.id=a.job_id JOIN users u ON u.id=j.employer_id
+   WHERE a.applicant_id=${user.sub} ORDER BY a.applied_at DESC LIMIT 100`;
+  return json({ok:true,data:rows});
+ }
+ const employerApplicantsMatch=path.match(/^\\/api\\/jobs\\/([0-9a-f-]{36})\\/applications$/i);
+ if(employerApplicantsMatch&&req.method==="GET"){
+  let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
+  const owned=await sql`SELECT id FROM jobs WHERE id=${employerApplicantsMatch[1]} AND employer_id=${user.sub} LIMIT 1`;
+  if(!owned.length)return fail("Lowongan tidak ditemukan atau bukan milik akun ini.",404);
+  const rows=await sql`SELECT a.id,a.status,a.cover_letter,a.cv_url,a.applied_at,a.updated_at,u.id AS applicant_id,u.full_name,u.email,u.phone,p.city,p.province,p.education_level,p.skills,p.experience_summary
+   FROM job_applications a JOIN users u ON u.id=a.applicant_id LEFT JOIN user_profiles p ON p.user_id=u.id
+   WHERE a.job_id=${employerApplicantsMatch[1]} ORDER BY a.applied_at DESC LIMIT 200`;
+  return json({ok:true,data:rows});
+ }
+ const applicationStatusMatch=path.match(/^\\/api\\/applications\\/([0-9a-f-]{36})\\/status$/i);
+ if(applicationStatusMatch&&req.method==="PATCH"){
+  let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
+  let body;try{body=await readJson(req)}catch{return fail("Format data tidak valid.")}
+  const status=["reviewing","shortlisted","accepted","rejected"].includes(body.status)?body.status:null;
+  const note=String(body.employer_note||"").trim().slice(0,1000);
+  if(!status)return fail("Status lamaran tidak valid.");
+  const rows=await sql`UPDATE job_applications a SET status=${status},employer_note=${note||null},updated_at=now()
+   FROM jobs j WHERE a.id=${applicationStatusMatch[1]} AND j.id=a.job_id AND j.employer_id=${user.sub}
+   RETURNING a.id,a.status,a.updated_at`;
+  if(!rows.length)return fail("Lamaran tidak ditemukan atau kamu bukan pemilik lowongan.",404);
+  return json({ok:true,message:"Status lamaran diperbarui.",data:rows[0]});
+ }
+
  if(path==="/api/categories"&&req.method==="GET"){const rows=await sql`SELECT id,name,slug FROM service_categories WHERE is_active=true ORDER BY id`;return json({ok:true,data:rows})}
  if(path==="/api/services"&&req.method==="GET"){const q=(url.searchParams.get("q")||"").trim().slice(0,80);const rows=await sql`SELECT s.id,s.title,s.description,s.price_idr,s.city,s.delivery_type,c.name AS category,p.display_name AS provider FROM services s JOIN users u ON u.id=s.provider_id LEFT JOIN provider_profiles p ON p.user_id=u.id LEFT JOIN service_categories c ON c.id=s.category_id WHERE s.status='published' AND (s.title ILIKE ${"%"+q+"%" } OR s.description ILIKE ${"%"+q+"%"}) ORDER BY s.created_at DESC LIMIT 50`;return json({ok:true,data:rows})}
 
