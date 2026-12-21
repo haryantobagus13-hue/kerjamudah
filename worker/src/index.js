@@ -151,7 +151,7 @@ async function handle(req,env){
   }
   if(salaryMin!==null&&(!Number.isSafeInteger(salaryMin)||salaryMin<0)||salaryMax!==null&&(!Number.isSafeInteger(salaryMax)||salaryMax<0))return fail("Rentang gaji tidak valid.");
   if(salaryMin!==null&&salaryMax!==null&&salaryMax<salaryMin)return fail("Gaji maksimal tidak boleh lebih kecil dari gaji minimal.");
-  if(deadline&&!/^\d{4}-\d{2}-\d{2}$/.test(deadline))return fail("Tanggal batas lamaran tidak valid.");
+  if(deadline&&(!/^\d{4}-\d{2}-\d{2}$/.test(deadline)||new Date(deadline+"T00:00:00Z").toISOString().slice(0,10)!==deadline))return fail("Tanggal batas lamaran tidak valid.");
   const rows=await sql`INSERT INTO jobs(employer_id,category_id,custom_category,title,description,requirements,employment_type,workplace_type,city,province,address,salary_min,salary_max,salary_period,education_level,application_deadline,status,published_at)
    VALUES(${user.sub},${categoryId},${customCategory||null},${title},${description},${requirements||null},${employmentType},${workplaceType},${city||null},${province||null},${address||null},${salaryMin},${salaryMax},${salaryPeriod},${education||null},${deadline||null},'open',now())
    RETURNING id,title,status,created_at,published_at`;
