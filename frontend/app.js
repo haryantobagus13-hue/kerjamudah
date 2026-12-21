@@ -1,3 +1,18 @@
+
+const API_BASE=window.KERJAMUDAH_API_BASE||(location.hostname==="feat-profile-ui-foundation.kerjamudah.pages.dev"?"https://kerjamudah-api-test.haryantobagus13.workers.dev":"https://kerjamudah-api.haryantobagus13.workers.dev");
+async function loadJobPreview(){
+ const target=$("jobPreview");if(!target)return;
+ try{
+  const response=await fetch(API_BASE+"/api/jobs"),result=await response.json();
+  if(!response.ok||!result?.ok||!Array.isArray(result.data))throw new Error("Belum dapat memuat lowongan.");
+  const rows=result.data.slice(0,3);
+  target.innerHTML=rows.length?rows.map(job=>{
+   const salary=job.salary_min==null&&job.salary_max==null?"Gaji tidak dicantumkan":job.salary_min!=null&&job.salary_max!=null?money(job.salary_min)+" – "+money(job.salary_max):"Mulai "+money(job.salary_min??job.salary_max);
+   return '<article class="job-preview-card"><span class="tag">'+esc(job.category||"Lowongan")+'</span><h3>'+esc(job.title)+'</h3><p>'+esc(job.employer_name||"Pemberi kerja")+' · '+esc([job.city,job.province].filter(Boolean).join(", ")||"Lokasi fleksibel")+'</p><div class="job-preview-foot"><b>'+esc(salary)+'</b><a href="./jobs.html">Lihat detail →</a></div></article>';
+  }).join(""):'<div class="empty">Belum ada lowongan aktif. Silakan periksa kembali nanti.</div>';
+ }catch(error){target.innerHTML='<div class="empty">Lowongan terbaru belum dapat dimuat. <a href="./jobs.html">Coba buka halaman lowongan.</a></div>'}
+}
+
 const seed=[
 {id:"s1",title:"Desain poster promosi",category:"Desain & Kreatif",type:"Online",city:"",price:50000,provider:"Studio Kreatif"},
 {id:"s2",title:"Edit video pendek untuk Reels",category:"Video & Fotografi",type:"Online",city:"",price:75000,provider:"Ruang Edit"},
@@ -23,6 +38,7 @@ $("closeOrder").onclick=()=>$("orderDialog").close();
 $("searchBtn").onclick=render;$("searchInput").addEventListener("input",render);$("typeFilter").onchange=render;
 function openProvider(){$("providerDialog").showModal()}
 $("providerCta").onclick=openProvider;$("providerCtaBottom").onclick=openProvider;$("closeProvider").onclick=()=>$("providerDialog").close();
-$("providerForm").addEventListener("submit",e=>{e.preventDefault();const d=new FormData(e.currentTarget);services.unshift({id:"local-"+Date.now(),title:d.get("title"),category:d.get("category"),type:d.get("type"),city:d.get("city"),price:Number(d.get("price")),provider:d.get("provider")});save();e.currentTarget.reset();$("providerDialog").close();render();toast("Contoh layanan ditambahkan di perangkat ini saja.");});
+$("providerForm").addEventListener("submit",e=>{e.preventDefault();const d=new FormData(e.currentTarget);services.unshift({id:"local-"+Date.now(),title:d.get("title"),category:d.get("category"),type:d.get("type"),city:d.get("city"),price:Number(d.get("price")),provider:d.get("provider")});save();e.currentTarget.reset();$("providerDialog").close();render();
+loadJobPreview();toast("Contoh layanan ditambahkan di perangkat ini saja.");});
 if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
 render();
