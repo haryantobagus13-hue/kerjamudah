@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#5b35c9">
+<meta name="description" content="Cari lowongan kerja dan kirim lamaran melalui KerjaMudah.">
+<title>Lowongan Kerja — KerjaMudah</title>
+<link rel="stylesheet" href="./styles.css"><link rel="stylesheet" href="./jobs.css">
+</head>
+<body class="jobs-page">
+<header class="topbar">
+ <a class="brand" href="./index.html"><span class="brand-icon">K</span><span>Kerja<span class="brand-accent">Mudah</span></span></a>
+ <nav><a href="./index.html#explore">Cari jasa</a><a href="./jobs.html" aria-current="page">Cari lowongan</a></nav>
+ <div class="jobs-header-actions"><a class="btn btn-outline" href="./login.html">Masuk</a><button class="btn btn-primary" id="openPost">Pasang lowongan</button></div>
+</header>
+<main>
+ <section class="jobs-hero">
+  <span class="eyebrow">PELUANG KERJA UNTUK SEMUA</span>
+  <h1>Temukan pekerjaan<br><span>yang cocok untukmu.</span></h1>
+  <p>Jelajahi lowongan, lihat persyaratannya, lalu kirim lamaran dengan mudah.</p>
+  <form id="searchForm" class="jobs-search">
+   <label class="search-field"><span>⌕</span><input id="jobQuery" type="search" placeholder="Jabatan atau kata kunci"></label>
+   <label class="search-field"><span>⌖</span><input id="jobCity" type="search" placeholder="Kota atau provinsi"></label>
+   <button class="btn btn-primary" type="submit">Cari pekerjaan</button>
+  </form>
+ </section>
+ <section class="jobs-content">
+  <div class="jobs-section-head">
+   <div><span class="eyebrow">LOWONGAN TERBARU</span><h2>Rekomendasi pekerjaan</h2><p id="jobCount" aria-live="polite">Memuat lowongan...</p></div>
+   <select id="jobType" aria-label="Jenis pekerjaan"><option value="">Semua jenis kerja</option><option value="full_time">Penuh waktu</option><option value="part_time">Paruh waktu</option><option value="contract">Kontrak</option><option value="temporary">Sementara</option><option value="internship">Magang</option><option value="freelance">Freelance</option></select>
+  </div>
+  <div id="jobList" class="job-list"><div class="jobs-empty">Sedang memuat lowongan...</div></div>
+  <p class="jobs-note">Lowongan yang tampil berasal dari data server KerjaMudah. Periksa detail dan informasi pemberi kerja sebelum melamar.</p>
+ </section>
+ <section class="jobs-employer-cta">
+  <div><span class="eyebrow">UNTUK PEMBERI KERJA</span><h2>Sedang mencari tenaga kerja?</h2><p>Pasang lowongan dan temukan kandidat yang sesuai.</p></div>
+  <button class="btn btn-light" id="openPostBottom">Pasang lowongan gratis</button>
+ </section>
+</main>
+<footer><a class="brand" href="./index.html"><span class="brand-icon">K</span><span>Kerja<span class="brand-accent">Mudah</span></span></a><p>Membantu peluang kerja bertemu dengan orang yang tepat.</p><small>© 2026 KerjaMudah</small></footer>
+
+<dialog id="postDialog" class="jobs-dialog"><form id="postForm" class="jobs-form" method="dialog">
+ <button type="button" class="modal-close" data-close="postDialog" aria-label="Tutup">×</button>
+ <span class="eyebrow">UNTUK PEMBERI KERJA</span><h2>Pasang lowongan kerja</h2>
+ <p class="muted">Isi informasi pekerjaan dengan jelas agar pelamar mudah memahami kebutuhanmu.</p>
+ <label>Nama posisi / pekerjaan<input name="title" required minlength="5" maxlength="140" placeholder="Contoh: Staf Administrasi"></label>
+ <label>Kategori pekerjaan<select name="category_id" id="jobCategory" required><option value="">Memuat kategori...</option></select></label>
+ <label id="customCategoryWrap" hidden>Kategori lainnya<input name="custom_category" id="customCategory" maxlength="100" placeholder="Tulis kategori pekerjaan"></label>
+ <label>Deskripsi pekerjaan<textarea name="description" required minlength="30" maxlength="8000" rows="5" placeholder="Jelaskan tugas dan tanggung jawab pekerjaan..."></textarea></label>
+ <label>Persyaratan<textarea name="requirements" maxlength="4000" rows="3" placeholder="Pengalaman, kemampuan, atau syarat lain (opsional)"></textarea></label>
+ <div class="jobs-form-grid">
+  <label>Jenis pekerjaan<select name="employment_type"><option value="full_time">Penuh waktu</option><option value="part_time">Paruh waktu</option><option value="contract">Kontrak</option><option value="temporary">Sementara</option><option value="internship">Magang</option><option value="freelance">Freelance</option></select></label>
+  <label>Sistem kerja<select name="workplace_type"><option value="onsite">Di lokasi</option><option value="hybrid">Hybrid</option><option value="remote">Jarak jauh</option></select></label>
+  <label>Kota<input name="city" maxlength="100" placeholder="Contoh: Bandung"></label>
+  <label>Provinsi<input name="province" maxlength="100" placeholder="Contoh: Jawa Barat"></label>
+  <label>Gaji minimum (Rp)<input name="salary_min" type="number" min="0" step="1000" placeholder="Opsional"></label>
+  <label>Gaji maksimum (Rp)<input name="salary_max" type="number" min="0" step="1000" placeholder="Opsional"></label>
+  <label>Periode gaji<select name="salary_period"><option value="">Tidak dicantumkan</option><option value="hour">Per jam</option><option value="day">Per hari</option><option value="week">Per minggu</option><option value="month">Per bulan</option><option value="year">Per tahun</option><option value="negotiable">Bisa dinegosiasikan</option></select></label>
+  <label>Pendidikan<select name="education_level"><option value="">Tidak ditentukan</option><option>Tidak sekolah</option><option>SD / Sederajat</option><option>SMP / Sederajat</option><option>SMA / Sederajat</option><option>SMK / Sederajat</option><option>Diploma</option><option>S1</option><option>S2</option><option>S3</option><option>Lainnya</option></select></label>
+ </div>
+ <label>Batas akhir lamaran (opsional)<input name="application_deadline" type="date"></label>
+ <p id="postStatus" class="jobs-status" role="status" aria-live="polite"></p>
+ <button class="btn btn-primary full" type="submit">Publikasikan lowongan</button>
+ <p class="fine-print">Lowongan akan tampil setelah berhasil disimpan di server.</p>
+</form></dialog>
+
+<dialog id="applyDialog" class="jobs-dialog"><form id="applyForm" class="jobs-form">
+ <button type="button" class="modal-close" data-close="applyDialog" aria-label="Tutup">×</button>
+ <span class="eyebrow">LAMAR PEKERJAAN</span><h2 id="applyTitle">Kirim lamaran</h2>
+ <p class="muted" id="applyEmployer"></p>
+ <label>Surat pengantar (opsional)<textarea name="cover_letter" rows="5" maxlength="3000" placeholder="Ceritakan secara singkat mengapa kamu cocok untuk pekerjaan ini."></textarea></label>
+ <label>Link CV PDF (opsional)<input name="cv_url" type="url" maxlength="1000" placeholder="https://..."></label>
+ <p class="fine-print">Pastikan tautan CV dapat dibuka oleh pemberi kerja. Fitur unggah CV langsung akan disambungkan pada tahap berikutnya.</p>
+ <p id="applyStatus" class="jobs-status" role="status" aria-live="polite"></p>
+ <button class="btn btn-primary full" type="submit">Kirim lamaran</button>
+</form></dialog>
+<div id="jobsToast" class="toast" role="status" aria-live="polite"></div>
+<script src="./jobs.js?v=20261222-jobs-api-1"></script>
+</body></html>
