@@ -27,4 +27,4 @@ jobs:
       - run: npm run check
       - run: npx wrangler deploy --dry-run
       - name: Check profile page JavaScript syntax
-        run: node --check ../frontend/profile.js && node --check ../frontend/auth.js
+        run: node --check ../frontend/profile.js && node --check ../frontend/auth.js && node --check ../frontend/jobs.js && node --check ../frontend/app.js
