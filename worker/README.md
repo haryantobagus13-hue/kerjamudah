@@ -1,16 +1,57 @@
-# KerjaMudah API — starter backend
+# KerjaMudah API — backend starter
 
-## Konfigurasi
-1. Jalankan `npm install`.
-2. Buat secret `DATABASE_URL` dari project Neon KerjaMudah (jangan pernah commit file `.env`).
-3. Buat secret acak kuat `JWT_SECRET` minimal 32 byte.
-4. Jalankan `npm run dev` untuk uji lokal.
-5. Deploy dengan `npm run deploy`.
+## Environment secrets
+Set these only as Cloudflare Worker secrets; never commit them:
+- `DATABASE_URL`: Neon connection string for the KerjaMudah production branch/database.
+- `JWT_SECRET`: random secret with at least 32 bytes.
 
-## Catatan
-- API ini starter untuk health, kategori, katalog, dan membuat pesanan untuk user yang sudah terautentikasi.
-- Endpoint order memerlukan JWT valid dengan `sub` berisi UUID pengguna.
-- Registrasi/login belum diaktifkan dalam starter ini; perlu implementasi hashing password, rate limiting, email/OTP verification, reset password, dan proteksi brute force sebelum publik.
-- Endpoint pembayaran belum dibuat. Jangan menganggap pesanan sebagai pembayaran berhasil.
-- Komisi 10% hanya nilai perhitungan awal dan harus disepakati dalam syarat layanan.
-- Jangan pernah memasukkan `DATABASE_URL` atau `JWT_SECRET` ke frontend.
+Install and run locally:
+```sh
+npm install
+npx wrangler secret put DATABASE_URL
+npx wrangler secret put JWT_SECRET
+npm run dev
+``
+
+Deploy only after testing in a staging environment:
+```sh
+npm run deploy
+``
+
+## Implemented starter endpoints
+- `GET /api/health`: executes a simple database query.
+- `POST /api/auth/register`: customer/provider registration; password stored as PBKDF2-SHA256 hash; provider profile is created atomically.
+- `POST /api/auth/login`: verifies password and returns a 7-day signed JWT.
+- `GET /api/me`: verifies JWT and returns the current active account.
+- `GET /api/categories`: active service categories.
+- `GET /api/services?q=...`: published services.
+- `POST /api/orders`: authenticated customer creates a request; a provider cannot order their own service.
+
+## Request examples
+Register:
+```json
+{"full_name":"Nama Pengguna","email":"user@example.com","password":"minimal-10-karakter","role":"customer"}
+```
+Provider registration:
+```json
+{"full_name":"Nama Penyedia","email":"provider@example.com","password":"minimal-10-karakter","role":"provider","display_name":"Nama Usaha","city":"Jakarta"}
+```
+Login:
+```json
+{"email":"user@example.com","password":"minimal-10-karakter"}
+```
+Create order (Authorization: Bearer JWT):
+```json
+{"service_id":"UUID-LAYANAN","note":"Detail kebutuhan"}
+```
+
+## Not production-ready yet
+Before a public launch, complete and test:
+- Email/phone verification, password reset, account recovery, rate limiting and bot/abuse protection.
+- Strict CORS allowlist, request-size limits, structured audit logs and security headers.
+- Provider service create/edit/pause, image uploads, moderation and admin-only authorization.
+- Customer/provider order history, provider accept/reject, delivery/submission, completion and dispute flow.
+- Payment provider integration for marketplace split settlement, signed webhook verification, refunds and provider payouts.
+- Terms, privacy notice, support process, tax/legal review, monitoring and backup/recovery tests.
+
+No payment endpoint exists. Do not accept real payments or represent an order as paid. Never build an unlicensed escrow or hold customer money in a personal account. Test with a payment provider's sandbox first.
