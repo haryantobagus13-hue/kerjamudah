@@ -50,4 +50,25 @@ for (const [path, label] of [
   console.log(`PASS ${path} — ${body.data.length} ${label}; preview CORS allowed`);
 }
 
+
+const patchPreflight = await fetch(base + "/api/orders/00000000-0000-4000-8000-000000000000/status", {
+  method: "OPTIONS",
+  headers: {
+    origin: previewOrigin,
+    "access-control-request-method": "PATCH",
+    "access-control-request-headers": "authorization,content-type"
+  },
+  signal: AbortSignal.timeout(15000)
+});
+const allowedMethods = patchPreflight.headers.get("access-control-allow-methods") || "";
+const allowedHeaders = patchPreflight.headers.get("access-control-allow-headers") || "";
+if (patchPreflight.status !== 204 ||
+    patchPreflight.headers.get("access-control-allow-origin") !== previewOrigin ||
+    !allowedMethods.split(",").map((value) => value.trim().toUpperCase()).includes("PATCH") ||
+    !allowedHeaders.toLowerCase().includes("authorization") ||
+    !allowedHeaders.toLowerCase().includes("content-type")) {
+  throw new Error("PATCH order-status CORS preflight was not accepted by the TEST Worker.");
+}
+console.log("PASS PATCH order-status CORS preflight — preview origin, method and auth headers allowed");
+
 console.log("KerjaMudah TEST API smoke checks passed.");
