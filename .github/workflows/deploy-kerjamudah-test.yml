@@ -12,6 +12,8 @@ on:
       - "frontend/feed.js"
       - "frontend/feed.css"
       - "frontend/index.html"
+      - "frontend/sw.js"
+      - "scripts/browser-preview-check.mjs"
       - ".github/workflows/deploy-kerjamudah-test.yml"
 
 concurrency:
@@ -75,3 +77,24 @@ jobs:
         run: |
           node scripts/smoke-test.mjs
           node scripts/e2e-test.mjs
+
+  browser-preview:
+    needs: deploy-test-worker
+    if: success()
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Checkout selected branch
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright
+        run: npm install --no-save --package-lock=false playwright
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Test Beranda preview in a real browser
+        env:
+          PREVIEW_URL: "https://feat-beranda-final-rebuild.kerjamudah.pages.dev"
+        run: node scripts/browser-preview-check.mjs
