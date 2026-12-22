@@ -12,7 +12,7 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     const rows = await sql`
       SELECT p.id,p.owner_id,p.post_type,p.category,p.city,p.address,p.body,p.wage_amount_idr,p.wage_negotiable,
              p.skill_name,p.media_url,p.media_type,p.created_at,u.full_name,
-             up.avatar_url,up.bio,up.skills,
+             up.avatar_url,CASE WHEN up.public_bio THEN up.bio ELSE NULL END AS bio,CASE WHEN up.public_skills THEN up.skills ELSE ARRAY[]::text[] END AS skills,
              (SELECT COUNT(*)::int FROM feed_post_likes l WHERE l.post_id=p.id) AS like_count,
              (SELECT COUNT(*)::int FROM feed_post_comments cm WHERE cm.post_id=p.id) AS comment_count
       FROM feed_posts p JOIN users u ON u.id=p.owner_id
