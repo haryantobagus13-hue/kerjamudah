@@ -148,13 +148,25 @@ async function handle(req,env){
   const user=users[0],session=await createPersistentSession(sql,user);
   return json({ok:true,data:{token:await issueToken(user,env,session.id),refresh_token:session.refreshToken,user}});
  }
+ if(path==="/api/auth/change-password"&&req.method==="POST"){
+  let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
+  let body;try{body=await readJson(req)}catch{return fail("Format data tidak valid.")}
+  const currentPassword=String(body.current_password||""),newPassword=String(body.new_password||"");
+  if(newPassword.length<10||newPassword.length>128)return fail("Kata sandi baru harus 10 sampai 128 karakter.");
+  const rows=await sql`SELECT password_hash FROM users WHERE id=${user.sub} LIMIT 1`;
+  if(!rows.length||!(await verifyPassword(currentPassword,rows[0].password_hash)))return fail("Kata sandi saat ini tidak cocok.",401);
+  const hash=await hashPassword(newPassword);
+  await sql`UPDATE users SET password_hash=${hash},updated_at=now() WHERE id=${user.sub}`;
+  if(user.sid)await sql`UPDATE user_sessions SET revoked_at=now() WHERE user_id=${user.sub} AND id<>${user.sid} AND revoked_at IS NULL`;
+  return json({ok:true,message:"Kata sandi berhasil diubah. Perangkat lain perlu masuk kembali."});
+ }
  if(path==="/api/me"&&req.method==="GET"){
   let payload;try{const token=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");payload=await verifyToken(token,env);if(!(await activeSession(sql,payload)))return fail("Sesi sudah dicabut. Silakan masuk kembali.",401)}catch{return fail("Silakan masuk kembali.",401)}
   const rows=await sql`SELECT id,email,full_name,phone,role,created_at FROM users WHERE id=${payload.sub} AND is_active=true LIMIT 1`;if(!rows.length)return fail("Akun tidak ditemukan.",404);return json({ok:true,data:rows[0]});
  }
  if(path==="/api/profile"&&req.method==="GET"){
   let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
-  const rows=await sql`SELECT u.id,u.full_name,u.email,u.phone,p.bio,p.city,p.province,p.education_level,p.education_detail,p.skills,p.experience_summary,p.avatar_url,p.preferred_language,p.public_bio,p.public_skills,p.public_experience,p.public_education,p.public_posts,(p.cv_storage_key IS NOT NULL) AS has_cv FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id WHERE u.id=${user.sub} AND u.is_active=true LIMIT 1`;
+  const rows=await sql`SELECT u.id,u.full_name,u.email,u.phone,p.bio,p.city,p.province,p.education_level,p.education_detail,p.skills,p.experience_summary,p.avatar_url,p.preferred_language,p.public_bio,p.public_skills,p.public_experience,p.public_education,p.public_posts,p.public_city,(p.cv_storage_key IS NOT NULL) AS has_cv FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id WHERE u.id=${user.sub} AND u.is_active=true LIMIT 1`;
   if(!rows.length)return fail("Profil tidak ditemukan.",404);const data={...rows[0],avatar_url:await avatarReadUrl(env,rows[0].avatar_url)};return json({ok:true,data});
  }
  if(path==="/api/profile/avatar"&&req.method==="POST"){
@@ -178,6 +190,12 @@ async function handle(req,env){
   if(rows[0]?.avatar_url){try{await storageDelete(env,rows[0].avatar_url)}catch(err){console.error("Avatar delete failed",err?.message||"unknown")}}
   return json({ok:true,message:"Foto profil dihapus."});
  }
+ if(path==="/api/cv"&&req.method==="GET"){
+  let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
+  const rows=await sql`SELECT cv_storage_key FROM user_profiles WHERE user_id=${user.sub} LIMIT 1`;
+  if(!rows[0]?.cv_storage_key)return fail("CV belum diunggah.",404);
+  return json({ok:true,data:{cv_url:await cvReadUrl(env,rows[0].cv_storage_key)}});
+ }
  if(path==="/api/cv"&&req.method==="POST"){
   let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
   const type=(req.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
@@ -200,7 +218,7 @@ async function handle(req,env){
   const currentUser=await sql`SELECT phone FROM users WHERE id=${user.sub} LIMIT 1`;
   if((phone||"")!==(currentUser[0]?.phone||""))return fail("Perubahan nomor HP memerlukan verifikasi OTP. Nomor belum diubah.",409);
   const bio=String(body.bio||"").trim().slice(0,500),city=String(body.city||"").trim().slice(0,100),province=String(body.province||"").trim().slice(0,100);
-  const publicBio=body.public_bio===true,publicSkills=body.public_skills===true,publicExperience=body.public_experience===true,publicEducation=body.public_education===true,publicPosts=body.public_posts===true;
+  const publicBio=body.public_bio===true,publicSkills=body.public_skills===true,publicExperience=body.public_experience===true,publicEducation=body.public_education===true,publicPosts=body.public_posts===true,publicCity=body.public_city===true;
   const education=String(body.education_level||"").trim(),educationDetail=String(body.education_detail||"").trim().slice(0,160);
   const allowedEducation=["","Tidak sekolah","SD / Sederajat","SMP / Sederajat","SMA / Sederajat","SMK / Sederajat","Paket A","Paket B","Paket C","Diploma (D1/D2/D3)","Sarjana (S1)","Magister (S2)","Doktor (S3)","Lainnya"];
   const skills=Array.isArray(body.skills)?body.skills.map(x=>String(x).trim().slice(0,60)).filter(Boolean).slice(0,30):[];
@@ -208,9 +226,9 @@ async function handle(req,env){
   if(fullName.length<2)return fail("Nama lengkap minimal 2 karakter.");
   if(!allowedEducation.includes(education))return fail("Pilihan pendidikan tidak valid.");
   await sql`UPDATE users SET full_name=${fullName},phone=${phone||null},updated_at=now() WHERE id=${user.sub}`;
-  await sql`INSERT INTO user_profiles(user_id,bio,city,province,education_level,education_detail,skills,experience_summary,preferred_language,public_bio,public_skills,public_experience,public_education,public_posts,updated_at)
-   VALUES(${user.sub},${bio||null},${city||null},${province||null},${education||null},${educationDetail||null},${skills},${experience||null},${language},${publicBio},${publicSkills},${publicExperience},${publicEducation},${publicPosts},now())
-   ON CONFLICT(user_id) DO UPDATE SET bio=EXCLUDED.bio,city=EXCLUDED.city,province=EXCLUDED.province,education_level=EXCLUDED.education_level,education_detail=EXCLUDED.education_detail,skills=EXCLUDED.skills,experience_summary=EXCLUDED.experience_summary,preferred_language=EXCLUDED.preferred_language,public_bio=EXCLUDED.public_bio,public_skills=EXCLUDED.public_skills,public_experience=EXCLUDED.public_experience,public_education=EXCLUDED.public_education,public_posts=EXCLUDED.public_posts,updated_at=now()`;
+  await sql`INSERT INTO user_profiles(user_id,bio,city,province,education_level,education_detail,skills,experience_summary,preferred_language,public_bio,public_skills,public_experience,public_education,public_posts,public_city,updated_at)
+   VALUES(${user.sub},${bio||null},${city||null},${province||null},${education||null},${educationDetail||null},${skills},${experience||null},${language},${publicBio},${publicSkills},${publicExperience},${publicEducation},${publicPosts},${publicCity},now())
+   ON CONFLICT(user_id) DO UPDATE SET bio=EXCLUDED.bio,city=EXCLUDED.city,province=EXCLUDED.province,education_level=EXCLUDED.education_level,education_detail=EXCLUDED.education_detail,skills=EXCLUDED.skills,experience_summary=EXCLUDED.experience_summary,preferred_language=EXCLUDED.preferred_language,public_bio=EXCLUDED.public_bio,public_skills=EXCLUDED.public_skills,public_experience=EXCLUDED.public_experience,public_education=EXCLUDED.public_education,public_posts=EXCLUDED.public_posts,public_city=EXCLUDED.public_city,updated_at=now()`;
   return json({ok:true,message:"Profil berhasil diperbarui."});
  }
 
