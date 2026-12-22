@@ -93,9 +93,12 @@ $("useGps").addEventListener("click",()=>{
    const response=await fetch(url,{headers:{"Accept-Language":"id"},signal:AbortSignal.timeout(15000)});
    if(!response.ok)throw new Error("Layanan pencarian alamat sedang tidak tersedia.");
    const result=await response.json(),a=result.address||{};
+   const city=a.city||a.town||a.municipality||a.village||a.county||a.suburb||"";
    const address=[result.name,a.road,a.house_number,a.neighbourhood,a.suburb,a.village,a.town,a.city,a.county,a.state].filter((v,i,all)=>v&&all.indexOf(v)===i).join(", ");
-   if(!address)throw new Error("Alamat dari GPS belum dapat dikenali. Silakan isi manual.");
-   $("postAddress").value=address;toast("Alamat berhasil diisi. Kamu masih bisa mengeditnya.");
+   if(!address&&!city)throw new Error("Alamat dari GPS belum dapat dikenali. Silakan isi kota dan alamat secara manual.");
+   if(city)$("postCity").value=city;
+   if(address)$("postAddress").value=address;
+   toast(city?"Kota dan alamat berhasil diisi. Keduanya masih bisa kamu edit.":"Alamat berhasil diisi. Kota masih bisa kamu isi manual.");
   }catch(e){toast(e.message||"Alamat dari GPS gagal dimuat.")}finally{btn.disabled=false;btn.textContent="Gunakan GPS untuk mengisi alamat"}
  },err=>{toast(err.code===1?"Izin lokasi ditolak. Isi alamat secara manual.":"Lokasi tidak dapat diperoleh. Coba lagi atau isi alamat manual.");btn.disabled=false;btn.textContent="Gunakan GPS untuk mengisi alamat"},{enableHighAccuracy:true,timeout:12000,maximumAge:60000});
 });
