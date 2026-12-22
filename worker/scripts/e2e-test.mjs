@@ -482,6 +482,14 @@ if (!cvDownload.ok || !(cvDownload.headers.get("content-type") || "").includes("
 }
 const downloadedPdf = Buffer.from(await cvDownload.arrayBuffer());
 if (downloadedPdf.subarray(0, 5).toString() !== "%PDF-") throw new Error("Downloaded CV content is invalid.");
+const savedCvForApplication = await call("/api/cv", { token: applicantToken });
+if (savedCvForApplication.data.data.cv_key !== uploadedCv.data.cv_key ||
+    !savedCvForApplication.data.data.cv_url) {
+  throw new Error("Profile CV retrieval did not return the owner's saved private CV reference.");
+}
+await call("/api/cv", { token: employerToken, expected: 404 });
+pass("profile returns the owner's saved CV reference without exposing another account's CV");
+
 pass("private CV upload validates authentication, PDF type, storage and signed download");
 
 const invalidJob = await call("/api/jobs", {
@@ -538,7 +546,7 @@ pass("employer cannot apply to own job");
 
 const application = await call("/api/applications", {
   method: "POST", token: applicantToken, expected: 201,
-  body: { job_id: jobId, cover_letter: "Saya tertarik dengan lowongan pengujian ini.", cv_key: uploadedCv.data.cv_key }
+  body: { job_id: jobId, cover_letter: "Saya tertarik dengan lowongan pengujian ini.", cv_key: savedCvForApplication.data.data.cv_key }
 });
 const applicationId = application.data.data.id;
 if (!applicationId) throw new Error("Application creation did not return an ID.");
