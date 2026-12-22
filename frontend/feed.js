@@ -101,5 +101,6 @@ $("useGps").addEventListener("click",()=>{
 });
 document.querySelectorAll("[data-pending-page]").forEach(a=>a.addEventListener("click",e=>{e.preventDefault();toast("Menu "+a.dataset.pendingPage+" akan diaktifkan setelah tahap Beranda selesai.")}));
 $("notificationsBtn").onclick=loadNotifications;$("applyFeedFilter").onclick=loadFeed;$("feedType").onchange=loadFeed;document.querySelectorAll("[data-create]").forEach(b=>b.onclick=()=>openCreate(b.dataset.create));document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>$($(b.dataset.close)).close());$("findOffline").onclick=()=>{$("feedType").value="offline";loadFeed({postType:"job"})};$("findOnline").onclick=()=>{$("feedType").value="online";loadFeed({postType:"service"})};
-if(token()){$("headerLogin").hidden=true;$("headerProfile").hidden=false;refreshNotificationDot()}
+async function refreshChatBadge(){if(!token())return;try{const rows=await api("/api/conversations");const count=rows.reduce((n,c)=>n+Number(c.unread_count||0),0);const badge=$("chatUnreadBadge");if(badge){badge.hidden=!count;badge.textContent=count>99?"99+":String(count)}}catch{}}
+if(token()){$("headerLogin").hidden=true;$("headerProfile").hidden=false;refreshNotificationDot()}refreshChatBadge();setInterval(refreshChatBadge,15000);
 loadFeed();
