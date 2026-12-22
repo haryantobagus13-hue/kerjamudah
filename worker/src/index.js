@@ -286,6 +286,8 @@ async function handle(req,env){
   let body;try{body=await readJson(req)}catch{return fail("Format data tidak valid.")}
   const key=String(body.image_key||"");
   if(!key.startsWith("service-photos/"+user.sub+"/")||key.includes(".."))return fail("Foto tidak ditemukan atau bukan milik akunmu.",403);
+  const used=await sql`SELECT id FROM services WHERE provider_id=${user.sub} AND image_url=${key} LIMIT 1`;
+  if(used.length)return fail("Foto sudah digunakan oleh layanan. Hapus atau ganti layanan terlebih dahulu.",409);
   await storageDelete(env,key);
   return json({ok:true,message:"Foto sementara dihapus."});
  }
