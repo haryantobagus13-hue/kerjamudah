@@ -1,7 +1,7 @@
 import { chromium } from "playwright";
 
 const base = process.env.PREVIEW_URL || "https://feat-profile-ui-foundation.kerjamudah.pages.dev";
-const widths = [360, 390, 768, 1024, 1440];
+const widths = [320, 360, 390, 768, 1024, 1440];
 const browser = await chromium.launch({ headless: true });
 const failures = [];
 const pageErrors = [];
@@ -29,6 +29,28 @@ async function checkResponsive(path, selectors = []) {
 
 try {
   await checkResponsive("/", ["#searchInput", "#categories", "#services"]);
+  await page.setViewportSize({ width: 320, height: 844 });
+  const narrowHome = await page.evaluate(() => {
+    const bounds = selector => {
+      const element = document.querySelector(selector);
+      if (!element) return null;
+      const rect = element.getBoundingClientRect();
+      return { left: rect.left, right: rect.right, clientWidth: element.clientWidth, scrollWidth: element.scrollWidth };
+    };
+    return {
+      viewport: window.innerWidth,
+      topbarActions: bounds(".topbar>div"),
+      heroTitle: bounds(".hero h1"),
+      searchbar: bounds(".searchbar"),
+      providerActionHidden: getComputedStyle(document.querySelector("#providerCta")).display === "none"
+    };
+  });
+  for (const [name, rect] of Object.entries({ topbarActions: narrowHome.topbarActions, heroTitle: narrowHome.heroTitle, searchbar: narrowHome.searchbar })) {
+    if (!rect || rect.left < -1 || rect.right > narrowHome.viewport + 1 || rect.scrollWidth > rect.clientWidth + 1) {
+      failures.push("Homepage " + name + " is clipped or overflowing at 320px: " + JSON.stringify(narrowHome));
+    }
+  }
+  if (!narrowHome.providerActionHidden) failures.push("Topbar provider action should move out of the narrow header at 320px.");
   await page.waitForFunction(() => document.querySelectorAll("#categories .category").length > 0, null, { timeout: 15000 });
   await page.waitForFunction(() => document.querySelectorAll("#services .service-card, #services .empty").length > 0, null, { timeout: 15000 });
   const pwa = await page.evaluate(async () => {
