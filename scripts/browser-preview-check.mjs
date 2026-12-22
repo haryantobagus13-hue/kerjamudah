@@ -198,6 +198,54 @@ try {
   if (await page.locator("#newPassword").getAttribute("type") !== "text") failures.push("Registration password visibility toggle did not work.");
   if (!await page.locator("#confirmPassword").count()) failures.push("Registration confirmation password field is missing.");
 
+  const qaOrderId = "11111111-2222-4333-8444-555555555555";
+  let chatFetches = 0;
+  await page.evaluate(() => {
+    localStorage.setItem("km_token", "browser-profile-test-token");
+    localStorage.setItem("km_user", JSON.stringify({ id: "qa-user", full_name: "QA User" }));
+  });
+  await page.route("https://kerjamudah-api-test.haryantobagus13.workers.dev/api/profile", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({ ok: true, data: {
+      id: "qa-user", full_name: "QA User", email: "qa@example.com", phone: "",
+      bio: "", city: "Jakarta", province: "DKI Jakarta", education_level: "Tidak sekolah",
+      education_detail: "", skills: [], experience_summary: "", avatar_url: null, preferred_language: "id"
+    } })
+  }));
+  await page.route("https://kerjamudah-api-test.haryantobagus13.workers.dev/api/orders", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({ ok: true, data: [{
+      id: qaOrderId, status: "requested", title_snapshot: "QA Chat Test",
+      amount_idr: 10000, commission_idr: 1000, created_at: "2026-12-22T08:00:00Z",
+      provider_name: "QA Provider", review_id: null, rating: null
+    }] })
+  }));
+  await page.route("https://kerjamudah-api-test.haryantobagus13.workers.dev/api/notifications", route => route.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, data: [] })
+  }));
+  await page.route("https://kerjamudah-api-test.haryantobagus13.workers.dev/api/orders/" + qaOrderId + "/messages", route => {
+    chatFetches += 1;
+    return route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify({ ok: true, data: [{
+        id: "message-" + chatFetches, sender_id: "qa-user", sender_name: "QA User",
+        body: "Pesan QA " + chatFetches, created_at: "2026-12-22T08:00:00Z", read_at: null
+      }] })
+    });
+  });
+  await checkResponsive("/profile.html", ["#profileForm", "#orderHistoryList"]);
+  await page.locator('[data-chat-order="' + qaOrderId + '"]').click();
+  await page.locator("#chatMessages .chat-message").waitFor({ state: "visible" });
+  await page.waitForTimeout(5500);
+  if (chatFetches < 2 || !(await page.locator("#chatMessages").innerText()).includes("Pesan QA " + chatFetches)) {
+    failures.push("Open order chat did not refresh incoming messages automatically.");
+  }
+  await page.locator("#closeChat").click();
+  const fetchesAtClose = chatFetches;
+  await page.waitForTimeout(5500);
+  if (chatFetches !== fetchesAtClose) failures.push("Order chat polling continued after the conversation was closed.");
+  else console.log("PASS profile responsiveness and chat auto-refresh stops when closed");
+
   await checkResponsive("/admin.html", ["#adminLogin"]);
   if (await page.locator("#queuePanel").isVisible()) failures.push("Admin queue should not be visible before admin authentication.");
 
