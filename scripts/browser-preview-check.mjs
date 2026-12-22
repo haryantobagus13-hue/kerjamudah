@@ -67,6 +67,14 @@ await page.route(apiBase + "/**", async route => {
     "access-control-allow-methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS"
   }});
   if (path === "/api/me" && method === "GET") return route.fulfill(json(user));
+  if (path === "/api/cv" && method === "GET") return route.fulfill(json({
+    cv_key: "cvs/qa-browser-user/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.pdf",
+    cv_url: "https://example.test/private-qa-cv.pdf"
+  }));
+  if (path === "/api/applications" && method === "GET") return route.fulfill(json([]));
+  if (path === "/api/applications" && method === "POST") return route.fulfill(json({
+    id: "77777777-8888-4999-8aaa-bbbbbbbbbbbb", job_id: jobId, status: "submitted"
+  }, 201));
   if (path === "/api/profile" && method === "GET") return route.fulfill(json({
     id: user.id, full_name: user.full_name, email: user.email, phone: null, bio: "Profil uji browser",
     city: "Jakarta", province: "DKI Jakarta", education_level: "", education_detail: "", skills: ["Komunikasi"],
@@ -241,6 +249,7 @@ try {
   await page.locator('[data-chat="' + jobId + '"]').click();
   await page.waitForURL(url => (url.pathname.endsWith("/chat") || url.pathname.endsWith("/chat.html")) && url.searchParams.get("conversation") === conversationId, { timeout: 15000 });
   await page.locator("#room").waitFor({ state: "visible" });
+  assert(await page.locator("#roomName").innerText() === "Pemilik Lowongan", "Chat room header did not show the selected post owner.");
   await page.locator("#messageText").fill("Pesan QA browser.");
   await page.locator('#messageForm [type="submit"]').click();
   await page.waitForFunction(() => document.querySelectorAll("#messageList .message-bubble").length === 1);
@@ -286,6 +295,17 @@ try {
     assert(size.content <= size.viewport + 1, "Service catalog horizontal overflow at " + width + "px: " + JSON.stringify(size));
   }
   console.log("PASS service catalog loads published services, submits an order request, opens provider form and stays responsive.");
+  await page.goto(base + "/jobs.html", { waitUntil: "domcontentloaded" });
+  await page.locator("#jobList [data-job]").waitFor({ state: "visible", timeout: 20000 });
+  await page.locator("#jobList [data-job]").first().click();
+  await page.locator("#applyDialog").waitFor({ state: "visible" });
+  await page.locator("#savedCvOption").waitFor({ state: "visible", timeout: 10000 });
+  assert(await page.locator("#useSavedCv").isEnabled(), "Saved profile CV should be selectable for a job application.");
+  await page.locator("#useSavedCv").check();
+  await page.locator("#applyForm [type=submit]").click();
+  await page.locator("#applyDialog").waitFor({ state: "hidden", timeout: 10000 });
+  console.log("PASS job application can attach a saved profile CV without re-uploading the file.");
+
 
   await page.goto(base + "/profile.html", { waitUntil: "domcontentloaded" });
   await page.locator("#profileForm").waitFor({ state: "visible" });
