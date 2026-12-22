@@ -152,6 +152,92 @@ pass("duplicate registration is rejected");
 
 const me = await call("/api/me", { token: applicantToken });
 if (me.data.data.email !== applicantEmail) throw new Error("Authenticated identity did not match applicant.");
+
+const employerUserId = employer.data.data.user.id;
+await call("/api/profile", {
+  method: "PUT", token: employerToken,
+  body: {
+    full_name: "QA Employer",
+    phone: "",
+    bio: "Bio publik sementara untuk pengujian privasi.",
+    city: "Jakarta",
+    province: "DKI Jakarta",
+    education_level: "SMA / Sederajat",
+    education_detail: "",
+    skills: ["Komunikasi", "Administrasi"],
+    experience_summary: "Pengalaman QA sementara.",
+    preferred_language: "id",
+    public_city: false,
+    public_bio: false,
+    public_skills: false,
+    public_experience: false,
+    public_education: false,
+    public_posts: false
+  }
+});
+const privatePublicProfile = await call("/api/users/" + employerUserId + "/profile", { token: applicantToken });
+if (privatePublicProfile.data.data.bio !== null ||
+    privatePublicProfile.data.data.city !== null ||
+    privatePublicProfile.data.data.skills.length !== 0 ||
+    privatePublicProfile.data.data.experience_summary !== null ||
+    privatePublicProfile.data.data.education_level !== null ||
+    Object.hasOwn(privatePublicProfile.data.data, "email") ||
+    Object.hasOwn(privatePublicProfile.data.data, "phone")) {
+  throw new Error("Public profile exposed a private field or did not apply private visibility defaults.");
+}
+await call("/api/profile", {
+  method: "PUT", token: employerToken,
+  body: {
+    full_name: "QA Employer",
+    phone: "",
+    bio: "Bio publik sementara untuk pengujian privasi.",
+    city: "Jakarta",
+    province: "DKI Jakarta",
+    education_level: "SMA / Sederajat",
+    education_detail: "",
+    skills: ["Komunikasi", "Administrasi"],
+    experience_summary: "Pengalaman QA sementara.",
+    preferred_language: "id",
+    public_city: true,
+    public_bio: true,
+    public_skills: true,
+    public_experience: true,
+    public_education: true,
+    public_posts: false
+  }
+});
+const visiblePublicProfile = await call("/api/users/" + employerUserId + "/profile", { token: applicantToken });
+const visibleProfile = visiblePublicProfile.data.data;
+if (visibleProfile.bio !== "Bio publik sementara untuk pengujian privasi." ||
+    visibleProfile.city !== "Jakarta" || visibleProfile.province !== "DKI Jakarta" ||
+    !visibleProfile.skills.includes("Komunikasi") ||
+    visibleProfile.experience_summary !== "Pengalaman QA sementara." ||
+    visibleProfile.education_level !== "SMA / Sederajat" ||
+    Object.hasOwn(visibleProfile, "email") || Object.hasOwn(visibleProfile, "phone")) {
+  throw new Error("Public profile did not expose only the fields explicitly enabled by its owner.");
+}
+await call("/api/profile", {
+  method: "PUT", token: employerToken,
+  body: {
+    full_name: "QA Employer",
+    phone: "",
+    bio: "",
+    city: "",
+    province: "",
+    education_level: "",
+    education_detail: "",
+    skills: [],
+    experience_summary: "",
+    preferred_language: "id",
+    public_city: false,
+    public_bio: false,
+    public_skills: false,
+    public_experience: false,
+    public_education: false,
+    public_posts: false
+  }
+});
+pass("public profile SQL, owner-controlled visibility defaults, opt-in fields, and private contact data are enforced");
 await call("/api/me", { expected: 401 });
 pass("authentication and protected identity endpoint work");
 const notificationsBeforeNewPosts = await call("/api/post-notifications", { token: applicantToken });
