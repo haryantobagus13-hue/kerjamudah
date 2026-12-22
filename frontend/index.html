@@ -4,7 +4,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#5b35c9">
   <meta name="description" content="KerjaMudah membantu menemukan jasa online dan lokal dengan mudah.">
-  <link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./styles.css">
+  <link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./styles.css"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <title>KerjaMudah — Cari bantuan, jadi mudah</title>
 </head>
 <body>
@@ -64,7 +64,7 @@
   <label>Kota / area (wajib untuk layanan lokal)<input id="serviceCity" name="city" maxlength="100" placeholder="Contoh: Jakarta Selatan"></label>
   <div class="gps-row"><button class="btn btn-secondary" type="button" id="getServiceGps">◎ Ambil lokasi GPS</button><span id="gpsStatus" class="fine-print" role="status">Alamat bisa diubah manual setelah terisi.</span></div>
   <label>Alamat lengkap (wajib untuk layanan lokal)<textarea id="serviceAddress" name="address" maxlength="300" rows="3" placeholder="Nama jalan, nomor, RT/RW, kelurahan, kecamatan, dan patokan"></textarea></label>
-  <input type="hidden" id="serviceLatitude" name="latitude"><input type="hidden" id="serviceLongitude" name="longitude">
+  <div id="serviceMapWrap" class="service-map-wrap" hidden><p class="fine-print">Pilih titik lokasi dengan mengetuk peta atau menggeser pin. Alamat tetap bisa kamu koreksi sendiri.</p><div id="serviceMap" role="application" aria-label="Peta untuk memilih lokasi layanan"></div></div><input type="hidden" id="serviceLatitude" name="latitude"><input type="hidden" id="serviceLongitude" name="longitude">
   <label>Foto contoh hasil jasa (opsional, JPG/PNG/WebP, maksimal 5 MB)<input id="servicePhoto" name="service_photo" type="file" accept="image/jpeg,image/png,image/webp"></label><p id="servicePhotoStatus" class="fine-print" role="status">Foto akan disimpan secara privat dan ditampilkan setelah layanan disetujui.</p>
   <label>Harga mulai (Rp)<input name="price" type="number" min="1" max="1000000000" required placeholder="50000"></label>
   <p id="providerStatus" class="fine-print" role="status"></p>
@@ -72,5 +72,5 @@
   <p class="fine-print">Layanan akan tampil setelah disetujui admin.</p>
 </form></dialog>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<script src="./app.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script><script src="./app.js?v=20261222-map-pin-1"></script>
 </body></html>
