@@ -28,3 +28,6 @@ jobs:
       - run: npx wrangler deploy --dry-run
       - name: Check profile page JavaScript syntax
         run: node --check ../frontend/profile.js && node --check ../frontend/auth.js && node --check ../frontend/jobs.js && node --check ../frontend/app.js
+      - name: Run end-to-end tests against isolated TEST Worker
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feat/profile-ui-foundation'
+        run: node scripts/e2e-test.mjs
