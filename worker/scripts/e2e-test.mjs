@@ -130,7 +130,13 @@ const profile = await call("/api/profile", { token: applicantToken });
 if (profile.data.data.education_level !== "Tidak sekolah" || profile.data.data.city !== "Jakarta") {
   throw new Error("Profile update did not persist the expected education and location.");
 }
-pass("profile update persists optional education and location");
+const secondSessionProfile = await call("/api/profile", { token: loginToken });
+if (secondSessionProfile.data.data.education_level !== "Tidak sekolah" ||
+    secondSessionProfile.data.data.city !== "Jakarta" ||
+    secondSessionProfile.data.data.full_name !== "QA Applicant Updated") {
+  throw new Error("Profile changes were not visible from an independent login session.");
+}
+pass("profile update persists and synchronizes across independent login sessions");
 
 const unauthAvatar = await fetch(base + "/api/profile/avatar", {
   method: "POST", headers: { "content-type": "image/png" },
