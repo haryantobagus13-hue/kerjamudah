@@ -175,7 +175,7 @@ try {
 
   // Exercise the provider GPS flow with deterministic browser geolocation and
   // a mocked reverse-geocoding response; this does not use a real device GPS.
-  await page.evaluate(() => localStorage.setItem("km_token", "browser-preview-test-token"));
+  await page.evaluate(() => localStorage.setItem("km_token", "header." + btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 80 * 24 * 60 * 60 })) + ".signature"));
   await page.route("https://nominatim.openstreetmap.org/reverse?**", route => route.fulfill({
     status: 200,
     contentType: "application/json",
