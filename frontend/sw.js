@@ -23,6 +23,8 @@ const CORE_FILES = [
   "./chat.js",
   "./public-profile.html",
   "./public-profile.js",
+  "./connections.html",
+  "./connections.js",
   "./social.css",
   "./social-redesign.css",
   "./admin.html",
