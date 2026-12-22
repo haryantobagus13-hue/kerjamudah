@@ -21,7 +21,7 @@ async function readJson(req){if(!/^application\/json(?:\s*;|$)/i.test(req.header
 const fail=(message,status=400)=>json({ok:false,message},status);
 const sqlFor=env=>neon(env.DATABASE_URL);
 async function auth(req,env){
- const token=(req.headers.get("authorization")||"").replace(/^Bearer\\s+/i,"");
+ const token=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");
  const payload=await verifyToken(token,env);
  const rows=await sqlFor(env)`SELECT id,role FROM users WHERE id=${payload.sub} AND is_active=true LIMIT 1`;
  if(!rows.length)throw new Error("INVALID_TOKEN");
