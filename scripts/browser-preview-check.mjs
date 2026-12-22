@@ -235,6 +235,21 @@ try {
   await page.locator('[data-toggle="loginPassword"]').click();
   if (await page.locator("#loginPassword").getAttribute("type") !== "text") failures.push("Login password visibility toggle did not work.");
 
+  await page.route("https://kerjamudah-api-test.haryantobagus13.workers.dev/api/auth/login", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({ ok: true, data: {
+      token: "header." + btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 80 * 24 * 60 * 60 })) + ".signature",
+      user: { id: "login-qa-user", email: "login@example.com", full_name: "Login QA", role: "member" }
+    } })
+  }));
+  await page.locator('#loginForm input[name="email"]').fill("login@example.com");
+  await page.locator('#loginForm input[name="password"]').fill("BrowserTestPassword123!");
+  await page.locator('#loginForm button[type="submit"]').click();
+  await page.waitForURL(url => url.pathname.endsWith("/index.html"), { timeout: 10000 });
+  await page.locator("[data-profile-link]").waitFor({ state: "visible", timeout: 10000 });
+  if (await page.locator("[data-login-link]").isVisible()) failures.push("Successful login did not land on the authenticated homepage.");
+  else console.log("PASS successful login redirects to Beranda and retains authenticated navigation");
+
   await checkResponsive("/register.html", ["#registerForm"]);
   await page.locator('[data-toggle="newPassword"]').click();
   if (await page.locator("#newPassword").getAttribute("type") !== "text") failures.push("Registration password visibility toggle did not work.");
