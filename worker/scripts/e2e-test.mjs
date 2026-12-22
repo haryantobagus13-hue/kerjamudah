@@ -175,14 +175,14 @@ await call("/api/profile", {
     public_posts: false
   }
 });
-const privatePublicProfile = await call("/api/users/" + employerUserId + "/profile", { token: applicantToken });
-if (privatePublicProfile.data.data.bio !== null ||
-    privatePublicProfile.data.data.city !== null ||
-    privatePublicProfile.data.data.skills.length !== 0 ||
-    privatePublicProfile.data.data.experience_summary !== null ||
-    privatePublicProfile.data.data.education_level !== null ||
-    Object.hasOwn(privatePublicProfile.data.data, "email") ||
-    Object.hasOwn(privatePublicProfile.data.data, "phone")) {
+const employerPrivateProfile = await call("/api/users/" + employerUserId + "/profile", { token: applicantToken });
+if (employerPrivateProfile.data.data.bio !== null ||
+    employerPrivateProfile.data.data.city !== null ||
+    employerPrivateProfile.data.data.skills.length !== 0 ||
+    employerPrivateProfile.data.data.experience_summary !== null ||
+    employerPrivateProfile.data.data.education_level !== null ||
+    Object.hasOwn(employerPrivateProfile.data.data, "email") ||
+    Object.hasOwn(employerPrivateProfile.data.data, "phone")) {
   throw new Error("Public profile exposed a private field or did not apply private visibility defaults.");
 }
 await call("/api/profile", {
@@ -206,14 +206,14 @@ await call("/api/profile", {
     public_posts: false
   }
 });
-const visiblePublicProfile = await call("/api/users/" + employerUserId + "/profile", { token: applicantToken });
-const visibleProfile = visiblePublicProfile.data.data;
-if (visibleProfile.bio !== "Bio publik sementara untuk pengujian privasi." ||
-    visibleProfile.city !== "Jakarta" || visibleProfile.province !== "DKI Jakarta" ||
-    !visibleProfile.skills.includes("Komunikasi") ||
-    visibleProfile.experience_summary !== "Pengalaman QA sementara." ||
-    visibleProfile.education_level !== "SMA / Sederajat" ||
-    Object.hasOwn(visibleProfile, "email") || Object.hasOwn(visibleProfile, "phone")) {
+const employerVisiblePublicProfile = await call("/api/users/" + employerUserId + "/profile", { token: applicantToken });
+const employerVisibleProfile = employerVisiblePublicProfile.data.data;
+if (employerVisibleProfile.bio !== "Bio publik sementara untuk pengujian privasi." ||
+    employerVisibleProfile.city !== "Jakarta" || employerVisibleProfile.province !== "DKI Jakarta" ||
+    !employerVisibleProfile.skills.includes("Komunikasi") ||
+    employerVisibleProfile.experience_summary !== "Pengalaman QA sementara." ||
+    employerVisibleProfile.education_level !== "SMA / Sederajat" ||
+    Object.hasOwn(employerVisibleProfile, "email") || Object.hasOwn(employerVisibleProfile, "phone")) {
   throw new Error("Public profile did not expose only the fields explicitly enabled by its owner.");
 }
 await call("/api/profile", {
@@ -340,8 +340,8 @@ const discoveredApplicant = discoveredUsers.data.data.find(x => x.id === applica
 if (!discoveredApplicant) throw new Error("Jelajahi did not find the matching user.");
 const searchHistory = await call("/api/users/search-history", { token: employerToken });
 if (!searchHistory.data.data.some(x => x.query === "QA Applicant")) throw new Error("User search history was not saved.");
-const privatePublicProfile = await call("/api/users/" + discoveredApplicant.id + "/profile", { token: employerToken });
-if (privatePublicProfile.data.data.bio || privatePublicProfile.data.data.skills.length || privatePublicProfile.data.data.experience_summary) {
+const employerPrivateProfile = await call("/api/users/" + discoveredApplicant.id + "/profile", { token: employerToken });
+if (employerPrivateProfile.data.data.bio || employerPrivateProfile.data.data.skills.length || employerPrivateProfile.data.data.experience_summary) {
   throw new Error("Profile details were public without the owner's opt-in.");
 }
 const chatSearch = await call("/api/conversations?q=QA%20Applicant", { token: employerToken });
