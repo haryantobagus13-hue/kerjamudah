@@ -337,8 +337,11 @@ refreshChatBadge();setInterval(refreshChatBadge,15000);
 async function loadMyPosts(){
   const target=$("#myPostsList");if(!target)return;
   target.innerHTML='<p class="order-muted">Memuat postingan...</p>';
-  try{const result=await api("/api/profile/posts"),rows=result.data||[];
-    target.innerHTML=rows.length?rows.map(p=>'<article class="order-card"><b>'+escapeHtml(p.skill_name||p.category||p.post_type)+'</b><p>'+escapeHtml(p.body)+'</p><small>'+escapeHtml(new Date(p.created_at).toLocaleString("id-ID"))+' · '+escapeHtml(p.status)+'</small></article>').join(""):'<p class="order-muted">Kamu belum membuat postingan.</p>';
+  try{
+    const result=await api("/api/profile/posts"),rows=result.data||[];
+    target.innerHTML=rows.length?rows.filter(p=>p.status==="published").map(p=>'<article class="order-card"><b>'+escapeHtml(p.skill_name||p.category||p.post_type)+'</b><p>'+escapeHtml(p.body)+'</p><small>'+escapeHtml(new Date(p.created_at).toLocaleString("id-ID"))+'</small><div class="order-actions"><button type="button" data-edit-post="'+escapeHtml(p.id)+'">Edit</button><button type="button" data-delete-post="'+escapeHtml(p.id)+'">Hapus</button></div></article>').join(""):'<p class="order-muted">Kamu belum membuat postingan.</p>';
+    target.querySelectorAll("[data-edit-post]").forEach(button=>button.onclick=async()=>{const post=rows.find(p=>p.id===button.dataset.editPost);if(!post)return;const body=prompt("Edit isi postingan:",post.body);if(body===null||!body.trim())return;button.disabled=true;try{await api("/api/feed/posts/"+encodeURIComponent(post.id),{method:"PATCH",body:JSON.stringify({body})});await loadMyPosts()}catch(error){alert(error.message)}finally{button.disabled=false}});
+    target.querySelectorAll("[data-delete-post]").forEach(button=>button.onclick=async()=>{if(!confirm("Hapus postingan ini? Postingan tidak lagi tampil di feed."))return;button.disabled=true;try{await api("/api/feed/posts/"+encodeURIComponent(button.dataset.deletePost),{method:"DELETE"});await loadMyPosts()}catch(error){alert(error.message)}finally{button.disabled=false}});
   }catch(error){target.textContent=error.message}
 }
 $("#refreshMyPosts")?.addEventListener("click",loadMyPosts);
