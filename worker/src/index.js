@@ -294,6 +294,44 @@ async function handle(req,env){
  }
  if(path==="/api/provider/services"&&req.method==="GET"){let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}if(!["member","customer","provider"].includes(user.role))return fail("Akun ini tidak dapat menawarkan jasa.",403);const rows=await sql`SELECT id,title,description,price_idr,category_id,city,address,latitude,longitude,delivery_type,image_url,status,created_at FROM services WHERE provider_id=${user.sub} ORDER BY created_at DESC LIMIT 100`;const data=await Promise.all(rows.map(async row=>({...row,image_url:row.image_url?.startsWith("service-photos/")?await storageReadUrl(env,row.image_url):row.image_url})));return json({ok:true,data})}
  if(path==="/api/provider/services"&&req.method==="POST"){let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}if(!["member","customer","provider"].includes(user.role))return fail("Akun ini tidak dapat menawarkan jasa.",403);await sql`INSERT INTO provider_profiles(user_id,display_name) SELECT id,full_name FROM users WHERE id=${user.sub} ON CONFLICT(user_id) DO NOTHING`;let body;try{body=await readJson(req)}catch{return fail("Format data tidak valid.")}const title=String(body.title||"").trim(),description=String(body.description||"").trim(),price=Number(body.price_idr),city=String(body.city||"").trim().slice(0,100),address=String(body.address||"").trim().slice(0,300),delivery=["online","local","both"].includes(body.delivery_type)?body.delivery_type:"online",categoryId=body.category_id?Number(body.category_id):null,imageUrl=String(body.image_key||"").trim(),latitude=body.latitude==null||body.latitude===""?null:Number(body.latitude),longitude=body.longitude==null||body.longitude===""?null:Number(body.longitude);if(title.length<5||title.length>120||description.length<20||description.length>5000)return fail("Judul atau deskripsi layanan belum memenuhi ketentuan.");if(!Number.isSafeInteger(price)||price<1||price>1000000000)return fail("Harga layanan tidak valid.");if(categoryId!==null&&(!Number.isSafeInteger(categoryId)||categoryId<1))return fail("Kategori tidak valid.");if(imageUrl&&!imageUrl.startsWith("service-photos/"+user.sub+"/"))return fail("Foto layanan tidak valid atau bukan milik akunmu.");if(delivery!=="online"&&(!city||address.length<8))return fail("Kota dan alamat detail wajib diisi untuk layanan lokal.");if((latitude===null)!==(longitude===null)||latitude!==null&&(!Number.isFinite(latitude)||latitude< -90||latitude>90||!Number.isFinite(longitude)||longitude< -180||longitude>180))return fail("Koordinat GPS tidak valid.");const rows=await sql`INSERT INTO services(provider_id,category_id,title,description,price_idr,city,address,latitude,longitude,delivery_type,image_url,status) VALUES(${user.sub},${categoryId},${title},${description},${price},${city||null},${address||null},${latitude},${longitude},${delivery},${imageUrl||null},'pending') RETURNING id,title,price_idr,status,created_at`;return json({ok:true,message:"Layanan terkirim dan menunggu pemeriksaan admin.",data:rows[0]},201)}
+ if(path==="/api/notifications"&&req.method==="GET"){
+  let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
+  const rows=await sql`SELECT id,type,title,body,reference_type,reference_id,created_at,read_at FROM notifications WHERE user_id=${user.sub} ORDER BY created_at DESC LIMIT 50`;
+  return json({ok:true,data:rows});
+ }
+ const notificationReadMatch=path.match(/^\/api\/notifications\/([0-9a-f-]{36})\/read$/i);
+ if(notificationReadMatch&&req.method==="PATCH"){
+  let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
+  const rows=await sql`UPDATE notifications SET read_at=COALESCE(read_at,now()) WHERE id=${notificationReadMatch[1]} AND user_id=${user.sub} RETURNING id,read_at`;
+  if(!rows.length)return fail("Notifikasi tidak ditemukan.",404);
+  return json({ok:true,data:rows[0]});
+ }
+ const orderMessagesMatch=path.match(/^\/api\/orders\/([0-9a-f-]{36})\/messages$/i);
+ if(orderMessagesMatch&&req.method==="GET"){
+  let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
+  const orders=await sql`SELECT customer_id,provider_id FROM orders WHERE id=${orderMessagesMatch[1]} LIMIT 1`;
+  if(!orders.length)return fail("Pesanan tidak ditemukan.",404);
+  const order=orders[0];
+  if(order.customer_id!==user.sub&&order.provider_id!==user.sub)return fail("Kamu tidak memiliki akses ke percakapan ini.",403);
+  await sql`UPDATE order_messages SET read_at=now() WHERE order_id=${orderMessagesMatch[1]} AND sender_id<>${user.sub} AND read_at IS NULL`;
+  const rows=await sql`SELECT m.id,m.sender_id,m.body,m.created_at,m.read_at,u.full_name AS sender_name FROM order_messages m JOIN users u ON u.id=m.sender_id WHERE m.order_id=${orderMessagesMatch[1]} ORDER BY m.created_at ASC LIMIT 200`;
+  return json({ok:true,data:rows});
+ }
+ if(orderMessagesMatch&&req.method==="POST"){
+  let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
+  let body;try{body=await readJson(req)}catch{return fail("Format pesan tidak valid.")}
+  const message=String(body.message||"").trim();
+  if(!message||message.length>2000)return fail("Pesan wajib diisi dan maksimal 2.000 karakter.");
+  const orders=await sql`SELECT id,customer_id,provider_id FROM orders WHERE id=${orderMessagesMatch[1]} LIMIT 1`;
+  if(!orders.length)return fail("Pesanan tidak ditemukan.",404);
+  const order=orders[0];
+  if(order.customer_id!==user.sub&&order.provider_id!==user.sub)return fail("Kamu tidak memiliki akses ke percakapan ini.",403);
+  const recipient=order.customer_id===user.sub?order.provider_id:order.customer_id;
+  const created=await sql`INSERT INTO order_messages(order_id,sender_id,body) VALUES(${order.id},${user.sub},${message}) RETURNING id,sender_id,body,created_at`;
+  const sender=await sql`SELECT full_name FROM users WHERE id=${user.sub} LIMIT 1`;
+  await sql`INSERT INTO notifications(user_id,type,title,body,reference_type,reference_id) VALUES(${recipient},'order_message',${"Pesan baru dari "+(sender[0]?.full_name||"pengguna")},${message.slice(0,180)},'order',${order.id})`;
+  return json({ok:true,message:"Pesan berhasil dikirim.",data:created[0]},201);
+ }
  if(path==="/api/orders"&&req.method==="GET"){
   let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
   if(!["member","customer","provider"].includes(user.role))return fail("Akun tidak memiliki akses.",403);
@@ -339,9 +377,11 @@ async function handle(req,env){
   if(!transitions[order.status]?.includes(nextStatus))return fail("Perubahan status pesanan tidak diizinkan.",409);
   const updated=await sql`UPDATE orders SET status=${nextStatus},updated_at=now() WHERE id=${order.id} AND status=${order.status} AND ((${isProvider} AND provider_id=${user.sub}) OR (${isCustomer} AND customer_id=${user.sub})) RETURNING id,status,updated_at`;
   if(!updated.length)return fail("Status pesanan berubah. Muat ulang riwayat pesanan.",409);
+  const recipient=isProvider?order.customer_id:order.provider_id;
+  await sql`INSERT INTO notifications(user_id,type,title,body,reference_type,reference_id) VALUES(${recipient},'order_status','Pembaruan status pesanan',${"Status pesanan berubah menjadi "+nextStatus.replaceAll("_"," ")},'order',${order.id})`;
   return json({ok:true,message:"Status pesanan berhasil diperbarui.",data:updated[0]});
  }
- if(path==="/api/orders"&&req.method==="POST"){let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}if(!["member","customer"].includes(user.role))return fail("Akun ini tidak dapat membuat pesanan.",403);let body;try{body=await readJson(req)}catch{return fail("Format permintaan tidak valid.")}const serviceId=String(body.service_id||"");const note=String(body.note||"").trim().slice(0,1000);if(!serviceId)return fail("Pilih layanan terlebih dahulu.");const rows=await sql`SELECT id,provider_id,title,price_idr FROM services WHERE id=${serviceId} AND status='published' LIMIT 1`;if(!rows.length)return fail("Layanan tidak ditemukan.",404);if(rows[0].provider_id===user.sub)return fail("Kamu tidak dapat memesan layanan milik sendiri.");const o=rows[0];const created=await sql`INSERT INTO orders(customer_id,provider_id,service_id,title_snapshot,amount_idr,commission_idr,customer_note) VALUES(${user.sub},${o.provider_id},${o.id},${o.title},${o.price_idr},ROUND(${o.price_idr}*0.10),${note}) RETURNING id,status,amount_idr,created_at`;return json({ok:true,data:created[0]},201)}
+ if(path==="/api/orders"&&req.method==="POST"){let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}if(!["member","customer"].includes(user.role))return fail("Akun ini tidak dapat membuat pesanan.",403);let body;try{body=await readJson(req)}catch{return fail("Format permintaan tidak valid.")}const serviceId=String(body.service_id||"");const note=String(body.note||"").trim().slice(0,1000);if(!serviceId)return fail("Pilih layanan terlebih dahulu.");const rows=await sql`SELECT id,provider_id,title,price_idr FROM services WHERE id=${serviceId} AND status='published' LIMIT 1`;if(!rows.length)return fail("Layanan tidak ditemukan.",404);if(rows[0].provider_id===user.sub)return fail("Kamu tidak dapat memesan layanan milik sendiri.");const o=rows[0];const created=await sql`INSERT INTO orders(customer_id,provider_id,service_id,title_snapshot,amount_idr,commission_idr,customer_note) VALUES(${user.sub},${o.provider_id},${o.id},${o.title},${o.price_idr},ROUND(${o.price_idr}*0.10),${note}) RETURNING id,status,amount_idr,created_at`;await sql`INSERT INTO notifications(user_id,type,title,body,reference_type,reference_id) VALUES(${o.provider_id},'order_status','Permintaan pesanan baru',${"Ada permintaan untuk layanan "+o.title},'order',${created[0].id})`;return json({ok:true,data:created[0]},201)}
  return fail("Halaman API tidak ditemukan.",404)
 }
 export default {async fetch(req,env){const origin=req.headers.get("origin");const allowed=(env.CORS_ORIGINS||"").split(",").map(x=>x.trim()).filter(Boolean);if(origin&&!allowed.includes(origin))return fail("Asal permintaan tidak diizinkan.",403);try{const response=await handle(req,env);const headers=new Headers(response.headers);if(origin&&allowed.includes(origin)){headers.set("access-control-allow-origin",origin);headers.set("access-control-allow-headers","content-type,authorization");headers.set("access-control-allow-methods","GET,POST,PUT,PATCH,DELETE,OPTIONS");headers.append("vary","Origin");}return new Response(response.body,{status:response.status,statusText:response.statusText,headers});}catch(err){console.error("KerjaMudah API error",err?.message||"unknown");return fail("Terjadi kendala. Silakan coba lagi.",500)}}};
