@@ -67,6 +67,8 @@ async function consumeLoginAttempt(sql,keyHash,limit){
 async function handle(req,env){
  if(req.method==="OPTIONS")return new Response(null,{status:204});
  const url=new URL(req.url),path=url.pathname,sql=sqlFor(env);
+ const socialResponse=await handleSocialRoutes({req,env,url,path,sql,auth,json,fail,readJson,avatarReadUrl,storageReadUrl,storagePut,readLimitedBody,imageExtension});
+ if(socialResponse)return socialResponse;
  const feedResponse=await handleFeedRoutes({req,env,url,path,sql,auth,json,fail,readJson,avatarReadUrl,storagePut,storageDelete,readLimitedBody,imageExtension});
  if(feedResponse)return feedResponse;
  if(path==="/api/health"&&req.method==="GET"){await sql`SELECT 1 AS database_ok`;return json({ok:true,app:"KerjaMudah API",database:"connected",environment:env.APP_ENV||"unknown"});}
