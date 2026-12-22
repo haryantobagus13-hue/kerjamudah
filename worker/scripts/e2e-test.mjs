@@ -237,6 +237,10 @@ if (!applicantCvDownload.ok || (await applicantCvDownload.arrayBuffer()).byteLen
   throw new Error("Applicant could not download their uploaded CV.");
 }
 pass("applicant can apply once, view history and access own CV");
+const employerApplicationNotifications = await call("/api/notifications", { token: employerToken });
+if (!employerApplicationNotifications.data.data.some((item) => item.type === "application_status" && item.reference_id === applicationId)) {
+  throw new Error("New job application did not notify the employer.");
+}
 
 const employerJobs = await call("/api/employer/jobs", { token: employerToken });
 if (!employerJobs.data.data.some((item) => item.id === jobId && Number(item.applicant_count) === 1)) {
@@ -265,6 +269,10 @@ await call("/api/applications/" + applicationId + "/status", {
   method: "PATCH", token: applicantToken, expected: 404,
   body: { status: "accepted" }
 });
+const applicantStatusNotifications = await call("/api/notifications", { token: applicantToken });
+if (!applicantStatusNotifications.data.data.some((item) => item.type === "application_status" && item.reference_id === applicationId)) {
+  throw new Error("Application status change did not notify the applicant.");
+}
 pass("employer can update application status; applicant cannot");
 
 await call("/api/jobs/" + jobId + "/status", {
