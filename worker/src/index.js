@@ -190,27 +190,6 @@ async function handle(req,env){
   if(rows[0]?.avatar_url){try{await storageDelete(env,rows[0].avatar_url)}catch(err){console.error("Avatar delete failed",err?.message||"unknown")}}
   return json({ok:true,message:"Foto profil dihapus."});
  }
- if(path==="/api/cv"&&req.method==="GET"){
-  let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
-  const rows=await sql`SELECT cv_storage_key FROM user_profiles WHERE user_id=${user.sub} LIMIT 1`;
-  if(!rows[0]?.cv_storage_key)return fail("CV belum diunggah.",404);
-  return json({ok:true,data:{cv_key:rows[0].cv_storage_key,cv_url:await cvReadUrl(env,rows[0].cv_storage_key)}});
- }
- if(path==="/api/cv"&&req.method==="POST"){
-  let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
-  const type=(req.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
-  if(type!=="application/pdf")return fail("Unggah CV dalam format PDF.");
-  const declared=Number(req.headers.get("content-length")||0);if(declared>MAX_CV_BYTES)return fail("Ukuran CV maksimal 5 MB.",413);
-  let bytes;try{bytes=await readLimitedBody(req,MAX_CV_BYTES)}catch(err){return fail(err.message==="BODY_TOO_LARGE"?"Ukuran CV maksimal 5 MB.":"File CV tidak dapat dibaca.",413)}
-  if(bytes.length<5||new TextDecoder().decode(bytes.slice(0,5))!=="%PDF-")return fail("Isi file bukan dokumen PDF yang valid.");
-  const key="cvs/"+user.sub+"/"+crypto.randomUUID()+".pdf";
-  await storagePut(env,key,bytes,"application/pdf");
-  const previous=await sql`SELECT cv_storage_key FROM user_profiles WHERE user_id=${user.sub} LIMIT 1`;
-  await sql`INSERT INTO user_profiles(user_id,cv_storage_key,updated_at) VALUES(${user.sub},${key},now())
-    ON CONFLICT(user_id) DO UPDATE SET cv_storage_key=EXCLUDED.cv_storage_key,updated_at=now()`;
-  if(previous[0]?.cv_storage_key){const referenced=await sql`SELECT id FROM job_applications WHERE cv_storage_key=${previous[0].cv_storage_key} LIMIT 1`;if(!referenced.length){try{await storageDelete(env,previous[0].cv_storage_key)}catch(err){console.error("Old CV cleanup failed",err?.message||"unknown")}}}
-  return json({ok:true,message:"CV PDF berhasil diunggah.",data:{has_cv:true,cv_key:key,cv_url:await cvReadUrl(env,key)}},201);
- }
  if(path==="/api/profile"&&req.method==="PUT"){
   let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
   let body;try{body=await readJson(req)}catch{return fail("Format data tidak valid.")}
@@ -320,38 +299,33 @@ async function handle(req,env){
   let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
   if(!["member","customer","provider"].includes(user.role))return fail("Akun ini tidak dapat melamar pekerjaan.",403);
   let body;try{body=await readJson(req)}catch{return fail("Format data tidak valid.")}
-  const jobId=String(body.job_id||""),coverLetter=String(body.cover_letter||"").trim().slice(0,3000),cvUrl=String(body.cv_url||"").trim(),cvKey=String(body.cv_key||"").trim();
+  const jobId=String(body.job_id||""),coverLetter=String(body.cover_letter||"").trim().slice(0,3000);
   if(!/^[0-9a-f-]{36}$/i.test(jobId))return fail("Lowongan yang dipilih tidak valid.");
-  if(cvUrl&&!/^https:\/\//i.test(cvUrl))return fail("Alamat CV harus menggunakan HTTPS.");
-  const cvPrefix="cvs/"+user.sub+"/",cvName=cvKey.startsWith(cvPrefix)?cvKey.slice(cvPrefix.length):"";
-  if(cvKey&&!/^[0-9a-f-]{36}\.pdf$/i.test(cvName))return fail("File CV tidak valid atau bukan milik akun ini.");
   const jobs=await sql`SELECT employer_id,title FROM jobs WHERE id=${jobId} AND status='open' AND (application_deadline IS NULL OR application_deadline>=CURRENT_DATE) LIMIT 1`;
   if(!jobs.length)return fail("Lowongan tidak ditemukan atau masa lamaran sudah berakhir.",404);
   if(jobs[0].employer_id===user.sub)return fail("Kamu tidak dapat melamar lowongan milik akun sendiri.");
   try{
-   const rows=await sql`INSERT INTO job_applications(job_id,applicant_id,cover_letter,cv_url,cv_storage_key) VALUES(${jobId},${user.sub},${coverLetter||null},${cvUrl||null},${cvKey||null}) RETURNING id,job_id,status,applied_at`;
+   const rows=await sql`INSERT INTO job_applications(job_id,applicant_id,cover_letter) VALUES(${jobId},${user.sub},${coverLetter||null}) RETURNING id,job_id,status,applied_at`;
    await sql`INSERT INTO notifications(user_id,type,title,body,reference_type,reference_id) VALUES(${jobs[0].employer_id},'application_status','Lamaran baru diterima',${"Ada pelamar baru untuk "+jobs[0].title},'application',${rows[0].id})`;
    return json({ok:true,message:"Lamaran berhasil dikirim.",data:rows[0]},201);
   }catch(err){if(String(err?.message||"").includes("job_applications_job_id_applicant_id_key"))return fail("Kamu sudah pernah melamar lowongan ini.",409);throw err}
  }
  if(path==="/api/applications"&&req.method==="GET"){
   let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
-  const rows=await sql`SELECT a.id,a.job_id,a.status,a.cover_letter,a.cv_url,a.cv_storage_key,a.applied_at,a.updated_at,j.title AS job_title,j.city,j.province,u.full_name AS employer_name
+  const rows=await sql`SELECT a.id,a.job_id,a.status,a.cover_letter,a.applied_at,a.updated_at,j.title AS job_title,j.city,j.province,u.full_name AS employer_name
    FROM job_applications a JOIN jobs j ON j.id=a.job_id JOIN users u ON u.id=j.employer_id
    WHERE a.applicant_id=${user.sub} ORDER BY a.applied_at DESC LIMIT 100`;
-  const data=await Promise.all(rows.map(async row=>{const {cv_storage_key,...safe}=row;return {...safe,cv_url:await cvReadUrl(env,cv_storage_key)||safe.cv_url}}));
-  return json({ok:true,data});
+  return json({ok:true,data:rows});
  }
  const employerApplicantsMatch=path.match(/^\/api\/jobs\/([0-9a-f-]{36})\/applications$/i);
  if(employerApplicantsMatch&&req.method==="GET"){
   let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
   const owned=await sql`SELECT id FROM jobs WHERE id=${employerApplicantsMatch[1]} AND employer_id=${user.sub} LIMIT 1`;
   if(!owned.length)return fail("Lowongan tidak ditemukan atau bukan milik akun ini.",404);
-  const rows=await sql`SELECT a.id,a.status,a.cover_letter,a.cv_url,a.cv_storage_key,a.applied_at,a.updated_at,u.id AS applicant_id,u.full_name,u.email,u.phone,p.city,p.province,p.education_level,p.skills,p.experience_summary
+  const rows=await sql`SELECT a.id,a.status,a.cover_letter,a.applied_at,a.updated_at,u.id AS applicant_id,u.full_name,u.email,u.phone,p.city,p.province,p.education_level,p.skills,p.experience_summary
    FROM job_applications a JOIN users u ON u.id=a.applicant_id LEFT JOIN user_profiles p ON p.user_id=u.id
    WHERE a.job_id=${employerApplicantsMatch[1]} ORDER BY a.applied_at DESC LIMIT 200`;
-  const data=await Promise.all(rows.map(async row=>{const {cv_storage_key,...safe}=row;return {...safe,cv_url:await cvReadUrl(env,cv_storage_key)||safe.cv_url}}));
-  return json({ok:true,data});
+  return json({ok:true,data:rows});
  }
  const applicationStatusMatch=path.match(/^\/api\/applications\/([0-9a-f-]{36})\/status$/i);
  if(applicationStatusMatch&&req.method==="PATCH"){
