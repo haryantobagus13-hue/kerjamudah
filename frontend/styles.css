@@ -7,3 +7,5 @@
 .gps-row{display:grid;gap:7px}.gps-row .btn{justify-self:start;border:1px solid #ded8f0;background:#f5f2ff;color:var(--purple);padding:11px 14px;font-size:12px}.gps-row .btn:disabled{opacity:.6;cursor:wait}.service-meta small{display:block;margin-top:6px;line-height:1.5;color:#777184;font-weight:400}.modal-card textarea{resize:vertical;min-height:76px}
 
 .service-map-link{display:inline-flex;align-items:center;gap:5px;margin-top:9px;color:var(--purple);font-size:12px;font-weight:800;text-decoration:underline;text-underline-offset:3px}.service-map-link:focus-visible{outline:2px solid var(--purple);outline-offset:3px;border-radius:4px}
+
+.service-photo{display:block;width:100%;height:170px;object-fit:cover;border-radius:14px;margin-bottom:14px;background:#f1edff}.service-card{overflow:hidden}.service-map-link{display:inline-block;margin-top:7px;color:var(--purple);font-weight:700}
