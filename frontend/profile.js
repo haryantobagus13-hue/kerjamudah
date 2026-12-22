@@ -188,6 +188,7 @@ function fillProfile(data) {
     }
   }
 
+  const publicLink=$("#viewPublicProfile");if(publicLink&&data?.id){publicLink.href="./public-profile.html?id="+encodeURIComponent(data.id);publicLink.hidden=false;}
   savedAvatarUrl = data?.avatar_url || null;
   savedAvatar = Boolean(savedAvatarUrl);
   setAvatarImage(savedAvatarUrl);
