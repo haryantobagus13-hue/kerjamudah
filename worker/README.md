@@ -7,7 +7,7 @@ Backend KerjaMudah berjalan pada Cloudflare Workers dan menggunakan Neon Postgre
 - `wrangler.toml` pada branch fitur ini menargetkan Worker TEST `kerjamudah-api-test`.
 - Database dan kredensial Storage TEST harus terpisah dari produksi.
 - Jangan mengganti nama Worker TEST menjadi `kerjamudah-api` atau melakukan deployment produksi dari branch ini.
-- Deployment TEST dilakukan secara manual melalui GitHub Actions.
+- Deployment TEST dilakukan melalui GitHub Actions untuk perubahan `worker/**` pada branch pengembangan, atau secara manual melalui workflow khusus.
 - Jangan pernah menyimpan secret di repository atau mengirimkannya ke browser.
 
 ## Environment bindings dan secrets
@@ -42,6 +42,8 @@ Implementasi pada branch ini mencakup:
 - Daftar layanan publik yang hanya menampilkan layanan yang sudah dipublikasikan.
 - Endpoint moderasi layanan yang dibatasi untuk admin.
 - Riwayat pesanan dan endpoint perubahan status pesanan dengan pemeriksaan autentikasi, kepemilikan, dan transisi status.
+- Chat pesanan antara pelanggan dan penyedia dengan validasi partisipan, serta notifikasi untuk pesan, permintaan/perubahan status pesanan, lamaran, dan perubahan status lamaran.
+- Penandaan notifikasi telah dibaca dengan pemeriksaan kepemilikan, serta ulasan pelanggan setelah pesanan selesai (satu ulasan per pesanan) dan ringkasan rating penyedia.
 
 Periksa implementasi di `src/index.js` untuk kontrak request/response terbaru sebelum mengintegrasikan klien baru.
 
@@ -54,9 +56,9 @@ npm install
 npm run check
 ```
 
-Workflow **KerjaMudah API checks** menjalankan pemeriksaan pada push dan pull request. Workflow **KerjaMudah isolated test Worker validation and deployment** hanya dijalankan manual dan menargetkan Worker TEST.
+Workflow **KerjaMudah API checks** menjalankan pemeriksaan pada push dan pull request. Workflow **KerjaMudah isolated test Worker validation and deployment** berjalan pada perubahan `worker/**` atau `frontend/app.js` di branch pengembangan, serta dapat dijalankan manual; workflow ini hanya menargetkan Worker TEST.
 
-Pemeriksaan statis berjalan pada push dan pull request. Smoke test dan 22 skenario E2E dijalankan oleh workflow deployment TEST setelah Worker TEST berhasil diperbarui. E2E belum dinyatakan lulus untuk commit yang memuat upload foto jasa sampai deployment TEST terbaru berhasil.
+Pemeriksaan statis berjalan pada push dan pull request. Smoke test dan 23 pemeriksaan E2E dijalankan oleh workflow deployment TEST setelah Worker TEST berhasil diperbarui. Cakupan E2E meliputi autentikasi, profil, upload privat avatar/CV/foto jasa, lowongan dan lamaran, notifikasi lamaran/status dan status baca notifikasi, kontrol akses, validasi ulasan, serta penolakan akses chat/pesanan yang tidak sah. Skenario positif moderasi admin, siklus pesanan penuh, pertukaran chat dua arah, dan ulasan setelah pesanan selesai dijalankan hanya jika secret akun admin TEST tersedia; bila tidak, bagian tersebut dilewati dan tidak diklaim lulus.
 
 Belum boleh dianggap lulus:
 - GPS/reverse geocoding dari perangkat nyata.
