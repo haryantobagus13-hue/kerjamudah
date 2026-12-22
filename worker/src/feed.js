@@ -82,6 +82,21 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
       RETURNING id,post_type,category,city,address,body,wage_amount_idr,wage_negotiable,skill_name,media_url,media_type,created_at`;
     return json({ok:true,data:rows[0]},201);
   }
+  const ownPostMatch=path.match(/^\\/api\\/feed\\/posts\\/([0-9a-f-]{36})$/i);
+  if(ownPostMatch&&req.method==="PATCH"){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    let b;try{b=await readJson(req)}catch{return fail("Format postingan tidak valid.");}
+    const body=String(b.body||"").trim().slice(0,8000);if(!body)return fail("Isi postingan wajib diisi.");
+    const rows=await sql`UPDATE feed_posts SET body=${body},updated_at=now() WHERE id=${ownPostMatch[1]} AND owner_id=${user.sub} AND status='published' RETURNING id,body,updated_at`;
+    if(!rows.length)return fail("Postingan tidak ditemukan atau bukan milik akunmu.",404);
+    return json({ok:true,data:rows[0]});
+  }
+  if(ownPostMatch&&req.method==="DELETE"){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    const rows=await sql`UPDATE feed_posts SET status='removed',updated_at=now() WHERE id=${ownPostMatch[1]} AND owner_id=${user.sub} AND status='published' RETURNING id`;
+    if(!rows.length)return fail("Postingan tidak ditemukan atau bukan milik akunmu.",404);
+    return json({ok:true,data:{removed:true,id:rows[0].id}});
+  }
   const postLikeMatch = path.match(/^\/api\/feed\/posts\/([0-9a-f-]{36})\/like$/i);
   if(postLikeMatch && req.method==="POST"){
     const user=await me(); if(!user)return fail("Silakan masuk terlebih dahulu.",401);
