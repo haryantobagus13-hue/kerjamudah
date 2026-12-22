@@ -1,0 +1,112 @@
+// Additive Beranda feed and direct-message API routes.
+export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,readJson,avatarReadUrl}) {
+  const me = async () => { try { return await auth(req,env); } catch { return null; } };
+  if (path === "/api/feed" && req.method === "GET") {
+    const type = url.searchParams.get("type") || "";
+    const city = String(url.searchParams.get("city") || "").trim().slice(0,100);
+    const validType = ["offline","online","skill"].includes(type) ? type : "";
+    const rows = await sql`
+      SELECT p.id,p.owner_id,p.post_type,p.category,p.city,p.body,p.wage_amount_idr,p.wage_negotiable,
+             p.skill_name,p.media_url,p.media_type,p.created_at,u.full_name,
+             up.avatar_url,up.bio,up.skills
+      FROM feed_posts p JOIN users u ON u.id=p.owner_id
+      LEFT JOIN user_profiles up ON up.user_id=u.id
+      WHERE p.status='published'
+        AND (${validType}='' OR p.category=${validType} OR (${validType}='skill' AND p.post_type='skill'))
+        AND (${city}='' OR p.city ILIKE ${"%"+city+"%"})
+      ORDER BY p.created_at DESC LIMIT 100`;
+    const data = await Promise.all(rows.map(async r => ({
+      ...r, avatar_url: await avatarReadUrl(env,r.avatar_url),
+      post_type: r.post_type === "job" ? "OFFLINE" : r.post_type === "service" ? "ONLINE" : "KEAHLIAN"
+    })));
+    return json({ok:true,data});
+  }
+  if (path === "/api/feed/posts" && req.method === "POST") {
+    const user = await me(); if (!user) return fail("Silakan masuk terlebih dahulu.",401);
+    let b; try { b=await readJson(req); } catch { return fail("Format postingan tidak valid."); }
+    const postType = String(b.post_type||"");
+    const category = String(b.category||"").toLowerCase();
+    const body = String(b.body||"").trim().slice(0,8000);
+    const city = String(b.city||"").trim().slice(0,100);
+    const skill = String(b.skill_name||"").trim().slice(0,100);
+    const negotiable = b.wage_negotiable === true;
+    const wage = b.wage_amount_idr === "" || b.wage_amount_idr == null ? null : Number(b.wage_amount_idr);
+    if (!["job","service","skill"].includes(postType)) return fail("Jenis postingan tidak valid.");
+    if (body.length<1) return fail("Isi postingan wajib diisi.");
+    if (postType!=="skill" && !city) return fail("Kota wajib diisi.");
+    if (["job","service"].includes(postType) && !["offline","online"].includes(category)) return fail("Pilih kategori Offline atau Online.");
+    if (["job","service"].includes(postType) && !negotiable && (!Number.isSafeInteger(wage)||wage<0||wage>9000000000000000)) return fail("Upah wajib diisi dengan nominal atau Bisa dinegosiasikan.");
+    if (postType==="skill" && !skill) return fail("Keahlian Anda wajib diisi.");
+    const rows = await sql`INSERT INTO feed_posts(owner_id,post_type,category,city,body,wage_amount_idr,wage_negotiable,skill_name)
+      VALUES(${user.sub},${postType},${postType==="skill"?null:category},${postType==="skill"?null:city},${body},
+      ${postType==="skill"||negotiable?null:wage},${postType==="skill"?false:negotiable},${postType==="skill"?skill:null})
+      RETURNING id,post_type,category,city,body,wage_amount_idr,wage_negotiable,skill_name,created_at`;
+    await sql`INSERT INTO post_notifications(user_id,post_id)
+      SELECT id,${rows[0].id} FROM users WHERE id<>${user.sub} AND is_active=true
+      ON CONFLICT(user_id,post_id) DO NOTHING`;
+    return json({ok:true,data:rows[0]},201);
+  }
+  const conversationStart = path.match(/^\/api\/feed\/posts\/([0-9a-f-]{36})\/conversation$/i);
+  if (conversationStart && req.method === "POST") {
+    const user = await me(); if (!user) return fail("Silakan masuk terlebih dahulu.",401);
+    const posts = await sql`SELECT id,owner_id FROM feed_posts WHERE id=${conversationStart[1]} AND status='published' LIMIT 1`;
+    if (!posts.length) return fail("Postingan tidak ditemukan.",404);
+    const owner = posts[0].owner_id;
+    if (owner===user.sub) return fail("Kamu tidak dapat memulai chat dengan akun sendiri.",409);
+    const low = owner < user.sub ? owner : user.sub, high = owner < user.sub ? user.sub : owner;
+    const rows = await sql`INSERT INTO direct_conversations(user_low_id,user_high_id)
+      VALUES(${low},${high}) ON CONFLICT(user_low_id,user_high_id)
+      DO UPDATE SET updated_at=now()
+      RETURNING id,user_low_id,user_high_id`;
+    return json({ok:true,data:{...rows[0],owner_id:owner}},201);
+  }
+  if (path === "/api/conversations" && req.method === "GET") {
+    const user = await me(); if (!user) return fail("Silakan masuk terlebih dahulu.",401);
+    const rows = await sql`SELECT c.id,c.updated_at,
+      CASE WHEN c.user_low_id=${user.sub} THEN c.user_high_id ELSE c.user_low_id END AS other_user_id,
+      u.full_name AS other_user_name,
+      (SELECT body FROM direct_messages m WHERE m.conversation_id=c.id ORDER BY created_at DESC LIMIT 1) AS last_message,
+      (SELECT created_at FROM direct_messages m WHERE m.conversation_id=c.id ORDER BY created_at DESC LIMIT 1) AS last_message_at
+      FROM direct_conversations c JOIN users u ON u.id=CASE WHEN c.user_low_id=${user.sub} THEN c.user_high_id ELSE c.user_low_id END
+      WHERE c.user_low_id=${user.sub} OR c.user_high_id=${user.sub}
+      ORDER BY c.updated_at DESC LIMIT 100`;
+    return json({ok:true,data:rows});
+  }
+  const messagesMatch = path.match(/^\/api\/conversations\/([0-9a-f-]{36})\/messages$/i);
+  if (messagesMatch && req.method === "GET") {
+    const user = await me(); if (!user) return fail("Silakan masuk terlebih dahulu.",401);
+    const c = await sql`SELECT id FROM direct_conversations WHERE id=${messagesMatch[1]} AND (user_low_id=${user.sub} OR user_high_id=${user.sub}) LIMIT 1`;
+    if (!c.length) return fail("Percakapan tidak ditemukan.",404);
+    await sql`UPDATE direct_messages SET read_at=now() WHERE conversation_id=${c[0].id} AND sender_id<>${user.sub} AND read_at IS NULL`;
+    const rows = await sql`SELECT m.id,m.sender_id,m.body,m.created_at,m.read_at,u.full_name AS sender_name
+      FROM direct_messages m JOIN users u ON u.id=m.sender_id
+      WHERE m.conversation_id=${c[0].id} ORDER BY m.created_at ASC LIMIT 200`;
+    return json({ok:true,data:rows});
+  }
+  if (messagesMatch && req.method === "POST") {
+    const user = await me(); if (!user) return fail("Silakan masuk terlebih dahulu.",401);
+    let b; try { b=await readJson(req); } catch { return fail("Format pesan tidak valid."); }
+    const body=String(b.body||"").trim().slice(0,4000);
+    if (!body) return fail("Pesan tidak boleh kosong.");
+    const c=await sql`SELECT id FROM direct_conversations WHERE id=${messagesMatch[1]} AND (user_low_id=${user.sub} OR user_high_id=${user.sub}) LIMIT 1`;
+    if (!c.length) return fail("Percakapan tidak ditemukan.",404);
+    const rows=await sql`INSERT INTO direct_messages(conversation_id,sender_id,body) VALUES(${c[0].id},${user.sub},${body}) RETURNING id,sender_id,body,created_at,read_at`;
+    await sql`UPDATE direct_conversations SET updated_at=now() WHERE id=${c[0].id}`;
+    return json({ok:true,data:rows[0]},201);
+  }
+  if (path === "/api/post-notifications" && req.method === "GET") {
+    const user=await me(); if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    const rows=await sql`SELECT n.id,n.post_id,n.created_at,n.read_at,u.full_name AS owner_name,p.post_type,p.body
+      FROM post_notifications n JOIN feed_posts p ON p.id=n.post_id JOIN users u ON u.id=p.owner_id
+      WHERE n.user_id=${user.sub} ORDER BY n.created_at DESC LIMIT 50`;
+    return json({ok:true,data:rows});
+  }
+  const readPostNotification=path.match(/^\/api\/post-notifications\/([0-9a-f-]{36})\/read$/i);
+  if(readPostNotification && req.method==="PATCH"){
+    const user=await me(); if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    const rows=await sql`UPDATE post_notifications SET read_at=COALESCE(read_at,now()) WHERE id=${readPostNotification[1]} AND user_id=${user.sub} RETURNING id,read_at`;
+    if(!rows.length)return fail("Notifikasi tidak ditemukan.",404);
+    return json({ok:true,data:rows[0]});
+  }
+  return null;
+}
