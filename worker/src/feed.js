@@ -1,5 +1,5 @@
 // Additive Beranda feed and direct-message API routes.
-export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,readJson,avatarReadUrl}) {
+export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,readJson,avatarReadUrl,storagePut,storageDelete,readLimitedBody,imageExtension}) {
   const me = async () => { try { return await auth(req,env); } catch { return null; } };
   if (path === "/api/feed" && req.method === "GET") {
     const type = url.searchParams.get("type") || "";
@@ -18,10 +18,37 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
         AND (${city}='' OR p.city ILIKE ${"%"+city+"%"})
       ORDER BY p.created_at DESC LIMIT 100`;
     const data = await Promise.all(rows.map(async r => ({
-      ...r, avatar_url: await avatarReadUrl(env,r.avatar_url),
+      ...r, avatar_url: await avatarReadUrl(env,r.avatar_url), media_url: r.media_url ? await avatarReadUrl(env,r.media_url) : null,
       post_type: r.post_type === "job" ? "OFFLINE" : r.post_type === "service" ? "ONLINE" : "KEAHLIAN"
     })));
     return json({ok:true,data});
+  }
+  if (path === "/api/feed/media" && req.method === "POST") {
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    const type=(req.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
+    const isImage=["image/jpeg","image/png","image/webp"].includes(type);
+    const isVideo=["video/mp4","video/webm","video/quicktime"].includes(type);
+    if(!isImage&&!isVideo)return fail("Gunakan foto JPG, PNG, WebP atau video MP4, WebM, MOV.");
+    let bytes;try{bytes=await readLimitedBody(req,isImage?5*1024*1024:20*1024*1024)}catch(e){return fail("Ukuran media terlalu besar atau file tidak dapat dibaca.",413);}
+    if(!bytes.length)return fail("File media kosong.");
+    let ext;
+    if(isImage)ext=imageExtension(bytes,type);
+    else if(type==="video/mp4"&&String.fromCharCode(...bytes.slice(4,8))==="ftyp")ext="mp4";
+    else if(type==="video/webm"&&bytes[0]===0x1a&&bytes[1]===0x45&&bytes[2]===0xdf&&bytes[3]===0xa3)ext="webm";
+    else if(type==="video/quicktime"&&String.fromCharCode(...bytes.slice(4,8))==="ftyp")ext="mov";
+    if(!ext)return fail("Isi file tidak cocok dengan format media.");
+    const key="feed-media/"+user.sub+"/"+crypto.randomUUID()+"."+ext;
+    await storagePut(env,key,bytes,type);
+    return json({ok:true,data:{media_key:key,media_type:isImage?"image":"video"}},201);
+  }
+  if (path === "/api/feed/media" && req.method === "DELETE") {
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    let b;try{b=await readJson(req)}catch{return fail("Format permintaan tidak valid.");}
+    const key=String(b.media_key||"");
+    if(!key.startsWith("feed-media/"+user.sub+"/")||key.includes(".."))return fail("Media tidak valid.",403);
+    const used=await sql`SELECT id FROM feed_posts WHERE owner_id=${user.sub} AND media_url=${key} LIMIT 1`;
+    if(used.length)return fail("Media sudah digunakan oleh postingan.",409);
+    await storageDelete(env,key);return json({ok:true});
   }
   if (path === "/api/feed/posts" && req.method === "POST") {
     const user = await me(); if (!user) return fail("Silakan masuk terlebih dahulu.",401);
@@ -31,6 +58,7 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     const body = String(b.body||"").trim().slice(0,8000);
     const city = String(b.city||"").trim().slice(0,100);
     const skill = String(b.skill_name||"").trim().slice(0,100);
+    const mediaKey=String(b.media_key||"").trim(),mediaType=String(b.media_type||"");
     const negotiable = b.wage_negotiable === true;
     const wage = b.wage_amount_idr === "" || b.wage_amount_idr == null ? null : Number(b.wage_amount_idr);
     if (!["job","service","skill"].includes(postType)) return fail("Jenis postingan tidak valid.");
@@ -39,6 +67,8 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     if (["job","service"].includes(postType) && !["offline","online"].includes(category)) return fail("Pilih kategori Offline atau Online.");
     if (["job","service"].includes(postType) && !negotiable && (!Number.isSafeInteger(wage)||wage<0||wage>9000000000000000)) return fail("Upah wajib diisi dengan nominal atau Bisa dinegosiasikan.");
     if (postType==="skill" && !skill) return fail("Keahlian Anda wajib diisi.");
+    if(mediaKey&&(!mediaKey.startsWith("feed-media/"+user.sub+"/")||mediaKey.includes("..")||!["image","video"].includes(mediaType)))return fail("Media postingan tidak valid atau bukan milik akunmu.");
+    if(!mediaKey&&mediaType)return fail("Data media tidak lengkap.");
     const rows = await sql`INSERT INTO feed_posts(owner_id,post_type,category,city,body,wage_amount_idr,wage_negotiable,skill_name)
       VALUES(${user.sub},${postType},${postType==="skill"?null:category},${postType==="skill"?null:city},${body},
       ${postType==="skill"||negotiable?null:wage},${postType==="skill"?false:negotiable},${postType==="skill"?skill:null})
