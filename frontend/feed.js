@@ -7,6 +7,16 @@ async function api(path,options={}){const headers={...(options.body?{"content-ty
 function toast(s){const el=$("feedToast");el.textContent=s;el.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("show"),3000)}
 function requireAuth(){if(!token()){window.KM_SESSION?.requireLogin("Masuk atau daftar untuk menggunakan fitur ini.");return false}return true}
 function timeAgo(value){const d=Math.max(0,Date.now()-new Date(value).getTime())/1000;if(d<60)return "Baru saja";if(d<3600)return Math.floor(d/60)+" menit lalu";if(d<86400)return Math.floor(d/3600)+" jam lalu";return new Date(value).toLocaleDateString("id-ID")}
+async function uploadPostMedia(file){
+ if(!file)return null;
+ const image=file.type.startsWith("image/");
+ const max=image?5*1024*1024:20*1024*1024;
+ if(file.size>max)throw new Error(image?"Foto maksimal 5 MB.":"Video maksimal 20 MB.");
+ const r=await fetch(API_BASE+"/api/feed/media",{method:"POST",headers:{authorization:"Bearer "+token(),"content-type":file.type},body:file});
+ const j=await r.json().catch(()=>null);
+ if(!r.ok||!j?.ok)throw new Error(j?.message||"Media gagal diunggah.");
+ return j.data;
+}
 async function loadFeed(){const type=$("feedType").value,city=$("feedCity").value.trim(),params=new URLSearchParams();if(type)params.set("type",type);if(city)params.set("city",city);$("feedList").innerHTML='<div class="feed-empty">Memuat postingan...</div>';try{const rows=await api("/api/feed?"+params.toString());$("feedList").innerHTML=rows.length?rows.map(p=>{const label=p.post_type, wage=p.post_type==="KEAHLIAN"?"":p.wage_negotiable?"Bisa dinegosiasikan":money(p.wage_amount_idr);return '<article class="post-card"><div class="post-owner"><img class="post-avatar" src="'+esc(p.avatar_url||"")+'" alt="" onerror="this.style.display=\'none\'"><div class="post-owner-info"><b>'+esc(p.full_name)+'</b><small>'+timeAgo(p.created_at)+'</small></div><span class="post-type">'+label+'</span></div><p class="post-body">'+esc(p.body)+'</p><div class="post-meta">'+(p.city?'<span><b>KOTA</b> '+esc(p.city)+'</span>':'')+(p.category?'<span><b>'+p.category.toUpperCase()+'</b></span>':'')+(p.skill_name?'<span><b>KEAHLIAN</b> '+esc(p.skill_name)+'</span>':'')+(wage?'<span><b>UPAH</b> '+esc(wage)+'</span>':'')+'</div><div class="post-actions"><button type="button" data-action="like" data-id="'+p.id+'">♡ Suka</button><button type="button" data-action="comment" data-id="'+p.id+'">Komentar</button><button type="button" data-action="share" data-id="'+p.id+'">Bagikan</button><button class="post-chat" type="button" data-chat="'+p.id+'">'+(label==="OFFLINE"?"Lamar Pekerjaan":label==="ONLINE"?"Hubungi Penyedia Jasa":"Hubungi Pemilik Keahlian")+'</button></div></article>'}).join(""):'<div class="feed-empty">Belum ada postingan yang cocok.</div>';bindFeedActions()}catch(e){$("feedList").innerHTML='<div class="feed-empty">'+esc(e.message)+'</div>'}}
 function bindFeedActions(){
  document.querySelectorAll("[data-chat]").forEach(b=>b.onclick=()=>startChat(b.dataset.chat));
@@ -26,7 +36,23 @@ function bindFeedActions(){
  });
 }
 function openCreate(type){if(!requireAuth())return;const titles={job:"Cari Pekerja / Lowongan Pekerjaan",service:"Cari Jasa",skill:"Tawarkan Keahlian"};$("createTitle").textContent=titles[type];$("postType").value=type;$("categoryLabel").hidden=type==="skill";$("cityLabel").hidden=type==="skill";$("postCity").required=type!=="skill";$("skillLabel").hidden=type!=="skill";$("skillName").required=type==="skill";$("wageLabel").hidden=type==="skill";$("wageAmount").required=type!=="skill";$("wageAmount").disabled=false;$("wageNegotiable").checked=false;$("createStatus").textContent="";$("createDialog").showModal()}
-$("createForm").addEventListener("submit",async e=>{e.preventDefault();if(!requireAuth())return;const b=e.currentTarget.querySelector('[type="submit"]');b.disabled=true;$("createStatus").textContent="Menerbitkan postingan...";const data={post_type:$("postType").value,category:$("postCategory").value,city:$("postCity").value.trim(),skill_name:$("skillName").value.trim(),body:$("postBody").value.trim(),wage_negotiable:$("wageNegotiable").checked,wage_amount_idr:$("wageAmount").value};if(data.wage_negotiable)data.wage_amount_idr=null;try{await api("/api/feed/posts",{method:"POST",body:JSON.stringify(data)});$("createDialog").close();e.currentTarget.reset();toast("Postingan berhasil diterbitkan.");await loadFeed()}catch(err){$("createStatus").textContent=err.message}finally{b.disabled=false}});
+$("createForm").addEventListener("submit",async e=>{
+ e.preventDefault();if(!requireAuth())return;
+ const b=e.currentTarget.querySelector('[type="submit"]');b.disabled=true;
+ $("createStatus").textContent="Menerbitkan postingan...";
+ let media=null;
+ const data={post_type:$("postType").value,category:$("postCategory").value,city:$("postCity").value.trim(),skill_name:$("skillName").value.trim(),body:$("postBody").value.trim(),wage_negotiable:$("wageNegotiable").checked,wage_amount_idr:$("wageAmount").value};
+ if(data.wage_negotiable)data.wage_amount_idr=null;
+ try{
+  const file=$("postMedia").files[0];if(file)media=await uploadPostMedia(file);
+  if(media){data.media_key=media.media_key;data.media_type=media.media_type}
+  await api("/api/feed/posts",{method:"POST",body:JSON.stringify(data)});
+  $("createDialog").close();e.currentTarget.reset();toast("Postingan berhasil diterbitkan.");await loadFeed();
+ }catch(err){
+  $("createStatus").textContent=err.message;
+  if(media?.media_key){try{await api("/api/feed/media",{method:"DELETE",body:JSON.stringify({media_key:media.media_key})})}catch{}}
+ }finally{b.disabled=false}
+});
 $("wageNegotiable").addEventListener("change",()=>{$("wageAmount").disabled=$("wageNegotiable").checked;$("wageAmount").required=!$("wageNegotiable").checked});
 async function startChat(postId){if(!requireAuth())return;try{const c=await api("/api/feed/posts/"+postId+"/conversation",{method:"POST",body:"{}"});activeConversation=c.id;$("chatTitle").textContent="Chat dengan pemilik postingan";$("chatDialog").showModal();await loadMessages()}catch(e){toast(e.message)}}
 async function loadMessages(){if(!activeConversation)return;try{const rows=await api("/api/conversations/"+activeConversation+"/messages");$("chatMessages").innerHTML=rows.map(m=>'<div class="chat-bubble '+(m.sender_id===getUserId()?"mine":"")+'">'+esc(m.body)+'</div>').join("")||'<p class="feed-empty">Belum ada pesan. Mulai percakapan di sini.</p>';$("chatMessages").scrollTop=$("chatMessages").scrollHeight}catch(e){$("chatMessages").textContent=e.message}}
