@@ -57,7 +57,9 @@ self.addEventListener("fetch", (event) => {
         }
         return response;
       } catch {
-        const cached = await caches.match(request);
+        // HTML uses cache-busting query strings (for example jobs.js?v=...).
+    // Match the precached canonical asset when the device is offline.
+    const cached = await caches.match(request, { ignoreSearch: true });
         if (cached) return cached;
         // Only the actual homepage may fall back to the cached homepage.
         if (url.pathname === "/" || url.pathname.endsWith("/index.html")) {
