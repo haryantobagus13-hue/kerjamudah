@@ -1,60 +1,75 @@
-# KerjaMudah — Versi 2
+# KerjaMudah
 
-Fokus produk: marketplace jasa online dan jasa lokal yang mudah dipahami di layar HP.
+KerjaMudah adalah marketplace pekerjaan dan jasa yang dibangun untuk digunakan melalui browser di HP, tablet, laptop, dan komputer, dengan rencana APK Android setelah versi web stabil.
 
-## Struktur
-- `frontend/` — PWA pratinjau responsif, kategori, pencarian, contoh layanan, form permintaan dan form penyedia.
-- `worker/` — starter Cloudflare Worker API dengan Neon serverless driver.
-- `database/` — catatan skema awal Neon.
+## Arsitektur yang digunakan
 
-## Status yang jujur
-- Frontend masih mode pratinjau: layanan contoh dan data form disimpan di perangkat, belum sinkron antar pengguna.
-- Database Neon KerjaMudah memiliki 9 tabel dasar; migration profil satu-akun sedang diuji di branch terpisah.
-- Backend Worker masih belum dipasang/di-deploy ke Cloudflare. Branch fitur `feat/account-profile-foundation` menambahkan akun `member` tunggal dan API profil dasar; belum digabung atau dipublikasikan.
-- Belum ada login produksi, otorisasi admin final, upload gambar, chat, notifikasi, payment gateway, webhook, payout, refund/dispute, atau APK.
-- Jangan menerima uang sungguhan dari pratinjau ini.
+- **Frontend:** PWA/web responsif di Cloudflare Pages.
+- **Backend:** Cloudflare Workers.
+- **Database:** Neon PostgreSQL.
+- **Penyimpanan file:** Neon Object Storage (bucket privat untuk file pengguna).
+- **Source code:** GitHub.
 
-## Model awal yang pernah disepakati
-- Komisi platform: 10% per pesanan selesai (belum ditagih otomatis).
-- Premium penyedia: Rp15.000/bulan (belum diaktifkan).
-- Promosi unggulan: Rp30.000/bulan (belum diaktifkan).
-- Iklan ditunda sampai trafik cukup.
+Cloudflare D1 dan Cloudflare R2 bukan bagian dari arsitektur proyek ini.
 
-## Cara menjalankan frontend
-Buka `frontend/index.html` untuk melihat tampilan. Untuk menguji PWA, sajikan melalui HTTPS atau server lokal.
+## Status pengerjaan
 
-## Cara menyiapkan backend
-Lihat `worker/README.md`. Simpan `DATABASE_URL` dan `JWT_SECRET` hanya sebagai secrets Cloudflare. Jangan menaruh kredensial di GitHub.
+Pengerjaan aktif berada di branch `feat/profile-ui-foundation` dan Pull Request #2 masih terbuka. Perubahan branch ini belum digabung ke branch produksi. Jangan menganggap kode pada branch fitur sebagai rilis produksi.
 
-## Keamanan pembayaran
-Pembayaran harus melalui penyedia pembayaran berizin yang mendukung model marketplace/split settlement dan pencairan. Webhook diverifikasi server-side. Jangan menyimpan dana pelanggan di rekening pribadi atau membuat dompet escrow sendiri tanpa kajian hukum dan mitra pembayaran.
+Yang sudah memiliki implementasi dan bukti pengujian otomatis di Worker TEST:
+- Registrasi, login, autentikasi dan pembaruan profil.
+- Kategori dan pencarian lowongan.
+- Pembuatan lowongan, pelamaran, pengelolaan pelamar dan perubahan status lamaran.
+- Upload CV PDF privat, tautan unduh bertanda tangan, dan pemeriksaan kepemilikan.
+- Pengajuan layanan jasa, penyimpanan alamat dan koordinat, serta pembatasan akses moderasi.
+- Riwayat pesanan dan penolakan akses terhadap perubahan status yang tidak sah.
 
-## Checklist pembangunan
-1. [x] Buat project Neon KerjaMudah dan 9 tabel awal.
-2. [x] Buat rancangan UI PWA responsif versi 2.
-3. [x] Buat repository GitHub KerjaMudah.
-4. [ ] Pasang Worker Cloudflare dan secret database dengan aman.
-5. [ ] Lengkapi login dan verifikasi kontak; satu akun `member` untuk aktivitas pelanggan/penyedia, admin tetap terpisah.
-6. [ ] Lengkapi profil sederhana, CV tersimpan, katalog, upload gambar, pesanan dan status.
-7. [ ] Tambahkan panel admin aman, audit log dan moderasi.
-8. [ ] Pilih payment provider legal, sandbox, webhook, refund dan payout.
-9. [ ] Uji keamanan, privasi, syarat layanan dan transaksi.
-10. [ ] Deploy PWA, lalu bungkus APK Android setelah stabil.
+Pengujian E2E terakhir melaporkan 17 pemeriksaan lulus. Hasil ini bukan bukti bahwa seluruh aplikasi siap produksi. Alur pesanan jasa yang berhasil sampai selesai, moderasi menggunakan akun admin sungguhan, GPS melalui perangkat nyata, upload foto profil melalui browser, dan pengujian lintas perangkat masih perlu diverifikasi.
 
+## Lingkungan
 
-## Private profile photo storage
+- Worker TEST: `kerjamudah-api-test` — `https://kerjamudah-api-test.haryantobagus13.workers.dev`.
+- Worker produksi: `kerjamudah-api`. Jangan deploy ke Worker ini selama pengerjaan dan pengujian branch fitur tanpa persetujuan eksplisit.
+- Database TEST menggunakan branch Neon terpisah dari produksi.
+- Preview frontend menggunakan Cloudflare Pages.
 
-The Worker avatar endpoints use the private Neon Object Storage bucket `user-uploads`:
+Deployment Worker TEST dijalankan secara manual melalui GitHub Actions workflow **KerjaMudah isolated test Worker validation and deployment**. Workflow **KerjaMudah API checks** menjalankan pemeriksaan kode otomatis pada push dan pull request. Workflow deployment TEST memeriksa nama Worker agar hanya target TEST yang digunakan.
 
-- `POST /api/profile/avatar`: authenticated raw-image upload (JPG, PNG, WebP; maximum 5 MiB).
-- `DELETE /api/profile/avatar`: authenticated removal.
-- `GET /api/profile`: returns the profile and a short-lived signed read URL when an avatar exists.
+## Fitur yang masih perlu diselesaikan atau diverifikasi
 
-Store only the object key in `user_profiles.avatar_url`; never store a presigned URL. The Worker needs branch-specific Neon S3 settings supplied as Worker environment bindings/secrets:
+- Uji GPS dan reverse geocoding langsung dari browser perangkat.
+- Uji upload, penggantian, dan penghapusan foto profil.
+- Uji akun admin TEST untuk moderasi positif (publish/reject).
+- Uji siklus pesanan jasa valid dari permintaan sampai selesai.
+- Lengkapi panel admin, chat, notifikasi, pembayaran, refund, dan payout sesuai tahap rencana.
+- Uji responsivitas, sinkronisasi lintas perangkat, keamanan, privasi, dan pemulihan akun.
+- Siapkan PWA rilis dan APK Android setelah pengujian selesai.
 
-- `AWS_ACCESS_KEY_ID` — scoped Neon credential token ID.
-- `AWS_SECRET_ACCESS_KEY` — matching scoped S3 secret (secret binding).
-- `AWS_ENDPOINT_URL_S3` — endpoint for the same Neon branch.
-- `AWS_REGION` — region for the same Neon branch.
+## Model bisnis yang direncanakan
 
-Use a Neon credential restricted to `storage:read` and `storage:write`, scoped to the relevant branch. Keep test and production credentials separate; do not commit credentials to Git or expose them in the browser. The bucket must remain `private`. A production Worker must use production-branch endpoint and credentials, not the test branch.
+- Komisi platform: 10% per pesanan selesai; penagihan otomatis belum aktif.
+- Paket premium penyedia: Rp15.000/bulan; belum aktif.
+- Promosi unggulan: Rp30.000/bulan; belum aktif.
+- Iklan ditunda sampai trafik memadai.
+
+Jangan menerima pembayaran sungguhan melalui fitur yang belum terhubung ke penyedia pembayaran yang sesuai. Pembayaran, webhook, refund, dan payout harus diuji melalui sandbox dan ditinjau dari sisi hukum serta keamanan sebelum peluncuran.
+
+## Menjalankan proyek
+
+Frontend berada di `frontend/`. Backend Worker berada di `worker/`.
+
+Untuk menjalankan pemeriksaan backend:
+
+```sh
+cd worker
+npm install
+npm run check
+```
+
+Untuk deployment TEST, gunakan workflow manual di GitHub Actions setelah memeriksa branch yang dipilih. Jangan menjalankan `wrangler deploy` dengan konfigurasi produksi selama tahap pengembangan ini.
+
+## Keamanan rahasia
+
+Simpan `DATABASE_URL`, `JWT_SECRET`, kredensial Neon Storage, dan `CLOUDFLARE_API_TOKEN` hanya sebagai secrets atau environment bindings yang sesuai. Jangan commit nilai rahasia ke GitHub atau menaruhnya di frontend.
+
+Gunakan kredensial Neon Storage terpisah untuk TEST dan produksi. Bucket file pengguna harus tetap privat; simpan object key di database, bukan URL bertanda tangan yang kedaluwarsa.
