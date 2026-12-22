@@ -24,7 +24,7 @@ Yang sudah memiliki implementasi dan bukti pengujian otomatis di Worker TEST:
 - Pengajuan layanan jasa, penyimpanan alamat dan koordinat, upload foto contoh jasa ke Neon Object Storage privat, tautan foto bertanda tangan, serta pembatasan akses moderasi.
 - Riwayat pesanan dan penolakan akses terhadap perubahan status yang tidak sah.
 
-Suite E2E saat ini memuat 22 pemeriksaan. Pada commit terbaru, pemeriksaan sintaks, `npm run check`, dan Wrangler dry-run berhasil. E2E terbaru berhenti pada pengujian upload foto jasa karena TEST Worker yang sedang aktif belum memuat endpoint baru; deployment TEST belum dijalankan. Karena itu, hasil E2E lengkap belum dapat dinyatakan lulus. Alur pesanan jasa yang berhasil sampai selesai, moderasi menggunakan akun admin sungguhan, GPS melalui perangkat nyata, upload foto profil melalui browser, dan pengujian lintas perangkat masih perlu diverifikasi.
+Suite E2E dasar memuat 21 pemeriksaan yang sudah lulus pada Worker TEST. Pengujian opsional moderasi positif dan siklus pesanan penuh juga sudah ditambahkan; pengujian ini berjalan jika secret `ADMIN_TEST_EMAIL` dan `ADMIN_TEST_PASSWORD` menunjuk akun admin TEST yang sah. Pemeriksaan sintaks seluruh JavaScript frontend, `npm run check`, dan Wrangler dry-run berhasil pada commit `060653e5`. Deployment TEST terbaru dan E2E setelah penambahan skenario admin sedang berjalan. Alur pesanan jasa yang berhasil sampai selesai, moderasi menggunakan akun admin sungguhan, GPS melalui perangkat nyata, upload foto profil melalui browser, dan pengujian lintas perangkat masih perlu diverifikasi.
 
 ## Lingkungan
 
@@ -33,16 +33,17 @@ Suite E2E saat ini memuat 22 pemeriksaan. Pada commit terbaru, pemeriksaan sinta
 - Database TEST menggunakan branch Neon terpisah dari produksi.
 - Preview frontend menggunakan Cloudflare Pages.
 
-Deployment Worker TEST dijalankan secara manual melalui GitHub Actions workflow **KerjaMudah isolated test Worker validation and deployment**. Workflow **KerjaMudah API checks** menjalankan pemeriksaan kode otomatis pada push dan pull request. Workflow deployment TEST memeriksa nama Worker agar hanya target TEST yang digunakan.
+Setiap perubahan terkait pada branch pengembangan memicu workflow **KerjaMudah isolated test Worker validation and deployment**: konfigurasi memeriksa nama Worker, lalu hanya Worker TEST yang dideploy, kemudian smoke test dan E2E dijalankan. Workflow **KerjaMudah API checks** juga memeriksa backend dan sintaks seluruh JavaScript frontend pada push dan pull request. Deployment TEST diserialkan agar proses lama tidak menimpa versi baru.
 
 ## Fitur yang masih perlu diselesaikan atau diverifikasi
 
 - Uji GPS dan reverse geocoding langsung dari browser perangkat.
-- Deployment ulang Worker TEST untuk memuat endpoint upload foto jasa, lalu jalankan ulang E2E lengkap.
+- Pastikan deployment Worker TEST terbaru dan E2E setelah penambahan skenario admin selesai dengan sukses.
 - Uji upload, penggantian, dan penghapusan foto profil serta foto contoh jasa.
 - Uji akun admin TEST untuk moderasi positif (publish/reject).
 - Uji siklus pesanan jasa valid dari permintaan sampai selesai.
-- Lengkapi panel admin, chat, notifikasi, pembayaran, refund, dan payout sesuai tahap rencana.
+- Uji login admin TEST, moderasi publish/reject, serta siklus pesanan penuh dengan kredensial admin TEST yang disimpan sebagai GitHub Actions secrets (opsional E2E sudah tersedia).
+- Lengkapi fitur chat, notifikasi, pembayaran, refund, dan payout sesuai tahap rencana.
 - Uji responsivitas, sinkronisasi lintas perangkat, keamanan, privasi, dan pemulihan akun.
 - Siapkan PWA rilis dan APK Android setelah pengujian selesai.
 
