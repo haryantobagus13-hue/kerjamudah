@@ -135,12 +135,12 @@ try {
     failures.push("Job category Lainnya is missing from the posting form.");
   } else {
     await page.locator("#jobCategory").selectOption(otherCategoryValue);
-    if (!(await page.locator("#customCategoryWrap").isVisible()) || !(await page.locator("#customCategory").isRequired())) {
+    if (!(await page.locator("#customCategoryWrap").isVisible()) || (await page.locator("#customCategory").getAttribute("required")) === null) {
       failures.push("Selecting Lainnya must show and require the custom job category field.");
     }
     const regularCategory = await page.locator('#jobCategory option:not([data-slug="lainnya"]):not([value=""])').first().getAttribute("value");
     await page.locator("#jobCategory").selectOption(regularCategory);
-    if (await page.locator("#customCategoryWrap").isVisible() || await page.locator("#customCategory").isRequired()) {
+    if (await page.locator("#customCategoryWrap").isVisible() || (await page.locator("#customCategory").getAttribute("required")) !== null) {
       failures.push("The custom category field should be optional and hidden for regular categories.");
     }
   }
