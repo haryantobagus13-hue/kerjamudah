@@ -441,6 +441,16 @@ await call("/api/orders/" + crypto.randomUUID() + "/status", {
   method: "PATCH", token: applicantToken, expected: 404, body: { status: "accepted" }
 });
 pass("authenticated order history is readable; invalid services, unauthenticated status changes and unknown orders are rejected");
+await call("/api/orders/" + crypto.randomUUID() + "/review", {
+  method: "POST", token: applicantToken, expected: 400,
+  body: { rating: 0, comment: "Invalid rating must be rejected before order lookup." }
+});
+await call("/api/orders/" + crypto.randomUUID() + "/review", {
+  method: "POST", token: applicantToken, expected: 404,
+  body: { rating: 5, comment: "Unknown order must not accept a review." }
+});
+pass("review endpoint rejects invalid ratings and unknown orders");
+
 
 console.log(`KerjaMudah TEST end-to-end checks passed: ${checks.length}.`);
 console.log("QA cleanup identifiers (TEST database only):", JSON.stringify({ employerEmail, applicantEmail, jobId, applicationId }));
