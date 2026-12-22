@@ -126,6 +126,23 @@ try {
   await checkResponsive("/jobs.html", ["#jobQuery", "#jobList"]);
   await page.waitForFunction(() => /lowongan ditemukan/.test(document.querySelector("#jobCount")?.textContent || ""), null, { timeout: 20000 });
   if (await page.locator("#jobList .job-card").count() === 0) failures.push("Job list loaded without any job cards on the TEST preview.");
+  const educationOptions = await page.locator('select[name="education_level"] option').allTextContents();
+  for (const level of ["Tidak sekolah", "Paket A", "Paket B", "Paket C", "Diploma (D1/D2/D3)", "Sarjana (S1)", "Magister (S2)", "Doktor (S3)", "Lainnya"]) {
+    if (!educationOptions.some(option => option.trim() === level)) failures.push("Job education choices are missing: " + level);
+  }
+  const salaryLabels = await page.evaluate(() => [
+    salary({ salary_period: "negotiable" }),
+    salary({ salary_min: 1000, salary_period: "hour" }),
+    salary({ salary_min: 1000, salary_period: "day" }),
+    salary({ salary_min: 1000, salary_period: "week" }),
+    salary({ salary_min: 1000, salary_period: "month" }),
+    salary({ salary_min: 1000, salary_period: "year" })
+  ]);
+  if (!salaryLabels[0].includes("Bisa dinegosiasikan") || !["/jam", "/hari", "/minggu", "/bulan", "/tahun"].every(unit => salaryLabels.some(label => label.endsWith(unit)))) {
+    failures.push("Job salary display does not consistently show negotiated salary and pay periods: " + JSON.stringify(salaryLabels));
+  } else {
+    console.log("PASS job education choices and all salary periods");
+  }
 
   await checkResponsive("/login.html", ["#loginForm"]);
   await page.locator('[data-toggle="loginPassword"]').click();
