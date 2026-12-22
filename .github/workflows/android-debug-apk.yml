@@ -147,10 +147,10 @@ jobs:
             adb logcat -c
             adb shell monkey -p id.kerjamudah.app 1
             sleep 15
-            adb shell dumpsys activity activities > android-test-results/activity.txt
-            adb shell pidof id.kerjamudah.app > android-test-results/app-pid.txt || true
-            adb logcat -d -t 5000 > android-test-results/logcat.txt
-            adb exec-out screencap -p > android-test-results/emulator-screen.png || true
+            timeout 30s adb shell dumpsys activity activities > android-test-results/activity.txt || true
+            timeout 15s adb shell pidof id.kerjamudah.app > android-test-results/app-pid.txt || true
+            timeout 30s adb logcat -d -t 5000 > android-test-results/logcat.txt || true
+            timeout 20s adb exec-out screencap -p > android-test-results/emulator-screen.png || true
             echo "=== App process ==="
             cat android-test-results/app-pid.txt
             echo "=== Relevant Android crash and WebView logs ==="
