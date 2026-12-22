@@ -10,6 +10,12 @@ const useTestApi=location.hostname==="feat-profile-ui-foundation.kerjamudah.page
 const API_BASE=window.KERJAMUDAH_API_BASE||(useTestApi?"https://kerjamudah-api-test.haryantobagus13.workers.dev":"https://kerjamudah-api.haryantobagus13.workers.dev");
 
 let token = localStorage.getItem("km_token") || localStorage.getItem("kerjamudah_token") || "";
+window.addEventListener("km:session-updated", () => {
+  token = localStorage.getItem("km_token") || localStorage.getItem("kerjamudah_token") || "";
+  if (saveButton) saveButton.disabled = !token;
+  if (fileInput) fileInput.disabled = !token;
+  if (removeButton) removeButton.disabled = !token;
+});
 let previewUrl = null;
 let savedAvatarUrl = null;
 let savedAvatar = false;
@@ -128,14 +134,22 @@ function getInitials(name) {
 }
 
 function clearInvalidSession() {
-  localStorage.removeItem("km_token");
-  localStorage.removeItem("kerjamudah_token");
+  if (window.KM_SESSION?.clear) window.KM_SESSION.clear();
+  else {
+    localStorage.removeItem("km_token");
+    localStorage.removeItem("kerjamudah_token");
+    localStorage.removeItem("km_user");
+  }
   token = "";
   if (saveButton) saveButton.disabled = true;
   if (fileInput) fileInput.disabled = true;
   if (removeButton) removeButton.disabled = true;
-  showMessage("Sesi masuk sudah tidak berlaku. Silakan masuk kembali melalui halaman Login.");
+  showMessage("Sesi masuk sudah tidak berlaku. Silakan Masuk kembali dengan akun yang sama.");
   if (photoStatus) photoStatus.textContent = "Masuk kembali untuk mengelola foto profil.";
+  window.setTimeout(() => {
+    const next = encodeURIComponent(location.pathname + location.search + location.hash);
+    location.replace("./login.html?next=" + next);
+  }, 900);
 }
 
 async function readResponse(response) {
