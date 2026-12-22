@@ -21,10 +21,10 @@ Yang sudah memiliki implementasi dan bukti pengujian otomatis di Worker TEST:
 - Kategori dan pencarian lowongan.
 - Pembuatan lowongan, pelamaran, pengelolaan pelamar dan perubahan status lamaran.
 - Upload CV PDF privat, tautan unduh bertanda tangan, dan pemeriksaan kepemilikan.
-- Pengajuan layanan jasa, penyimpanan alamat dan koordinat, serta pembatasan akses moderasi.
+- Pengajuan layanan jasa, penyimpanan alamat dan koordinat, upload foto contoh jasa ke Neon Object Storage privat, tautan foto bertanda tangan, serta pembatasan akses moderasi.
 - Riwayat pesanan dan penolakan akses terhadap perubahan status yang tidak sah.
 
-Pengujian E2E terakhir melaporkan 17 pemeriksaan lulus. Hasil ini bukan bukti bahwa seluruh aplikasi siap produksi. Alur pesanan jasa yang berhasil sampai selesai, moderasi menggunakan akun admin sungguhan, GPS melalui perangkat nyata, upload foto profil melalui browser, dan pengujian lintas perangkat masih perlu diverifikasi.
+Suite E2E saat ini memuat 22 pemeriksaan. Pada commit terbaru, pemeriksaan sintaks, `npm run check`, dan Wrangler dry-run berhasil. E2E terbaru berhenti pada pengujian upload foto jasa karena TEST Worker yang sedang aktif belum memuat endpoint baru; deployment TEST belum dijalankan. Karena itu, hasil E2E lengkap belum dapat dinyatakan lulus. Alur pesanan jasa yang berhasil sampai selesai, moderasi menggunakan akun admin sungguhan, GPS melalui perangkat nyata, upload foto profil melalui browser, dan pengujian lintas perangkat masih perlu diverifikasi.
 
 ## Lingkungan
 
@@ -38,7 +38,8 @@ Deployment Worker TEST dijalankan secara manual melalui GitHub Actions workflow 
 ## Fitur yang masih perlu diselesaikan atau diverifikasi
 
 - Uji GPS dan reverse geocoding langsung dari browser perangkat.
-- Uji upload, penggantian, dan penghapusan foto profil.
+- Deployment ulang Worker TEST untuk memuat endpoint upload foto jasa, lalu jalankan ulang E2E lengkap.
+- Uji upload, penggantian, dan penghapusan foto profil serta foto contoh jasa.
 - Uji akun admin TEST untuk moderasi positif (publish/reject).
 - Uji siklus pesanan jasa valid dari permintaan sampai selesai.
 - Lengkapi panel admin, chat, notifikasi, pembayaran, refund, dan payout sesuai tahap rencana.
