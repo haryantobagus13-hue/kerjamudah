@@ -126,10 +126,32 @@ jobs:
           arch: x86_64
           disable-animations: true
           script: |
+            mkdir -p android-test-results
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+            adb logcat -c
             adb shell monkey -p id.kerjamudah.app 1
-            sleep 10
-            adb shell pidof id.kerjamudah.app
+            sleep 15
+            adb shell dumpsys activity activities > android-test-results/activity.txt
+            adb shell pidof id.kerjamudah.app > android-test-results/app-pid.txt || true
+            adb logcat -d -t 5000 > android-test-results/logcat.txt
+            adb exec-out screencap -p > android-test-results/emulator-screen.png || true
+            echo "=== App process ==="
+            cat android-test-results/app-pid.txt
+            echo "=== Relevant Android crash and WebView logs ==="
+            grep -Ei "FATAL EXCEPTION|Fatal signal|Process: id\\.kerjamudah|chromium|AndroidRuntime|Capacitor" android-test-results/logcat.txt | tail -n 250 || true
+            if [ ! -s android-test-results/app-pid.txt ]; then
+              echo "KerjaMudah process is not running after launch."
+              exit 1
+            fi
+
+      - name: Upload Android diagnostic logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kerjamudah-android-diagnostics
+          path: android-test-results/
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Upload debug APK artifact
         if: always()
