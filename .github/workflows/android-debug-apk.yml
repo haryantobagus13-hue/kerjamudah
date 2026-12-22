@@ -118,6 +118,8 @@ jobs:
 
       - name: Install and launch APK in Android emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
           target: google_apis
@@ -130,6 +132,7 @@ jobs:
             adb shell pidof id.kerjamudah.app
 
       - name: Upload debug APK artifact
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: kerjamudah-android-debug
