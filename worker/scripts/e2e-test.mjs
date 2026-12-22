@@ -157,7 +157,7 @@ pass("authentication and protected identity endpoint work");
 
 const jobFeedPost = await call("/api/feed/posts", {
   method: "POST", token: employerToken, expected: 201,
-  body: { post_type: "job", category: "offline", city: "Jakarta", body: "QA lowongan offline feed.", wage_amount_idr: 4500000 }
+  body: { post_type: "job", category: "offline", city: "Jakarta", address: "Jl. QA Beranda No. 1, Jakarta", body: "QA lowongan offline feed.", wage_amount_idr: 4500000 }
 });
 const serviceFeedPost = await call("/api/feed/posts", {
   method: "POST", token: applicantToken, expected: 201,
@@ -188,7 +188,7 @@ const missingSkill = await call("/api/feed/posts", {
   body: { post_type: "skill", body: "Keahlian wajib ada." }
 });
 const offlineFeed = await call("/api/feed?type=offline", {});
-if (!offlineFeed.data.data.some(p => p.id === jobFeedPost.data.data.id && p.post_type === "OFFLINE")) throw new Error("Offline feed post was not listed.");
+if (!offlineFeed.data.data.some(p => p.id === jobFeedPost.data.data.id && p.post_type === "OFFLINE" && p.address === "Jl. QA Beranda No. 1, Jakarta")) throw new Error("Offline feed post or its editable address was not listed.");
 const onlineFeed = await call("/api/feed?type=online", {});
 if (!onlineFeed.data.data.some(p => p.id === serviceFeedPost.data.data.id && p.post_type === "ONLINE")) throw new Error("Online feed post was not listed.");
 const offlineJobsOnly = await call("/api/feed?type=offline&post_type=job", {});
