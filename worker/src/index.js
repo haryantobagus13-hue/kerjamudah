@@ -252,8 +252,9 @@ async function handle(req,env){
   let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
   const admins=await sql`SELECT id FROM users WHERE id=${user.sub} AND role='admin' AND is_active=true LIMIT 1`;
   if(!admins.length)return fail("Akses khusus admin.",403);
-  const rows=await sql`SELECT s.id,s.title,s.description,s.price_idr,s.city,s.address,s.latitude,s.longitude,s.delivery_type,s.status,s.created_at,u.full_name AS provider_name,c.name AS category FROM services s JOIN users u ON u.id=s.provider_id LEFT JOIN service_categories c ON c.id=s.category_id WHERE s.status='pending' ORDER BY s.created_at ASC LIMIT 100`;
-  return json({ok:true,data:rows});
+  const rows=await sql`SELECT s.id,s.title,s.description,s.price_idr,s.city,s.address,s.latitude,s.longitude,s.delivery_type,s.image_url,s.status,s.created_at,u.full_name AS provider_name,c.name AS category FROM services s JOIN users u ON u.id=s.provider_id LEFT JOIN service_categories c ON c.id=s.category_id WHERE s.status='pending' ORDER BY s.created_at ASC LIMIT 100`;
+  const data=await Promise.all(rows.map(async row=>({...row,image_url:row.image_url?.startsWith('service-photos/')?await storageReadUrl(env,row.image_url):row.image_url})));
+  return json({ok:true,data});
  }
  const adminServiceStatusMatch=path.match(/^\/api\/admin\/services\/([0-9a-f-]{36})\/status$/i);
  if(adminServiceStatusMatch&&req.method==="PATCH"){
