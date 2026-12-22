@@ -88,7 +88,7 @@ try {
       await registration.update();
       const deadline = Date.now() + 20000;
       while (Date.now() < deadline) {
-        if ((await caches.keys()).includes("kerjamudah-preview-v14")) return true;
+        if ((await caches.keys()).includes("kerjamudah-preview-v15")) return true;
         await new Promise(resolve => setTimeout(resolve, 200));
       }
       return false;
