@@ -41,7 +41,8 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
     const target=publicProfile[1];if(!uuid.test(target))return fail("Profil tidak ditemukan.",404);
     const rows=await sql`SELECT u.id,u.username,u.full_name,p.avatar_url,
       CASE WHEN p.public_bio THEN p.bio ELSE NULL END AS bio,
-      CASE WHEN p.public_city THEN p.city ELSE NULL END AS city,\n      CASE WHEN p.public_city THEN p.province ELSE NULL END AS province,
+      CASE WHEN p.public_city THEN p.city ELSE NULL END AS city,
+      CASE WHEN p.public_city THEN p.province ELSE NULL END AS province,
       CASE WHEN p.public_skills THEN p.skills ELSE ARRAY[]::text[] END AS skills,
       CASE WHEN p.public_experience THEN p.experience_summary ELSE NULL END AS experience_summary,
       CASE WHEN p.public_education THEN p.education_level ELSE NULL END AS education_level,
