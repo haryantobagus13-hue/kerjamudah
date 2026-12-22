@@ -8,11 +8,14 @@
     : "https://kerjamudah-api.haryantobagus13.workers.dev");
   const TOKEN_KEYS = ["km_token", "kerjamudah_token"];
   const USER_KEY = "km_user";
-  const REFRESH_AFTER_SECONDS = 30 * 24 * 60 * 60;
+  const REFRESH_KEY = "km_refresh_token";
+  const REFRESH_AFTER_SECONDS = 5 * 60;
   let refreshInProgress = null;
 
   const getToken = () => TOKEN_KEYS.map(key => localStorage.getItem(key)).find(Boolean) || "";
   const setToken = value => TOKEN_KEYS.forEach(key => value ? localStorage.setItem(key, value) : localStorage.removeItem(key));
+  const getRefreshToken = () => localStorage.getItem(REFRESH_KEY) || "";
+  const setRefreshToken = value => value ? localStorage.setItem(REFRESH_KEY, value) : localStorage.removeItem(REFRESH_KEY);
   const getUser = () => {
     try { return JSON.parse(localStorage.getItem(USER_KEY) || "null"); } catch { return null; }
   };
@@ -47,6 +50,7 @@
   function clearSession() {
     setToken("");
     localStorage.removeItem(USER_KEY);
+    setRefreshToken("");
     renderActions();
     window.dispatchEvent(new CustomEvent("km:session-cleared"));
   }
@@ -54,46 +58,33 @@
   async function refreshSession(force = false) {
     if (refreshInProgress) return refreshInProgress;
     const current = getToken();
-    if (!current) return false;
+    const refreshToken = getRefreshToken();
+    if (!current && !refreshToken) { renderActions(); return false; }
     const expiry = decodeExpiry(current);
-    if (!expiry) {
-      clearSession();
-      return false;
-    }
     const remaining = expiry - Math.floor(Date.now() / 1000);
-    if (remaining <= 0) {
-      clearSession();
-      return false;
-    }
-    if (!force && remaining > REFRESH_AFTER_SECONDS) return true;
-
+    if (!force && current && expiry && remaining > REFRESH_AFTER_SECONDS) return true;
+    if (!refreshToken && (!expiry || remaining <= 0)) { clearSession(); return false; }
     refreshInProgress = (async () => {
       try {
         const response = await fetch(API_BASE + "/api/auth/refresh", {
           method: "POST",
-          headers: { authorization: "Bearer " + current }
+          headers: { "content-type": "application/json", ...(current && !refreshToken ? { authorization: "Bearer " + current } : {}) },
+          body: refreshToken ? JSON.stringify({ refresh_token: refreshToken }) : undefined
         });
         const result = await response.json().catch(() => null);
-        if (response.status === 401) {
-          clearSession();
-          return false;
-        }
-        if (!response.ok || !result?.ok || !result.data?.token) return true;
+        if (response.status === 401) { clearSession(); return false; }
+        if (!response.ok || !result?.ok || !result.data?.token || !result.data?.refresh_token) return true;
         setToken(result.data.token);
+        setRefreshToken(result.data.refresh_token);
         setUser(result.data.user);
         renderActions();
         window.dispatchEvent(new CustomEvent("km:session-updated", { detail: result.data.user || null }));
         return true;
-      } catch {
-        // Gangguan jaringan tidak boleh dianggap sebagai Logout.
-        return true;
-      } finally {
-        refreshInProgress = null;
-      }
+      } catch { return true; }
+      finally { refreshInProgress = null; }
     })();
     return refreshInProgress;
   }
-
   async function validateSession() {
     const current = getToken();
     if (!current) {
@@ -133,6 +124,8 @@
 
   function logout() {
     if (!confirm("Keluar dari akun KerjaMudah?\n\nKamu perlu Masuk kembali untuk menggunakan fitur akun.")) return;
+    const refreshToken = getRefreshToken(), token = getToken();
+    try { fetch(API_BASE + "/api/auth/logout", { method: "POST", headers: { "content-type": "application/json", ...(token ? { authorization: "Bearer " + token } : {}) }, body: JSON.stringify({ refresh_token: refreshToken }), keepalive: true }).catch(() => {}); } catch {}
     clearSession();
     try { localStorage.removeItem("km_after_login"); } catch {}
     location.href = "./index.html?loggedOut=1";
@@ -151,7 +144,7 @@
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) refreshSession();
   });
-  window.setInterval(() => refreshSession(), 12 * 60 * 60 * 1000);
+  window.setInterval(() => refreshSession(), 5 * 60 * 1000);
 
   // Capacitor's native back event lets the app navigate through page history
   // and asks before leaving the home screen.
@@ -179,6 +172,7 @@
   window.KM_SESSION = {
     getToken,
     getUser,
+    getRefreshToken,
     requireLogin,
     logout,
     clear: clearSession,
