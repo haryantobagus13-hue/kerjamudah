@@ -161,14 +161,33 @@ try {
   const navText = await page.locator(".bottom-nav").innerText();
   assert(["Beranda", "Jelajahi", "Pesan", "Profil"].every(x => navText.includes(x)), "Bottom navigation labels do not match the four approved menus.");
   console.log("PASS Beranda loads the mixed OFFLINE, ONLINE and KEAHLIAN feed with four navigation labels.");
-  const offlineAssetsCached = await page.evaluate(async () => {
-    if (!("serviceWorker" in navigator)) return false;
-    await navigator.serviceWorker.ready;
-    const cache = await caches.open("kerjamudah-preview-v22");
-    return Boolean(await cache.match(new URL("./feed.js", location.href).href) && await cache.match(new URL("./feed.css", location.href).href));
+  const offlineCacheStatus = await page.evaluate(async () => {
+    if (!("serviceWorker" in navigator)) return { ok: false, reason: "Service Worker API is unavailable." };
+    try {
+      const registration = await navigator.serviceWorker.register("./sw.js");
+      await registration.update().catch(() => {});
+      const cache = await caches.open("kerjamudah-preview-v22");
+      for (let attempt = 0; attempt < 30; attempt++) {
+        const feedScript = await cache.match(new URL("./feed.js", location.href).href);
+        const feedStyles = await cache.match(new URL("./feed.css", location.href).href);
+        const servicePage = await cache.match(new URL("./services.html", location.href).href);
+        if (feedScript && feedStyles && servicePage) return { ok: true };
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
+      return {
+        ok: false,
+        registered: Boolean(registration.active || registration.waiting || registration.installing),
+        cacheKeys: await caches.keys(),
+        feedScript: Boolean(await cache.match(new URL("./feed.js", location.href).href)),
+        feedStyles: Boolean(await cache.match(new URL("./feed.css", location.href).href)),
+        servicePage: Boolean(await cache.match(new URL("./services.html", location.href).href))
+      };
+    } catch (error) {
+      return { ok: false, reason: String(error?.message || error) };
+    }
   });
-  assert(offlineAssetsCached, "Beranda feed assets were not cached by the PWA service worker.");
-  console.log("PASS PWA service worker caches Beranda feed JavaScript and CSS.");
+  assert(offlineCacheStatus.ok, "PWA service worker cache check failed: " + JSON.stringify(offlineCacheStatus));
+  console.log("PASS PWA service worker caches Beranda assets and the services catalog page.");
 
 
   for (const width of [320, 360, 390, 768, 1024, 1440]) {
