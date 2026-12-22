@@ -3,7 +3,7 @@ name: KerjaMudah browser preview checks
 on:
   push:
     branches:
-      - feat/profile-ui-foundation
+      - feat/beranda-final-rebuild
     paths:
       - "frontend/**"
       - "worker/**"
@@ -24,7 +24,7 @@ jobs:
           node-version: 22
       - name: Wait for the latest Cloudflare Pages preview
         env:
-          PREVIEW_URL: https://feat-profile-ui-foundation.kerjamudah.pages.dev
+          PREVIEW_URL: https://feat-beranda-final-rebuild.kerjamudah.pages.dev
         run: |
           for attempt in $(seq 1 30); do
             if curl --fail --silent --show-error "$PREVIEW_URL/" -o /tmp/kerjamudah-preview.html; then
