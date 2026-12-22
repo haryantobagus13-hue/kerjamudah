@@ -8,7 +8,9 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     const rows = await sql`
       SELECT p.id,p.owner_id,p.post_type,p.category,p.city,p.body,p.wage_amount_idr,p.wage_negotiable,
              p.skill_name,p.media_url,p.media_type,p.created_at,u.full_name,
-             up.avatar_url,up.bio,up.skills
+             up.avatar_url,up.bio,up.skills,
+             (SELECT COUNT(*)::int FROM feed_post_likes l WHERE l.post_id=p.id) AS like_count,
+             (SELECT COUNT(*)::int FROM feed_post_comments cm WHERE cm.post_id=p.id) AS comment_count
       FROM feed_posts p JOIN users u ON u.id=p.owner_id
       LEFT JOIN user_profiles up ON up.user_id=u.id
       WHERE p.status='published'
@@ -44,6 +46,30 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     await sql`INSERT INTO post_notifications(user_id,post_id)
       SELECT id,${rows[0].id} FROM users WHERE id<>${user.sub} AND is_active=true
       ON CONFLICT(user_id,post_id) DO NOTHING`;
+    return json({ok:true,data:rows[0]},201);
+  }
+  const postLikeMatch = path.match(/^\/api\/feed\/posts\/([0-9a-f-]{36})\/like$/i);
+  if(postLikeMatch && req.method==="POST"){
+    const user=await me(); if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    const exists=await sql`SELECT id FROM feed_posts WHERE id=${postLikeMatch[1]} AND status='published' LIMIT 1`;
+    if(!exists.length)return fail("Postingan tidak ditemukan.",404);
+    const prior=await sql`DELETE FROM feed_post_likes WHERE post_id=${postLikeMatch[1]} AND user_id=${user.sub} RETURNING post_id`;
+    if(!prior.length)await sql`INSERT INTO feed_post_likes(post_id,user_id) VALUES(${postLikeMatch[1]},${user.sub}) ON CONFLICT DO NOTHING`;
+    const count=await sql`SELECT COUNT(*)::int AS like_count FROM feed_post_likes WHERE post_id=${postLikeMatch[1]}`;
+    return json({ok:true,data:{liked:!prior.length,like_count:count[0].like_count}});
+  }
+  const postCommentsMatch = path.match(/^\/api\/feed\/posts\/([0-9a-f-]{36})\/comments$/i);
+  if(postCommentsMatch && req.method==="GET"){
+    const rows=await sql`SELECT c.id,c.body,c.created_at,u.full_name FROM feed_post_comments c JOIN users u ON u.id=c.user_id WHERE c.post_id=${postCommentsMatch[1]} ORDER BY c.created_at ASC LIMIT 100`;
+    return json({ok:true,data:rows});
+  }
+  if(postCommentsMatch && req.method==="POST"){
+    const user=await me(); if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    let b;try{b=await readJson(req)}catch{return fail("Format komentar tidak valid.");}
+    const body=String(b.body||"").trim().slice(0,2000);if(!body)return fail("Komentar tidak boleh kosong.");
+    const exists=await sql`SELECT id FROM feed_posts WHERE id=${postCommentsMatch[1]} AND status='published' LIMIT 1`;
+    if(!exists.length)return fail("Postingan tidak ditemukan.",404);
+    const rows=await sql`INSERT INTO feed_post_comments(post_id,user_id,body) VALUES(${postCommentsMatch[1]},${user.sub},${body}) RETURNING id,body,created_at`;
     return json({ok:true,data:rows[0]},201);
   }
   const conversationStart = path.match(/^\/api\/feed\/posts\/([0-9a-f-]{36})\/conversation$/i);
