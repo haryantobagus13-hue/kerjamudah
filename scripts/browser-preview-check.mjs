@@ -164,7 +164,7 @@ try {
   const offlineAssetsCached = await page.evaluate(async () => {
     if (!("serviceWorker" in navigator)) return false;
     await navigator.serviceWorker.ready;
-    const cache = await caches.open("kerjamudah-preview-v21");
+    const cache = await caches.open("kerjamudah-preview-v22");
     return Boolean(await cache.match(new URL("./feed.js", location.href).href) && await cache.match(new URL("./feed.css", location.href).href));
   });
   assert(offlineAssetsCached, "Beranda feed assets were not cached by the PWA service worker.");
