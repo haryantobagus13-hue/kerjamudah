@@ -11,7 +11,7 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     const validPostType = ["job","service","skill","info"].includes(postType) ? postType : "";
     const rows = await sql`
       SELECT p.id,p.owner_id,p.post_type,p.category,p.city,p.address,p.body,p.wage_amount_idr,p.wage_negotiable,
-             p.skill_name,p.media_url,p.media_type,p.created_at,u.full_name,u.username,
+             p.skill_name,p.media_url,p.media_type,p.created_at,u.full_name,u.username,u.username,
              up.avatar_url,CASE WHEN up.public_bio THEN up.bio ELSE NULL END AS bio,CASE WHEN up.public_skills THEN up.skills ELSE ARRAY[]::text[] END AS skills,
              (SELECT COUNT(*)::int FROM feed_post_likes l WHERE l.post_id=p.id) AS like_count,
              (SELECT COUNT(*)::int FROM feed_post_comments cm WHERE cm.post_id=p.id) AS comment_count
@@ -70,7 +70,7 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     const wage = b.wage_amount_idr === "" || b.wage_amount_idr == null ? null : Number(b.wage_amount_idr);
     if (!["job","service","skill","info"].includes(postType)) return fail("Jenis postingan tidak valid.");
     if (body.length<1) return fail("Isi postingan wajib diisi.");
-    if (postType!=="skill" && !city) return fail("Kota wajib diisi.");
+    if (["job","service"].includes(postType) && !city) return fail("Kota wajib diisi.");
     if (["job","service"].includes(postType) && !["offline","online"].includes(category)) return fail("Pilih kategori Offline atau Online.");
     if (["job","service"].includes(postType) && !negotiable && (!Number.isSafeInteger(wage)||wage<0||wage>9000000000000000)) return fail("Upah wajib diisi dengan nominal atau Bisa dinegosiasikan.");
     if (postType==="skill" && !skill) return fail("Keahlian Anda wajib diisi.");
