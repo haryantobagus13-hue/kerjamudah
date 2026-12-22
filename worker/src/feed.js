@@ -21,7 +21,7 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
         AND (${validType}='' OR p.category=${validType} OR (${validType}='skill' AND p.post_type='skill'))
         AND (${city}='' OR p.city ILIKE ${"%"+city+"%"})
         AND (${validPostType}='' OR p.post_type=${validPostType})
-        AND (${validPostId}='' OR p.id=${validPostId}::uuid)
+        AND (${validPostId}='' OR p.id::text=${validPostId})
       ORDER BY p.created_at DESC`;
     const data = await Promise.all(rows.map(async r => ({
       ...r, avatar_url: await avatarReadUrl(env,r.avatar_url), media_url: r.media_url ? await avatarReadUrl(env,r.media_url) : null,
