@@ -74,8 +74,14 @@ CREATE INDEX IF NOT EXISTS direct_messages_conversation_created_idx
 CREATE INDEX IF NOT EXISTS direct_messages_sender_created_idx
   ON public.direct_messages(sender_id, created_at DESC);
 
--- Keep legacy order/application notifications intact; add the post alert type.
-ALTER TABLE public.notifications DROP CONSTRAINT IF EXISTS notifications_type_check;
-ALTER TABLE public.notifications
-  ADD CONSTRAINT notifications_type_check
-  CHECK (type IN ('order_message', 'order_status', 'application_status', 'post_new'));
+-- Separate post alerts so the existing order/application notification contract is untouched.
+CREATE TABLE IF NOT EXISTS public.post_notifications (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  post_id uuid NOT NULL REFERENCES public.feed_posts(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  read_at timestamptz,
+  CONSTRAINT post_notifications_user_post_unique UNIQUE (user_id, post_id)
+);
+CREATE INDEX IF NOT EXISTS post_notifications_user_created_idx
+  ON public.post_notifications(user_id, created_at DESC);
