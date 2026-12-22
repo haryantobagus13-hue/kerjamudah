@@ -20,7 +20,34 @@ function imageExtension(bytes,type){if(type==="image/jpeg"&&bytes[0]===0xff&&byt
 async function readJson(req){if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get("content-type")||""))throw new Error("INVALID_CONTENT_TYPE");const length=Number(req.headers.get("content-length")||0);if(length>MAX_BODY_BYTES)throw new Error("BODY_TOO_LARGE");const raw=await req.text();if(new TextEncoder().encode(raw).byteLength>MAX_BODY_BYTES)throw new Error("BODY_TOO_LARGE");return JSON.parse(raw)}
 const fail=(message,status=400)=>json({ok:false,message},status);
 const sqlFor=env=>neon(env.DATABASE_URL);
-async function auth(req,env){const token=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");return await verifyToken(token,env)}
+async function auth(req,env){
+ const token=(req.headers.get("authorization")||"").replace(/^Bearer\\s+/i,"");
+ const payload=await verifyToken(token,env);
+ const rows=await sqlFor(env)`SELECT id,role FROM users WHERE id=${payload.sub} AND is_active=true LIMIT 1`;
+ if(!rows.length)throw new Error("INVALID_TOKEN");
+ return {...payload,role:rows[0].role};
+}
+async function hashRateLimitKey(value){
+ const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));
+ return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,"0")).join("");
+}
+async function consumeLoginAttempt(sql,keyHash,limit){
+ const rows=await sql`
+  INSERT INTO login_rate_limits(key_hash,window_started_at,attempts,blocked_until,updated_at)
+  VALUES(${keyHash},now(),1,NULL,now())
+  ON CONFLICT(key_hash) DO UPDATE SET
+   attempts=CASE WHEN login_rate_limits.window_started_at < now()-interval '15 minutes' THEN 1 ELSE login_rate_limits.attempts+1 END,
+   window_started_at=CASE WHEN login_rate_limits.window_started_at < now()-interval '15 minutes' THEN now() ELSE login_rate_limits.window_started_at END,
+   blocked_until=CASE
+    WHEN login_rate_limits.window_started_at < now()-interval '15 minutes' THEN NULL
+    WHEN login_rate_limits.attempts+1 >= ${limit} THEN now()+interval '15 minutes'
+    ELSE login_rate_limits.blocked_until
+   END,
+   updated_at=now()
+  RETURNING blocked_until
+ `;
+ return Boolean(rows[0]?.blocked_until&&new Date(rows[0].blocked_until).getTime()>Date.now());
+}
 async function handle(req,env){
  if(req.method==="OPTIONS")return new Response(null,{status:204});
  const url=new URL(req.url),path=url.pathname,sql=sqlFor(env);
@@ -50,8 +77,15 @@ async function handle(req,env){
  if(path==="/api/auth/login"&&req.method==="POST"){
   let body;try{body=await readJson(req)}catch{return fail("Format data tidak valid.")}
   const email=String(body.email||"").trim().toLowerCase(),password=String(body.password||"");if(!email||email.length>254||password.length<1||password.length>128)return fail("Email atau kata sandi belum valid.");
+  const ip=req.headers.get("CF-Connecting-IP")||"unknown";
+  const ipKey=await hashRateLimitKey("ip:"+ip);
+  const pairKey=await hashRateLimitKey("login:"+ip+":"+email);
+  const ipBlocked=await consumeLoginAttempt(sql,ipKey,60);
+  const pairBlocked=await consumeLoginAttempt(sql,pairKey,8);
+  if(ipBlocked||pairBlocked)return new Response(JSON.stringify({ok:false,message:"Terlalu banyak percobaan masuk. Coba kembali dalam 15 menit."}),{status:429,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","retry-after":"900","x-content-type-options":"nosniff"}});
   const rows=await sql`SELECT id,email,full_name,role,password_hash,is_active FROM users WHERE email=${email} LIMIT 1`;
   if(!rows.length||!rows[0].is_active||!(await verifyPassword(password,rows[0].password_hash)))return fail("Email atau kata sandi salah.",401);
+  await sql`DELETE FROM login_rate_limits WHERE key_hash=${pairKey}`;
   const user={id:rows[0].id,email:rows[0].email,full_name:rows[0].full_name,role:rows[0].role};return json({ok:true,data:{token:await issueToken(user,env),user}});
  }
  if(path==="/api/me"&&req.method==="GET"){
