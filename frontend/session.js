@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const useTestApi = location.hostname === "feat-profile-ui-foundation.kerjamudah.pages.dev" ||
+  const useTestApi = location.hostname.includes("feat-social-purple-redesign") || location.hostname === "feat-profile-ui-foundation.kerjamudah.pages.dev" ||
     location.hostname === "feat-beranda-final-rebuild.kerjamudah.pages.dev" ||
     location.hostname === "localhost" || location.protocol === "capacitor:";
   const API_BASE = window.KERJAMUDAH_API_BASE || (useTestApi
