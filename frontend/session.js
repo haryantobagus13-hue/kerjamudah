@@ -86,35 +86,37 @@
     return refreshInProgress;
   }
   async function validateSession() {
-    const current = getToken();
-    if (!current) {
-      renderActions();
-      return false;
+    let current = getToken();
+    if (!current && getRefreshToken()) {
+      const restored = await refreshSession(true);
+      current = getToken();
+      if (!restored || !current) { renderActions(); return false; }
     }
+    if (!current) { renderActions(); return false; }
     try {
       const response = await fetch(API_BASE + "/api/me", {
-        headers: { authorization: "Bearer " + getToken() },
+        headers: { authorization: "Bearer " + current },
         cache: "no-store"
       });
       const result = await response.json().catch(() => null);
-      if (response.status === 401 || response.status === 404) {
-        clearSession();
+      if (response.status === 401 && getRefreshToken()) {
+        const refreshed = await refreshSession(true);
+        const replacement = getToken();
+        if (refreshed && replacement && replacement !== current) return validateSession();
+        // A network/server failure while refreshing is not proof of logout.
+        if (replacement) { renderActions(); return true; }
         return false;
       }
+      if (response.status === 401 || response.status === 404) { clearSession(); return false; }
       if (response.ok && result?.ok && result.data) {
         setUser(result.data);
         renderActions();
         return true;
       }
-      // Server/network errors are not proof that the user's session is invalid.
       renderActions();
       return true;
-    } catch {
-      renderActions();
-      return true;
-    }
+    } catch { renderActions(); return true; }
   }
-
   function requireLogin(message = "Silakan Masuk atau Daftar terlebih dahulu.") {
     const next = safeNext(location.pathname + location.search + location.hash);
     try { localStorage.setItem("km_after_login", next); } catch {}
