@@ -38,6 +38,7 @@ Implementasi pada branch ini mencakup:
 - Upload CV PDF privat, pemeriksaan kepemilikan, dan unduhan melalui signed URL yang kedaluwarsa.
 - Profil penyedia dan pengajuan layanan jasa dengan tipe pengiriman, kota, alamat, latitude, dan longitude.
 - Upload foto contoh jasa ke bucket Neon Object Storage privat dengan validasi format/ukuran, pembatasan kepemilikan object key, dan signed URL untuk pratinjau; foto hanya ditampilkan pada layanan yang telah dipublikasikan.
+- Admin queue mengirimkan foto contoh layanan melalui signed URL agar admin dapat memeriksa bukti visual sebelum menyetujui atau menolak.
 - Daftar layanan publik yang hanya menampilkan layanan yang sudah dipublikasikan.
 - Endpoint moderasi layanan yang dibatasi untuk admin.
 - Riwayat pesanan dan endpoint perubahan status pesanan dengan pemeriksaan autentikasi, kepemilikan, dan transisi status.
