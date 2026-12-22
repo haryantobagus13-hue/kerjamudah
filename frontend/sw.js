@@ -13,6 +13,8 @@ const CORE_FILES = [
   "./profile.html",
   "./profile.css",
   "./profile.js",
+  "./admin.html",
+  "./admin.js",
   "./manifest.webmanifest"
 ];
 
