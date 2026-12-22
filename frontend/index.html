@@ -1,76 +1,16 @@
 <!doctype html>
-<html lang="id">
-<head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#5b35c9">
-  <meta name="description" content="KerjaMudah membantu menemukan jasa online dan lokal dengan mudah.">
-  <link rel="manifest" href="./manifest.webmanifest"><link rel="icon" type="image/svg+xml" href="./icon.svg"><link rel="stylesheet" href="./styles.css?v=20261222-layout-320"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <title>KerjaMudah — Cari bantuan, jadi mudah</title>
-</head>
-<body>
-<header class="topbar">
-  <a class="brand" href="#home" aria-label="KerjaMudah Beranda"><span class="brand-icon">K</span><span>Kerja<span class="brand-accent">Mudah</span></span></a>
-  <nav><a href="./jobs.html">Cari lowongan</a><a href="#explore">Cari jasa</a><a href="#how">Cara kerja</a></nav>
-  <div data-session-actions style="display:flex;gap:9px;align-items:center"><a class="btn btn-outline" data-login-link href="./login.html">Masuk</a><a class="btn btn-primary" data-register-link href="./register.html">Daftar</a><a class="btn btn-outline" data-profile-link href="./profile.html" hidden>Profil</a><button class="btn btn-outline" data-session-logout type="button" hidden>Keluar</button><button class="btn btn-outline" id="providerCta">Pasang jasa</button></div>
-</header>
-<main id="home">
-  <section class="hero">
-    <div class="hero-copy">
-      <span class="eyebrow">MARKETPLACE JASA ONLINE & LOKAL</span>
-      <h1>Butuh bantuan?<br><span>Temukan ahlinya.</span></h1>
-      <p class="hero-desc">Cari layanan yang kamu butuhkan, bandingkan pilihan, lalu kirim permintaan dengan langkah sederhana.</p>
-      <div class="searchbar"><span aria-hidden="true">⌕</span><input id="searchInput" placeholder="Contoh: desain logo, servis AC..." aria-label="Cari layanan"><button id="searchBtn" class="btn btn-primary">Cari jasa</button></div>
-      <div class="hero-note"><span class="check">✓</span> Mulai cari gratis <span class="dot">•</span> Tidak perlu daftar untuk melihat layanan</div>
-    </div>
-    <div class="hero-art" aria-hidden="true"><div class="art-card card-one"><span>✦</span><b>Jasa kreatif</b><small>Ide jadi nyata</small></div><div class="art-card card-two"><span>⌂</span><b>Bantuan lokal</b><small>Lebih dekat, lebih mudah</small></div><div class="art-orb"></div><div class="art-label">Temukan bantuan<br>yang tepat untukmu</div></div>
-  </section>
-  <section id="jobPreviewSection" class="section job-preview-section">
-    <div class="section-heading row-heading"><div><span class="eyebrow">PELUANG TERBARU</span><h2>Lowongan kerja terbaru</h2><p>Temukan pekerjaan yang sesuai dengan kemampuanmu.</p></div><a class="btn btn-outline" href="./jobs.html">Lihat semua lowongan</a></div>
-    <div id="jobPreview" class="job-preview-grid"><div class="empty">Memuat lowongan terbaru...</div></div>
-  </section>
-  <section id="explore" class="section">
-    <div class="section-heading"><div><span class="eyebrow">MULAI DARI SINI</span><h2>Jelajahi kategori</h2><p>Pilih kategori agar lebih cepat menemukan layanan.</p></div></div>
-    <div id="categories" class="category-grid"></div>
-  </section>
-  <section class="section services-section">
-    <div class="section-heading row-heading"><div><span class="eyebrow">PILIHAN LAYANAN</span><h2>Jasa yang tersedia</h2><p id="resultCount">Memuat layanan...</p></div><select id="typeFilter" aria-label="Filter jenis layanan"><option value="Semua">Semua layanan</option><option value="Online">Online</option><option value="Lokal">Lokal</option></select></div>
-    <div id="services" class="service-grid"></div>
-    <p class="demo-note">Daftar layanan berasal dari server KerjaMudah. Layanan baru tampil setelah pemeriksaan admin.</p>
-  </section>
-  <section id="how" class="section how-section">
-    <div class="section-heading"><span class="eyebrow">TIDAK RIBET</span><h2>Pesan jasa dalam 3 langkah</h2><p>Alur dibuat singkat supaya kamu tidak bingung.</p></div>
-    <div class="steps"><article><span class="step-no">01</span><div><h3>Pilih layanan</h3><p>Lihat detail, harga awal, dan area layanan.</p></div></article><article><span class="step-no">02</span><div><h3>Kirim permintaan</h3><p>Ceritakan kebutuhanmu agar penyedia bisa memberi konfirmasi.</p></div></article><article><span class="step-no">03</span><div><h3>Sepakati pekerjaan</h3><p>Detail biaya, waktu, dan pembayaran dikonfirmasi melalui alur resmi.</p></div></article></div>
-  </section>
-  <section id="provider" class="provider-banner"><div><span class="eyebrow">PUNYA KEAHLIAN?</span><h2>Jadikan keahlianmu peluang.</h2><p>Daftarkan layanan dan temukan calon pelanggan.</p></div><button id="providerCtaBottom" class="btn btn-light">Saya ingin menawarkan jasa</button></section>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#5b35c9"><meta name="description" content="KerjaMudah — temukan pekerjaan, jasa, dan peluang keahlian."><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg"><link rel="stylesheet" href="./styles.css?v=beranda-final-1"><link rel="stylesheet" href="./feed.css?v=beranda-final-1"><title>KerjaMudah — Beranda</title></head>
+<body class="feed-page">
+<header class="feed-header"><a class="feed-brand" href="./index.html"><span class="feed-logo">K</span>Kerja<span>Mudah</span></a><div class="feed-header-actions"><button id="notificationsBtn" class="icon-action" aria-label="Notifikasi postingan baru">♧<i id="notificationDot" hidden></i></button><a class="header-login" id="headerLogin" href="./login.html">Masuk</a><a class="header-profile" id="headerProfile" href="./profile.html" hidden>Profil</a></div></header>
+<main class="feed-shell">
+<section class="feed-shortcuts"><a href="#offline" id="findOffline" class="shortcut-card"><span class="shortcut-icon">⌕</span><span><b>Cari Kerja (Offline)</b><small>Cari lowongan berdasarkan kota</small></span><strong>›</strong></a><a href="#online" id="findOnline" class="shortcut-card"><span class="shortcut-icon">✦</span><span><b>Cari Jasa (Online)</b><small>Temukan jasa dari pengguna lain</small></span><strong>›</strong></a></section>
+<section class="feed-create card-panel"><div class="create-heading"><div><h1>Buat Postingan</h1><p>Bagikan kebutuhan atau keahlianmu.</p></div><span class="create-avatar">K</span></div><div class="create-options"><button data-create="job">Cari Pekerja / Lowongan Pekerjaan</button><button data-create="service">Cari Jasa</button><button data-create="skill">Tawarkan Keahlian</button></div></section>
+<section class="feed-filter"><div><h2>Beranda</h2><p>Postingan terbaru dari komunitas KerjaMudah</p></div><div class="filter-controls"><select id="feedType" aria-label="Filter postingan"><option value="">Semua postingan</option><option value="offline">OFFLINE</option><option value="online">ONLINE</option><option value="skill">KEAHLIAN</option></select><input id="feedCity" placeholder="Pilih kota..." aria-label="Cari berdasarkan kota"><button id="applyFeedFilter">Cari</button></div></section>
+<section id="feedList" class="feed-list"><div class="feed-empty">Memuat postingan...</div></section>
 </main>
-<footer><a class="brand" href="#home"><span class="brand-icon">K</span><span>Kerja<span class="brand-accent">Mudah</span></span></a><p>Membantu kebutuhan bertemu dengan keahlian.</p><small>© 2026 KerjaMudah · Versi pratinjau · <a href="./admin.html">Panel admin</a></small></footer>
-
-<dialog id="orderDialog" class="modal"><form id="orderForm" class="modal-card">
-  <button type="button" class="modal-close" id="closeOrder" aria-label="Tutup">×</button>
-  <span class="eyebrow">PERMINTAAN LAYANAN</span><h2 id="modalTitle">Pesan layanan</h2><p id="modalPrice" class="muted"></p>
-  <label>Ceritakan kebutuhanmu<textarea name="details" required maxlength="1000" rows="4" placeholder="Jelaskan kebutuhan, lokasi, dan waktu yang kamu inginkan..."></textarea></label>
-  <p id="orderStatus" class="fine-print" role="status"></p>
-  <button class="btn btn-primary full" type="submit">Kirim permintaan layanan</button>
-  <p class="fine-print">Permintaan dikirim melalui akun KerjaMudah. Harga akhir dan pembayaran disepakati dengan penyedia.</p>
-</form></dialog>
-
-<dialog id="providerDialog" class="modal"><form id="providerForm" class="modal-card">
-  <button type="button" class="modal-close" id="closeProvider" aria-label="Tutup">×</button>
-  <span class="eyebrow">UNTUK PENYEDIA JASA</span><h2>Tawarkan jasamu</h2><p class="muted">Masuk terlebih dahulu. Layanan akan diperiksa admin sebelum tampil untuk pelanggan.</p>
-  <label>Nama layanan<input name="title" required minlength="5" maxlength="120" placeholder="Contoh: Edit video pendek"></label>
-  <label>Deskripsi layanan<textarea name="description" required minlength="20" maxlength="5000" rows="4" placeholder="Jelaskan layanan, hasil yang diterima, dan pengalamanmu."></textarea></label>
-  <label>Kategori<select id="serviceCategory" name="category_id" required><option value="">Memuat kategori...</option></select></label>
-  <label>Jenis layanan<select id="serviceDeliveryType" name="type"><option value="online">Online</option><option value="local">Lokal</option><option value="both">Online & Lokal</option></select></label>
-  <label>Kota / area (wajib untuk layanan lokal)<input id="serviceCity" name="city" maxlength="100" placeholder="Contoh: Jakarta Selatan"></label>
-  <div class="gps-row"><button class="btn btn-secondary" type="button" id="getServiceGps">◎ Ambil lokasi GPS</button><span id="gpsStatus" class="fine-print" role="status">Alamat bisa diubah manual setelah terisi.</span></div>
-  <label>Alamat lengkap (wajib untuk layanan lokal)<textarea id="serviceAddress" name="address" maxlength="300" rows="3" placeholder="Nama jalan, nomor, RT/RW, kelurahan, kecamatan, dan patokan"></textarea></label>
-  <div id="serviceMapWrap" class="service-map-wrap" hidden><p class="fine-print">Pilih titik lokasi dengan mengetuk peta atau menggeser pin. Alamat tetap bisa kamu koreksi sendiri.</p><div id="serviceMap" role="application" aria-label="Peta untuk memilih lokasi layanan"></div></div><input type="hidden" id="serviceLatitude" name="latitude"><input type="hidden" id="serviceLongitude" name="longitude">
-  <label>Foto contoh hasil jasa (opsional, JPG/PNG/WebP, maksimal 5 MB)<input id="servicePhoto" name="service_photo" type="file" accept="image/jpeg,image/png,image/webp"></label><p id="servicePhotoStatus" class="fine-print" role="status">Foto akan disimpan secara privat dan ditampilkan setelah layanan disetujui.</p>
-  <label>Harga mulai (Rp)<input name="price" type="number" min="1" max="1000000000" required placeholder="50000"></label>
-  <p id="providerStatus" class="fine-print" role="status"></p>
-  <button class="btn btn-primary full" type="submit">Kirim layanan untuk ditinjau</button>
-  <p class="fine-print">Layanan akan tampil setelah disetujui admin.</p>
-</form></dialog>
-<div id="toast" class="toast" role="status" aria-live="polite"></div>
-<script src="./session.js?v=20261222-session-3"></script><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script><script src="./app.js?v=20261222-audit-2"></script>
-</body></html>
+<nav class="bottom-nav" aria-label="Navigasi utama"><a class="active" href="./index.html"><span>⌂</span>Beranda</a><a href="./explore.html"><span>⌕</span>Jelajahi</a><a href="./messages.html"><span>▤</span>Pesan</a><a href="./profile.html"><span>◉</span>Profil</a></nav>
+<dialog id="createDialog" class="feed-dialog"><form id="createForm" class="feed-dialog-card"><button type="button" class="dialog-close" data-close="createDialog">×</button><p class="feed-kicker">POSTINGAN BARU</p><h2 id="createTitle">Buat Postingan</h2><input type="hidden" name="post_type" id="postType"><label id="categoryLabel">Kategori<select name="category" id="postCategory"><option value="offline">Offline</option><option value="online">Online</option></select></label><label id="cityLabel">Kota<input name="city" id="postCity" required maxlength="100" placeholder="Contoh: Bandung"></label><label id="skillLabel" hidden>Keahlian Anda<input name="skill_name" id="skillName" maxlength="100" placeholder="Contoh: Editor video"></label><label id="wageLabel">Upah / Gaji<div class="wage-fields"><input name="wage_amount_idr" id="wageAmount" type="number" min="0" step="1000" placeholder="Nominal Rupiah"><label class="check-label"><input type="checkbox" name="wage_negotiable" id="wageNegotiable"> Bisa dinegosiasikan</label></div></label><label>Isi Postingan<textarea name="body" id="postBody" rows="5" maxlength="8000" required placeholder="Jelaskan kebutuhan atau penawaranmu..."></textarea></label><p id="createStatus" class="form-status" role="status"></p><button type="submit" class="primary-action">Terbitkan Postingan</button></form></dialog>
+<dialog id="chatDialog" class="feed-dialog"><section class="feed-dialog-card chat-card"><button type="button" class="dialog-close" data-close="chatDialog">×</button><p class="feed-kicker">PESAN LANGSUNG</p><h2 id="chatTitle">Percakapan</h2><div id="chatMessages" class="chat-messages"></div><form id="chatForm" class="chat-compose"><input id="chatText" maxlength="4000" required placeholder="Tulis pesan..."><button type="submit">Kirim</button></form></section></dialog>
+<dialog id="notificationDialog" class="feed-dialog"><section class="feed-dialog-card"><button type="button" class="dialog-close" data-close="notificationDialog">×</button><p class="feed-kicker">NOTIFIKASI</p><h2>Postingan baru</h2><div id="notificationList" class="notification-list"></div></section></dialog>
+<div id="feedToast" class="feed-toast" role="status" aria-live="polite"></div>
+<script src="./session.js?v=20261222-session-3"></script><script src="./feed.js?v=beranda-final-1"></script></body></html>
