@@ -67,6 +67,31 @@ await page.route(apiBase + "/**", async route => {
     "access-control-allow-methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS"
   }});
   if (path === "/api/me" && method === "GET") return route.fulfill(json(user));
+  if (path === "/api/profile" && method === "GET") return route.fulfill(json({
+    id: user.id, full_name: user.full_name, email: user.email, phone: null, bio: "Profil uji browser",
+    city: "Jakarta", province: "DKI Jakarta", education_level: "", education_detail: "", skills: ["Komunikasi"],
+    experience_summary: "", avatar_url: null, preferred_language: "id", public_city: false,
+    public_bio: false, public_skills: false, public_experience: false, public_education: false, public_posts: false, has_cv: false
+  }));
+  if (path === "/api/profile/posts" && method === "GET") return route.fulfill(json([]));
+  if (path === "/api/orders" && method === "GET") return route.fulfill(json([]));
+  if (path === "/api/notifications" && method === "GET") return route.fulfill(json([]));
+  if (path === "/api/users/search-history" && method === "GET") return route.fulfill(json([]));
+  if (path === "/api/users/search-history" && method === "DELETE") return route.fulfill(json({ cleared: true }));
+  if (path === "/api/users/search" && method === "GET") return route.fulfill(json([
+    { id: "qa-browser-other", username: "qa-pengguna", full_name: "Pengguna QA", avatar_url: null, bio: "Pengguna untuk uji browser.", skills: ["Desain"] }
+  ]));
+  if (path === "/api/users/qa-browser-other/profile" && method === "GET") return route.fulfill(json({
+    id: "qa-browser-other", username: "qa-pengguna", full_name: "Pengguna QA", avatar_url: null,
+    bio: "Pengguna untuk uji browser.", city: null, province: null, skills: ["Desain"],
+    experience_summary: null, education_level: null, education_detail: null, posts: []
+  }));
+  if (path === "/api/users/qa-browser-other/conversation" && method === "POST") return route.fulfill(json({ id: conversationId }, 201));
+  if (path === "/api/conversations" && method === "GET") return route.fulfill(json([{
+    id: conversationId, other_user_id: "owner-job", other_user_name: "Pemilik Lowongan", username: "pemilik-lowongan",
+    avatar_url: null, last_message: messages.at(-1)?.body || "Percakapan QA", last_message_at: new Date().toISOString(), unread_count: 1
+  }]));
+
   if (path === "/api/feed" && method === "GET") return route.fulfill(json(feedRows(url)));
   if (path === "/api/post-notifications" && method === "GET") return route.fulfill(json([{
     post_id: jobId, created_at: new Date().toISOString(), read_at: notificationRead ? new Date().toISOString() : null,
@@ -174,13 +199,14 @@ try {
   console.log("PASS feed like and comment controls.");
 
   await page.locator('[data-chat="' + jobId + '"]').click();
-  await page.locator("#chatDialog").waitFor({ state: "visible" });
-  await page.locator("#chatText").fill("Pesan QA browser.");
-  await page.locator('#chatForm [type="submit"]').click();
-  await page.waitForFunction(() => document.querySelectorAll("#chatMessages .chat-bubble").length === 1);
+  await page.waitForURL(url => url.pathname.endsWith("/chat.html") && url.searchParams.get("conversation") === conversationId, { timeout: 15000 });
+  await page.locator("#room").waitFor({ state: "visible" });
+  await page.locator("#messageText").fill("Pesan QA browser.");
+  await page.locator('#messageForm [type="submit"]').click();
+  await page.waitForFunction(() => document.querySelectorAll("#messageList .message-bubble").length === 1);
   assert(orderCalls === 0, "Beranda chat unexpectedly called the orders API.");
-  await page.locator('[data-close="chatDialog"]').click();
-  console.log("PASS post CTA opens direct chat and does not create an order.");
+  console.log("PASS post CTA opens the unified Pesan room and does not create an order.");
+
 
   await page.locator("#notificationsBtn").click();
   await page.locator("#notificationDialog").waitFor({ state: "visible" });
@@ -188,10 +214,20 @@ try {
   await page.waitForURL(url => url.searchParams.get("post") === jobId, { timeout: 15000 });
   console.log("PASS new-post notification opens its exact post and marks it read.");
 
-  await page.locator('[data-pending-page="Jelajahi"]').click();
-  await page.locator("#feedToast").waitFor({ state: "visible" });
+  await page.goto(base + "/explore.html", { waitUntil: "domcontentloaded" });
+  await page.locator("#userSearch").fill("Pengguna QA");
+  await page.locator("#userSearchForm button").click();
+  await page.locator(".user-card").waitFor({ state: "visible" });
+  await page.locator(".user-card .user-main a").click();
+  await page.waitForURL(url => url.pathname.endsWith("/public-profile.html") && url.searchParams.get("id") === "qa-browser-other");
+  await page.locator("#startChat").waitFor({ state: "visible" });
+  await page.goto(base + "/chat.html", { waitUntil: "domcontentloaded" });
+  await page.locator("#conversationList .conversation-card").waitFor({ state: "visible" });
+  await page.goto(base + "/profile.html", { waitUntil: "domcontentloaded" });
+  await page.locator("#profileForm").waitFor({ state: "visible" });
+  assert(await page.locator(".social-nav").innerText().then(t => ["Beranda","Jelajahi","Pesan","Profil"].every(x => t.includes(x))), "Profile navigation does not expose all four approved menus.");
   assert(errors.length === 0, "Browser console/page errors: " + errors.join(" | "));
-  console.log("PASS no uncaught browser or page errors.");
+  console.log("PASS Jelajahi, public profile, Pesan and Profile pages load without uncaught browser errors.");
 } finally {
   await browser.close();
 }
