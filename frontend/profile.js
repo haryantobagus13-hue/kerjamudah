@@ -368,17 +368,14 @@ async function loadNotifications(){
     if(!Array.isArray(rows))throw new Error("Format notifikasi tidak sesuai.");
     const unread=rows.filter(item=>!item.read_at).length;
     status.textContent=unread+" notifikasi belum dibaca · "+rows.length+" notifikasi terbaru";
-    list.innerHTML=rows.length?rows.map(item=>'<article class="notification-item '+(item.read_at?"read":"unread")+'"><div><b>'+escapeHtml(item.title)+'</b><p>'+escapeHtml(item.body)+'</p><small>'+escapeHtml(formatOrderDate(item.created_at))+'</small></div><div class="notification-actions">'+(!item.read_at?'<button type="button" data-notification-read="'+escapeHtml(item.id)+'">Tandai dibaca</button>':"")+(item.reference_type==="order"&&item.reference_id?'<button type="button" data-notification-chat="'+escapeHtml(item.reference_id)+'" data-notification-title="'+escapeHtml(item.title)+'">Buka pesanan</button>':"")+'</div></article>').join(""):'<p class="order-muted">Belum ada notifikasi.</p>';
+    list.innerHTML=rows.length?rows.map(item=>'<article class="notification-item '+(item.read_at?"read":"unread")+'"><div><b>'+escapeHtml(item.title)+'</b><p>'+escapeHtml(item.body)+'</p><small>'+escapeHtml(formatOrderDate(item.created_at))+'</small></div><div class="notification-actions">'+(!item.read_at?'<button type="button" data-notification-read="'+escapeHtml(item.id)+'">Tandai dibaca</button>':"")+(item.reference_type==="order"&&item.reference_id?'<button type="button" data-notification-chat="'+escapeHtml(item.reference_id)+'" data-notification-id="'+escapeHtml(item.id)+'" data-notification-title="'+escapeHtml(item.title)+'">Buka pesanan</button>':"")+'</div></article>').join(""):'<p class="order-muted">Belum ada notifikasi.</p>';
     list.querySelectorAll("[data-notification-read]").forEach(button=>button.addEventListener("click",async()=>{
       button.disabled=true;
       try{await api("/api/notifications/"+encodeURIComponent(button.dataset.notificationRead)+"/read",{method:"PATCH"});await loadNotifications()}
       catch(error){status.textContent=error.message;button.disabled=false}
     }));
     list.querySelectorAll("[data-notification-chat]").forEach(button=>button.addEventListener("click",async()=>{
-      if(!rows.find(item=>item.reference_id===button.dataset.notificationChat)?.read_at){
-        const item=rows.find(x=>x.reference_id===button.dataset.notificationChat);
-        if(item?.id)await api("/api/notifications/"+encodeURIComponent(item.id)+"/read",{method:"PATCH"}).catch(()=>{});
-      }
+      if(button.dataset.notificationId)await api("/api/notifications/"+encodeURIComponent(button.dataset.notificationId)+"/read",{method:"PATCH"}).catch(()=>{});
       openOrderChat(button.dataset.notificationChat,button.dataset.notificationTitle||"Pesanan");
     }));
   }catch(error){status.textContent=error.message||"Notifikasi belum dapat dimuat.";list.replaceChildren()}
