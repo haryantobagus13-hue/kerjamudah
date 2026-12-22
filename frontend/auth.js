@@ -1,5 +1,5 @@
 const API_BASE = window.KERJAMUDAH_API_BASE || (location.hostname === "feat-profile-ui-foundation.kerjamudah.pages.dev" ? "https://kerjamudah-api-test.haryantobagus13.workers.dev" : "https://kerjamudah-api.haryantobagus13.workers.dev");
-const pageName = location.pathname.replace(/\\/+$/, "").split("/").pop().toLowerCase();
+const pageName = location.pathname.replace(/\/+$/, "").split("/").pop().toLowerCase();
 const registerForm = document.getElementById("registerForm");
 const loginForm = document.getElementById("loginForm");
 // Utamakan formulir yang benar-benar ada di halaman. Ini tetap benar
