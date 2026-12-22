@@ -249,7 +249,8 @@ const readNotifications = await call("/api/post-notifications", { token: applica
 if (!readNotifications.data.data.find(x => x.post_id === jobFeedPost.data.data.id)?.read_at) throw new Error("Post notification read state did not persist.");
 pass("post owner chat opens without creating an order or formal application, messages are private to participants, and new-post notifications are separate");
 const discoveredUsers = await call("/api/users/search?q=QA%20Applicant", { token: employerToken });
-const discoveredApplicant = discoveredUsers.data.data.find(x => x.full_name === "QA Applicant");
+const applicantUserId = applicant.data.data.user.id;
+const discoveredApplicant = discoveredUsers.data.data.find(x => x.id === applicantUserId);
 if (!discoveredApplicant) throw new Error("Jelajahi did not find the matching user.");
 const searchHistory = await call("/api/users/search-history", { token: employerToken });
 if (!searchHistory.data.data.some(x => x.query === "QA Applicant")) throw new Error("User search history was not saved.");
