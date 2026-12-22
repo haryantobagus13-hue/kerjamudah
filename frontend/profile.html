@@ -40,7 +40,16 @@
     <p id="orderHistoryStatus" class="order-muted" role="status" aria-live="polite">Memuat riwayat pesanan...</p>
     <div id="orderHistoryList" class="order-list"></div>
   </section>
+  <dialog id="reviewDialog" class="review-dialog"><form id="reviewForm" class="review-form">
+    <button type="button" class="review-close" id="closeReview" aria-label="Tutup">×</button>
+    <p class="eyebrow">PENGALAMAN PELANGGAN</p><h2>Beri ulasan layanan</h2>
+    <input type="hidden" id="reviewOrderId" name="order_id">
+    <label>Nilai layanan<select name="rating" required><option value="5">★★★★★ — Sangat puas</option><option value="4">★★★★☆ — Puas</option><option value="3">★★★☆☆ — Cukup</option><option value="2">★★☆☆☆ — Kurang puas</option><option value="1">★☆☆☆☆ — Tidak puas</option></select></label>
+    <label>Ceritakan pengalamanmu (opsional)<textarea name="comment" rows="4" maxlength="1000" placeholder="Apa yang kamu sukai atau perlu diperbaiki?"></textarea></label>
+    <p id="reviewStatus" role="status" aria-live="polite"></p>
+    <button type="submit" class="review-submit">Kirim ulasan</button>
+  </form></dialog>
   <p class="footnote">Jangan masukkan kata sandi atau informasi rahasia ke bagian profil.</p>
 </main>
-<script src="./profile.js?v=20261222-order-actions-2"></script>
+<script src="./profile.js?v=20261222-review-1"></script>
 </body></html>
