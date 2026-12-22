@@ -2,3 +2,5 @@
 .post-media{display:block;width:100%;max-height:420px;object-fit:contain;background:#f4f1fa;border-radius:13px;margin:12px 0}
 
 .gps-action{justify-self:start;border:1px solid #e3dcf4;background:#f7f4ff;color:#6846d7;border-radius:9px;padding:9px 12px;font-size:11px;font-weight:800}.gps-action:disabled{opacity:.6}.notification-item{display:block;width:100%;background:#fff;color:#393348;text-align:left;cursor:pointer}.notification-item:active{background:#f7f4ff}
+
+@media(max-width:380px){.feed-header{padding:0 12px}.feed-header-actions{gap:8px}.feed-shortcuts{grid-template-columns:1fr}.shortcut-card{width:100%;min-width:0}.post-actions{flex-wrap:wrap}.post-actions .post-chat{margin-left:0;flex:1 1 100%}.bottom-nav a{min-width:0;flex:1}}
