@@ -203,14 +203,14 @@ try {
   await page.locator("#postBody").fill("Postingan QA dari browser.");
   await page.locator("#wageAmount").fill("4500000");
   await page.locator("#useGps").click();
-  await page.waitForFunction(() => document.querySelector("#postAddress")?.value.includes("Jalan Contoh"), null, { timeout: 15000 });
+  await page.waitForFunction(() => document.querySelector("#postAddress")?.value.includes("Jalan Contoh") && document.querySelector("#postCity")?.value === "Jakarta Selatan", null, { timeout: 15000 });
   await page.locator("#wageNegotiable").check();
   assert(await page.locator("#wageAmount").isDisabled() && await page.locator("#wageAmount").getAttribute("required") === null, "Negotiable wage should disable the numeric field.");
   await page.locator("#wageNegotiable").uncheck();
   await page.locator("#wageAmount").fill("4500000");
   await page.locator("#createDialog [type=submit]").click();
   await page.locator("#createDialog").waitFor({ state: "hidden" });
-  console.log("PASS post form requires city and wage, allows editable optional address, and GPS autofills the address.");
+  console.log("PASS post form requires city and wage, allows editable optional address, and GPS autofills the city and editable address.");
 
   await page.locator('[data-action="like"][data-id="' + jobId + '"]').click();
   await page.waitForFunction(id => document.querySelector('[data-action="like"][data-id="' + id + '"]')?.textContent.includes("3 Suka"), jobId);
