@@ -332,11 +332,13 @@ $("#reviewForm")?.addEventListener("submit", async (event) => {
   finally{button.disabled=false}
 });
 
-let activeChatOrder="";
-async function loadOrderChat(){
+let activeChatOrder="",chatRefreshTimer=null,chatRefreshBusy=false;
+async function loadOrderChat(quiet=false){
   const list=$("#chatMessages");
-  if(!activeChatOrder||!list)return;
-  list.innerHTML='<p class="chat-muted">Memuat percakapan...</p>';
+  if(!activeChatOrder||!list||chatRefreshBusy)return;
+  chatRefreshBusy=true;
+  const keepAtBottom=list.scrollHeight-list.scrollTop-list.clientHeight<48;
+  if(!quiet&&!list.children.length)list.innerHTML='<p class="chat-muted">Memuat percakapan...</p>';
   try{
     const result=await api("/api/orders/"+encodeURIComponent(activeChatOrder)+"/messages");
     const messages=result.data;
@@ -344,17 +346,25 @@ async function loadOrderChat(){
       const own=message.sender_id===JSON.parse(localStorage.getItem("km_user")||"{}").id;
       return '<article class="chat-message '+(own?"own":"other")+'"><b>'+escapeHtml(own?"Kamu":message.sender_name||"Pengguna")+'</b><p>'+escapeHtml(message.body)+'</p><small>'+escapeHtml(formatOrderDate(message.created_at))+'</small></article>';
     }).join(""):'<p class="chat-muted">Belum ada pesan. Mulai percakapan dengan menyapa.</p>';
-    list.scrollTop=list.scrollHeight;
-    await loadNotifications();
-  }catch(error){list.innerHTML='<p class="chat-muted">'+escapeHtml(error.message||"Pesan belum dapat dimuat.")+'</p>'}
+    if(keepAtBottom)list.scrollTop=list.scrollHeight;
+    if(!quiet)await loadNotifications();
+  }catch(error){if(!quiet||!list.children.length)list.innerHTML='<p class="chat-muted">'+escapeHtml(error.message||"Pesan belum dapat dimuat.")+'</p>'}
+  finally{chatRefreshBusy=false}
+}
+function stopOrderChatRefresh(){
+  if(chatRefreshTimer)clearInterval(chatRefreshTimer);
+  chatRefreshTimer=null;
 }
 function openOrderChat(orderId,title){
+  stopOrderChatRefresh();
   activeChatOrder=orderId;
   $("#chatOrderId").value=orderId;
   $("#chatTitle").textContent="Chat: "+title;
   $("#chatStatus").textContent="";
+  $("#chatMessages").replaceChildren();
   $("#chatDialog").showModal();
   loadOrderChat();
+  chatRefreshTimer=setInterval(()=>{if($("#chatDialog")?.open)loadOrderChat(true);else stopOrderChatRefresh()},5000);
 }
 async function loadNotifications(){
   const status=$("#notificationStatus"),list=$("#notificationList");
@@ -379,6 +389,7 @@ async function loadNotifications(){
   }catch(error){status.textContent=error.message||"Notifikasi belum dapat dimuat.";list.replaceChildren()}
 }
 $("#closeChat")?.addEventListener("click",()=>$("#chatDialog").close());
+$("#chatDialog")?.addEventListener("close",stopOrderChatRefresh);
 $("#chatForm")?.addEventListener("submit",async event=>{
   event.preventDefault();
   const button=event.currentTarget.querySelector('[type="submit"]'),data=new FormData(event.currentTarget);
