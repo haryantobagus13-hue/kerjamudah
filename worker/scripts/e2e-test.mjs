@@ -288,6 +288,10 @@ if (!Array.isArray(serviceCategories.data.data) || !Array.isArray(services.data.
 }
 pass("service marketplace category and listing endpoints are readable");
 
+const unauthServicePhoto = await fetch(base + "/api/provider/services/image", { method: "POST", headers: { "content-type": "image/png" }, body: pngBytes });
+if (unauthServicePhoto.status !== 401) throw new Error("Unauthenticated service photo upload was not rejected.");
+const invalidServicePhoto = await fetch(base + "/api/provider/services/image", { method: "POST", headers: { authorization: "Bearer " + applicantToken, "content-type": "text/plain" }, body: "not an image" });
+if (invalidServicePhoto.status !== 400) throw new Error("Unsupported service photo content type was not rejected.");
 const servicePhotoUpload = await fetch(base + "/api/provider/services/image", { method: "POST", headers: { authorization: "Bearer " + applicantToken, "content-type": "image/png" }, body: pngBytes });
 const servicePhotoResult = await servicePhotoUpload.json().catch(() => null);
 if (servicePhotoUpload.status !== 201 || servicePhotoResult?.ok !== true || !servicePhotoResult.data?.image_key?.startsWith("service-photos/")) throw new Error("Valid service photo upload failed.");
