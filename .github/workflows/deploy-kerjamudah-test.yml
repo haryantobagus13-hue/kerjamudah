@@ -5,9 +5,13 @@ on:
   push:
     branches:
       - feat/profile-ui-foundation
+      - feat/beranda-final-rebuild
     paths:
       - "worker/**"
       - "frontend/app.js"
+      - "frontend/feed.js"
+      - "frontend/feed.css"
+      - "frontend/index.html"
       - ".github/workflows/deploy-kerjamudah-test.yml"
 
 concurrency:
@@ -65,7 +69,7 @@ jobs:
       - name: Smoke-test API and run full marketplace, private upload and access-control E2E checks
         env:
           API_BASE: "https://kerjamudah-api-test.haryantobagus13.workers.dev"
-          PREVIEW_ORIGIN: "https://feat-profile-ui-foundation.kerjamudah.pages.dev"
+          PREVIEW_ORIGIN: "https://feat-beranda-final-rebuild.kerjamudah.pages.dev"
           ADMIN_TEST_EMAIL: ${{ secrets.ADMIN_TEST_EMAIL }}
           ADMIN_TEST_PASSWORD: ${{ secrets.ADMIN_TEST_PASSWORD }}
         run: |
