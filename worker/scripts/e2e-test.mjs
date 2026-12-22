@@ -238,8 +238,17 @@ if (!applicantCvDownload.ok || (await applicantCvDownload.arrayBuffer()).byteLen
 }
 pass("applicant can apply once, view history and access own CV");
 const employerApplicationNotifications = await call("/api/notifications", { token: employerToken });
-if (!employerApplicationNotifications.data.data.some((item) => item.type === "application_status" && item.reference_id === applicationId)) {
-  throw new Error("New job application did not notify the employer.");
+const applicationNotification = employerApplicationNotifications.data.data.find((item) => item.type === "application_status" && item.reference_id === applicationId);
+if (!applicationNotification) throw new Error("New job application did not notify the employer.");
+await call("/api/notifications/" + applicationNotification.id + "/read", {
+  method: "PATCH", token: employerToken
+});
+await call("/api/notifications/" + applicationNotification.id + "/read", {
+  method: "PATCH", token: applicantToken, expected: 404
+});
+const refreshedEmployerNotifications = await call("/api/notifications", { token: employerToken });
+if (!refreshedEmployerNotifications.data.data.find((item) => item.id === applicationNotification.id)?.read_at) {
+  throw new Error("Notification read state was not saved for its owner.");
 }
 
 const employerJobs = await call("/api/employer/jobs", { token: employerToken });
