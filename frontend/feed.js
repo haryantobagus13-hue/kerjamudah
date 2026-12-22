@@ -64,7 +64,7 @@ $("createForm").addEventListener("submit",async e=>{
  }finally{b.disabled=false}
 });
 $("wageNegotiable").addEventListener("change",()=>{$("wageAmount").disabled=$("wageNegotiable").checked;$("wageAmount").required=!$("wageNegotiable").checked});
-async function startChat(postId){if(!requireAuth())return;try{const c=await api("/api/feed/posts/"+postId+"/conversation",{method:"POST",body:"{}"});activeConversation=c.id;$("chatTitle").textContent="Chat dengan pemilik postingan";$("chatDialog").showModal();await loadMessages()}catch(e){toast(e.message)}}
+async function startChat(postId){if(!requireAuth())return;try{const c=await api("/api/feed/posts/"+postId+"/conversation",{method:"POST",body:"{}"});location.href="./chat.html?conversation="+encodeURIComponent(c.id)}catch(e){toast(e.message)}}
 async function loadMessages(){if(!activeConversation)return;try{const rows=await api("/api/conversations/"+activeConversation+"/messages");$("chatMessages").innerHTML=rows.map(m=>'<div class="chat-bubble '+(m.sender_id===getUserId()?"mine":"")+'">'+esc(m.body)+'</div>').join("")||'<p class="feed-empty">Belum ada pesan. Mulai percakapan di sini.</p>';$("chatMessages").scrollTop=$("chatMessages").scrollHeight}catch(e){$("chatMessages").textContent=e.message}}
 function getUserId(){try{const u=JSON.parse(localStorage.getItem("km_user")||"{}");return u.id||""}catch{return ""}}
 $("chatForm").addEventListener("submit",async e=>{e.preventDefault();if(!activeConversation)return;const input=$("chatText"),body=input.value.trim();if(!body)return;try{await api("/api/conversations/"+activeConversation+"/messages",{method:"POST",body:JSON.stringify({body})});input.value="";await loadMessages()}catch(e){toast(e.message)}});
