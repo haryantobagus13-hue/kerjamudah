@@ -35,9 +35,14 @@ function bindFeedActions(){
  });
  document.querySelectorAll('[data-action="comment"]').forEach(b=>b.onclick=async()=>{
   if(!requireAuth())return;
-  const body=prompt("Tulis komentar:");
-  if(!body||!body.trim())return;
-  try{await api("/api/feed/posts/"+b.dataset.id+"/comments",{method:"POST",body:JSON.stringify({body})});toast("Komentar berhasil dikirim.");await loadFeed()}catch(e){toast(e.message)}
+  try{
+   const comments=await api("/api/feed/posts/"+b.dataset.id+"/comments");
+   const history=comments.map(x=>x.full_name+": "+x.body).join("\n\n")||"Belum ada komentar.";
+   const body=prompt("Komentar pada postingan:\n\n"+history+"\n\nTulis komentar baru:");
+   if(!body||!body.trim())return;
+   await api("/api/feed/posts/"+b.dataset.id+"/comments",{method:"POST",body:JSON.stringify({body})});
+   toast("Komentar berhasil dikirim.");await loadFeed();
+  }catch(e){toast(e.message)}
  });
 }
 function openCreate(type){if(!requireAuth())return;const titles={job:"Cari Pekerja / Lowongan Pekerjaan",service:"Cari Jasa",skill:"Tawarkan Keahlian"};$("createTitle").textContent=titles[type];$("postType").value=type;$("categoryLabel").hidden=type==="skill";$("cityLabel").hidden=type==="skill";$("postCity").required=type!=="skill";$("addressLabel").hidden=type==="skill";$("postAddress").value="";$("skillLabel").hidden=type!=="skill";$("skillName").required=type==="skill";$("wageLabel").hidden=type==="skill";$("wageAmount").required=type!=="skill";$("wageAmount").disabled=false;$("wageNegotiable").checked=false;$("createStatus").textContent="";$("createDialog").showModal()}
