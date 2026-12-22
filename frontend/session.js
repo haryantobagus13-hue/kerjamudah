@@ -163,7 +163,8 @@
       }
       if (isHome) {
         if (confirm("Ingin keluar dari KerjaMudah?\n\nApakah kamu yakin ingin keluar dari aplikasi? Kamu bisa kembali kapan saja.")) {
-          appPlugin.exitApp();
+          if (appPlugin?.exitApp) appPlugin.exitApp();
+          else if (history.length > 1) history.back();
         }
         return;
       }
