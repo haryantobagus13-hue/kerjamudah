@@ -162,6 +162,16 @@ try {
   } else {
     console.log("PASS Android Back on Beranda asks before exiting the app");
   }
+  const confirmedExit = await page.evaluate(() => {
+    window.confirm = () => true;
+    window.__kmNativeBackHandler?.({ canGoBack: false });
+    return window.__kmExitCalls;
+  });
+  if (confirmedExit !== 1) failures.push("Confirming exit on Beranda did not call the native app exit action.");
+  await page.goto("/jobs.html", { waitUntil: "domcontentloaded" });
+  await page.evaluate(() => window.__kmNativeBackHandler?.({ canGoBack: true }));
+  await page.waitForURL(url => url.pathname.endsWith("/index.html"), { timeout: 10000 });
+  console.log("PASS Android Back from an inner page returns to the previous page");
 
   // Exercise the provider GPS flow with deterministic browser geolocation and
   // a mocked reverse-geocoding response; this does not use a real device GPS.
