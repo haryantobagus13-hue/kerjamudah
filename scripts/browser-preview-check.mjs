@@ -274,7 +274,7 @@ try {
   await page.locator('#loginForm input[name="email"]').fill("login@example.com");
   await page.locator('#loginForm input[name="password"]').fill("BrowserTestPassword123!");
   await page.locator('#loginForm button[type="submit"]').click();
-  await page.waitForURL(url => url.pathname.endsWith("/index.html"), { timeout: 10000 });
+  await page.waitForURL(url => url.pathname === "/" || url.pathname.endsWith("/index.html"), { timeout: 10000 });
   await page.locator("[data-profile-link]").waitFor({ state: "visible", timeout: 10000 });
   if (await page.locator("[data-login-link]").isVisible()) failures.push("Successful login did not land on the authenticated homepage.");
   else console.log("PASS successful login redirects to Beranda and retains authenticated navigation");
