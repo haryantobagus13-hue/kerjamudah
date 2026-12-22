@@ -44,10 +44,11 @@ try {
       iconOk: iconResponse.ok,
       iconType: iconResponse.headers.get("content-type") || "",
       workerOk: workerResponse.ok,
-      workerCachesIcon: workerText.includes("./icon.svg")
+      workerCachesIcon: workerText.includes("./icon.svg"),
+      workerMatchesVersionedAssetsOffline: workerText.includes("ignoreSearch: true")
     };
   });
-  if (!pwa.manifestOk || !pwa.standalone || !pwa.hasStartUrl || !pwa.iconOk || !pwa.iconType.includes("image/svg+xml") || !pwa.workerOk || !pwa.workerCachesIcon) {
+  if (!pwa.manifestOk || !pwa.standalone || !pwa.hasStartUrl || !pwa.iconOk || !pwa.iconType.includes("image/svg+xml") || !pwa.workerOk || !pwa.workerCachesIcon || !pwa.workerMatchesVersionedAssetsOffline) {
     failures.push("PWA manifest, install icon, or service-worker icon cache validation failed: " + JSON.stringify(pwa));
   } else {
     console.log("PASS PWA manifest, standalone display, SVG app icon and service-worker precache");
