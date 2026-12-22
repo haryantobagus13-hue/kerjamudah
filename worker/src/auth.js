@@ -1,7 +1,7 @@
 // Authentication helpers for the KerjaMudah Cloudflare Worker.
 // Passwords are stored as PBKDF2-SHA256 hashes; plaintext passwords are never stored.
 const enc = new TextEncoder();
-const PBKDF2_ITERATIONS = 100000; // Cloudflare Workers Web Crypto maximum.
+const PBKDF2_ITERATIONS = 100000; // Current Cloudflare Workers Web Crypto derivation ceiling; do not raise without runtime verification.
 const toB64 = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 const fromB64 = (value) => Uint8Array.from(atob(value.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - value.length % 4) % 4)), c => c.charCodeAt(0));
 
