@@ -239,7 +239,13 @@ await call("/api/orders", {
   method: "POST", token: applicantToken, expected: 404,
   body: { service_id: crypto.randomUUID(), note: "QA invalid service order." }
 });
-pass("authenticated order history is readable and unpublished/nonexistent services cannot be ordered");
+await call("/api/orders/" + crypto.randomUUID() + "/status", {
+  method: "PATCH", expected: 401, body: { status: "accepted" }
+});
+await call("/api/orders/" + crypto.randomUUID() + "/status", {
+  method: "PATCH", token: applicantToken, expected: 404, body: { status: "accepted" }
+});
+pass("authenticated order history is readable; invalid services, unauthenticated status changes and unknown orders are rejected");
 
 console.log(`KerjaMudah TEST end-to-end checks passed: ${checks.length}.`);
 console.log("QA cleanup identifiers (TEST database only):", JSON.stringify({ employerEmail, applicantEmail, jobId, applicationId }));
