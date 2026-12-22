@@ -59,6 +59,16 @@ const restoredIdentity = await call("/api/me", { token: loginToken });
 if (restoredIdentity.data.data.email !== applicantEmail) {
   throw new Error("Password-login token could not restore the authenticated identity.");
 }
+const refreshedSession = await call("/api/auth/refresh", { method: "POST", token: loginToken });
+const refreshedToken = refreshedSession.data.data.token;
+if (!refreshedToken || refreshedToken === loginToken) {
+  throw new Error("Session refresh did not issue a replacement token.");
+}
+const refreshedIdentity = await call("/api/me", { token: refreshedToken });
+if (refreshedIdentity.data.data.email !== applicantEmail) {
+  throw new Error("Refreshed session did not preserve the signed-in identity.");
+}
+pass("rolling session refresh issues a replacement token and preserves account identity");
 await call("/api/auth/login", {
   method: "POST", expected: 401,
   body: { email: applicantEmail, password: password + "-wrong" }
