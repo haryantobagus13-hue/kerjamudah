@@ -206,6 +206,7 @@ try {
   await page.waitForFunction(() => document.querySelectorAll("#messageList .message-bubble").length === 1);
   assert(orderCalls === 0, "Beranda chat unexpectedly called the orders API.");
   console.log("PASS post CTA opens the unified Pesan room and does not create an order.");
+  await page.goto(base + "/");
 
 
   await page.locator("#notificationsBtn").click();
