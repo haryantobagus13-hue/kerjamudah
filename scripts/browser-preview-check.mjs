@@ -168,7 +168,7 @@ try {
     return window.__kmExitCalls;
   });
   if (confirmedExit !== 1) failures.push("Confirming exit on Beranda did not call the native app exit action.");
-  await page.goto("/jobs.html", { waitUntil: "domcontentloaded" });
+  await page.goto(new URL("/jobs.html", base).toString(), { waitUntil: "domcontentloaded" });
   await page.evaluate(() => window.__kmNativeBackHandler?.({ canGoBack: true }));
   await page.waitForURL(url => url.pathname.endsWith("/index.html"), { timeout: 10000 });
   console.log("PASS Android Back from an inner page returns to the previous page");
