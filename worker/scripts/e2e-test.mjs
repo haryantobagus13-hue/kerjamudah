@@ -288,6 +288,13 @@ if (!Array.isArray(serviceCategories.data.data) || !Array.isArray(services.data.
 }
 pass("service marketplace category and listing endpoints are readable");
 
+const servicePhotoUpload = await fetch(base + "/api/provider/services/image", { method: "POST", headers: { authorization: "Bearer " + applicantToken, "content-type": "image/png" }, body: pngBytes });
+const servicePhotoResult = await servicePhotoUpload.json().catch(() => null);
+if (servicePhotoUpload.status !== 201 || servicePhotoResult?.ok !== true || !servicePhotoResult.data?.image_key?.startsWith("service-photos/")) throw new Error("Valid service photo upload failed.");
+const servicePhotoDownload = await fetch(servicePhotoResult.data.image_url, { signal: AbortSignal.timeout(15000) });
+if (!servicePhotoDownload.ok || !(servicePhotoDownload.headers.get("content-type") || "").includes("image/png")) throw new Error("Service photo signed URL did not return PNG.");
+pass("provider service photo uploads to private storage and returns a signed preview URL");
+
 const serviceCategory = serviceCategories.data.data[0];
 if (!serviceCategory) throw new Error("No active service category is available.");
 const serviceTitle = "QA Service " + runId.slice(0, 8);
@@ -298,6 +305,7 @@ const createdService = await call("/api/provider/services", {
     description: "Layanan pengujian otomatis untuk memastikan alamat dan koordinat lokasi tersimpan.",
     category_id: serviceCategory.id,
     price_idr: 25000,
+    image_key: servicePhotoResult.data.image_key,
     delivery_type: "local",
     city: "Jakarta",
     address: "Jl. Pengujian KerjaMudah No. 10, Jakarta",
