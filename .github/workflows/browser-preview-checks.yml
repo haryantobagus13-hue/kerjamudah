@@ -43,5 +43,5 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Test web pages and responsive layouts
         env:
-          PREVIEW_URL: https://feat-profile-ui-foundation.kerjamudah.pages.dev
+          PREVIEW_URL: https://feat-beranda-final-rebuild.kerjamudah.pages.dev
         run: node scripts/browser-preview-check.mjs
