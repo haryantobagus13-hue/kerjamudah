@@ -16,19 +16,19 @@ target.querySelectorAll("[data-job]").forEach(button=>button.addEventListener("c
 async function loadJobs(){const params=new URLSearchParams(),q=$("jobQuery").value.trim(),city=$("jobCity").value.trim(),type=$("jobType").value;if(q)params.set("q",q);if(city)params.set("city",city);if(type)params.set("employment_type",type);$("jobCount").textContent="Memuat lowongan...";try{jobs=await api("/api/jobs"+(params.size?"?"+params.toString():""));render()}catch(error){$("jobCount").textContent="Lowongan belum dapat dimuat";$("jobList").innerHTML='<div class="jobs-empty">'+esc(error.message)+'</div>'}}
 async function loadCategories(){const categories=await api("/api/job-categories");$("jobCategory").innerHTML='<option value="">Pilih kategori</option>'+categories.map(c=>'<option value="'+esc(c.id)+'" data-slug="'+esc(c.slug)+'">'+esc(c.name)+'</option>').join("")}
 async function loadApplications(){if(!token())return;try{const rows=await api("/api/applications");appliedIds=new Set(rows.map(x=>x.job_id))}catch{}}
-function openApply(id){selectedJob=jobs.find(j=>j.id===id);if(!selectedJob)return;if(!token()){window.KM_SESSION?.requireLogin("Silakan Masuk atau Daftar untuk mengirim lamaran.");return}if(appliedIds.has(id)){toast("Kamu sudah mengirim lamaran untuk lowongan ini.");return}$("applyTitle").textContent=selectedJob.title;$("applyEmployer").textContent=selectedJob.employer_name||"Pemberi kerja";$("applyStatus").textContent="";$("applyDialog").showModal()}
+async function openApply(id){selectedJob=jobs.find(j=>j.id===id);if(!selectedJob)return;if(!token()){window.KM_SESSION?.requireLogin("Silakan Masuk atau Daftar untuk mengirim lamaran.");return}if(appliedIds.has(id)){toast("Kamu sudah mengirim lamaran untuk lowongan ini.");return}const selectedId=selectedJob.id;savedCvKey="";$("applyTitle").textContent=selectedJob.title;$("applyEmployer").textContent=selectedJob.employer_name||"Pemberi kerja";$("applyStatus").textContent="";$("savedCvOption").hidden=true;$("useSavedCv").checked=false;$("useSavedCv").disabled=false;$("savedCvStatus").textContent="Memeriksa CV tersimpan...";$("applyDialog").showModal();try{const saved=await api("/api/cv");if(selectedJob?.id!==selectedId)return;if(saved.cv_key){savedCvKey=saved.cv_key;$("savedCvOption").hidden=false;$("useSavedCv").disabled=false;$("savedCvStatus").textContent="CV dari Profil tersedia dan tetap privat sampai dilampirkan ke lamaran."}}catch(error){if(selectedJob?.id!==selectedId)return;$("savedCvOption").hidden=false;$("useSavedCv").disabled=true;$("savedCvStatus").textContent=error.message.toLowerCase().includes("cv belum diunggah")?"Belum ada CV tersimpan. Kamu bisa mengunggah CV PDF di atas atau menyimpannya melalui Profil.":"CV tersimpan belum dapat diperiksa: "+error.message}}
 $("searchForm").addEventListener("submit",e=>{e.preventDefault();loadJobs()});$("jobType").addEventListener("change",loadJobs);
 $("jobCategory").addEventListener("change",()=>{const opt=$("jobCategory").selectedOptions[0],isOther=opt?.dataset.slug==="lainnya";$("customCategoryWrap").hidden=!isOther;$("customCategory").required=isOther});
 function openPost(){if(!token()){window.KM_SESSION?.requireLogin("Silakan Masuk atau Daftar untuk memasang lowongan.");return}$("postStatus").textContent="";$("postDialog").showModal()}
 $("openPost").onclick=openPost;$("openPostBottom").onclick=openPost;
 document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>$(b.dataset.close).close()));
 $("postForm").addEventListener("submit",async e=>{e.preventDefault();const button=e.currentTarget.querySelector('[type="submit"]');button.disabled=true;$("postStatus").textContent="Sedang menyimpan lowongan...";$("postStatus").classList.remove("success");const d=new FormData(e.currentTarget),body=Object.fromEntries(d.entries());body.category_id=body.category_id||null;body.salary_min=body.salary_min||null;body.salary_max=body.salary_max||null;try{await api("/api/jobs",{method:"POST",body:JSON.stringify(body)});$("postStatus").textContent="Lowongan berhasil dipublikasikan."; $("postStatus").classList.add("success");e.currentTarget.reset();$("customCategoryWrap").hidden=true;setTimeout(()=>{$("postDialog").close();loadJobs()},800)}catch(error){$("postStatus").textContent=error.message}finally{button.disabled=false}});
-let pendingCvKey="",pendingCvName="";
-$("cvFile").addEventListener("change",()=>{pendingCvKey="";pendingCvName="";});
+let pendingCvKey="",pendingCvName="",savedCvKey="";
+$("cvFile").addEventListener("change",()=>{pendingCvKey="";pendingCvName="";if($("cvFile").files?.[0]?.size)$("useSavedCv").checked=false;});
 $("applyForm").addEventListener("submit",async e=>{
  e.preventDefault();if(!selectedJob)return;
  const button=e.currentTarget.querySelector('[type="submit"]');button.disabled=true;
- const d=new FormData(e.currentTarget),file=d.get("cv_file");let cvKey=pendingCvKey;
+ const d=new FormData(e.currentTarget),file=d.get("cv_file");let cvKey=pendingCvKey;if($("useSavedCv").checked&&!file?.size){if(!savedCvKey)throw new Error("CV tersimpan belum tersedia. Unggah CV PDF atau simpan CV melalui Profil.");cvKey=savedCvKey;}
  $("applyStatus").classList.remove("success");
  try{
   if(file&&file.size){
@@ -44,7 +44,7 @@ $("applyForm").addEventListener("submit",async e=>{
   }
   $("applyStatus").textContent="Mengirim lamaran...";
   await api("/api/applications",{method:"POST",body:JSON.stringify({job_id:selectedJob.id,cover_letter:d.get("cover_letter"),cv_url:d.get("cv_url"),cv_key:cvKey})});
-  appliedIds.add(selectedJob.id);pendingCvKey="";pendingCvName="";
+  appliedIds.add(selectedJob.id);pendingCvKey="";pendingCvName="";savedCvKey="";$("useSavedCv").checked=false;
   $("applyStatus").textContent="Lamaran berhasil dikirim.";$("applyStatus").classList.add("success");
   setTimeout(()=>{$("applyDialog").close();e.currentTarget.reset();render();loadMyActivity()},800);
  }catch(error){$("applyStatus").textContent=error.message;$("applyStatus").classList.remove("success")}
