@@ -151,6 +151,26 @@ try {
   } else {
     console.log("PASS persisted session restores signed-in homepage actions after reload");
   }
+
+  // An almost-expired access token must be renewed from the persisted device credential.
+  await page.route("https://kerjamudah-api-test.haryantobagus13.workers.dev/api/auth/refresh", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({ ok: true, data: {
+      token: "header." + btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 15 * 60 })) + ".signature",
+      refresh_token: "rotated-refresh-token",
+      user: { id: "session-qa-user", email: "session@example.com", full_name: "Session QA", role: "member" }
+    } })
+  }));
+  await page.evaluate(() => {
+    localStorage.setItem("km_token", "header." + btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 60 })) + ".signature");
+    localStorage.setItem("km_refresh_token", "stored-refresh-token");
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => localStorage.getItem("km_refresh_token") === "rotated-refresh-token", null, { timeout: 10000 });
+  const renewed = await page.evaluate(() => ({ hasToken: Boolean(localStorage.getItem("km_token")), refreshToken: localStorage.getItem("km_refresh_token") }));
+  if (!renewed.hasToken || renewed.refreshToken !== "rotated-refresh-token") failures.push("Persistent refresh credential did not rotate and persist after page restart.");
+  else console.log("PASS persistent device session renews after app/page restart");
+
   const backGuard = await page.evaluate(() => {
     let prompt = "";
     window.confirm = message => { prompt = message; return false; };
@@ -267,7 +287,8 @@ try {
   await page.route("https://kerjamudah-api-test.haryantobagus13.workers.dev/api/auth/login", route => route.fulfill({
     status: 200, contentType: "application/json",
     body: JSON.stringify({ ok: true, data: {
-      token: "header." + btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 80 * 24 * 60 * 60 })) + ".signature",
+      token: "header." + btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 15 * 60 })) + ".signature",
+      refresh_token: "login-refresh-token",
       user: { id: "login-qa-user", email: "login@example.com", full_name: "Login QA", role: "member" }
     } })
   }));
