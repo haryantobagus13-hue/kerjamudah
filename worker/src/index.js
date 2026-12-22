@@ -254,7 +254,7 @@ async function handle(req,env){
   const rows=await sql`SELECT s.id,s.title,s.description,s.price_idr,s.city,s.address,s.latitude,s.longitude,s.delivery_type,s.status,s.created_at,u.full_name AS provider_name,c.name AS category FROM services s JOIN users u ON u.id=s.provider_id LEFT JOIN service_categories c ON c.id=s.category_id WHERE s.status='pending' ORDER BY s.created_at ASC LIMIT 100`;
   return json({ok:true,data:rows});
  }
- const adminServiceStatusMatch=path.match(/^\\/api\\/admin\\/services\\/([0-9a-f-]{36})\\/status$/i);
+ const adminServiceStatusMatch=path.match(/^\/api\/admin\/services\/([0-9a-f-]{36})\/status$/i);
  if(adminServiceStatusMatch&&req.method==="PATCH"){
   let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
   const admins=await sql`SELECT id FROM users WHERE id=${user.sub} AND role='admin' AND is_active=true LIMIT 1`;
