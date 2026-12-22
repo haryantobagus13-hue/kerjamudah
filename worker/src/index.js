@@ -23,13 +23,27 @@ const sqlFor=env=>neon(env.DATABASE_URL);
 async function auth(req,env){
  const token=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");
  const payload=await verifyToken(token,env);
- const rows=await sqlFor(env)`SELECT id,role FROM users WHERE id=${payload.sub} AND is_active=true LIMIT 1`;
+ const sql=sqlFor(env);
+ if(!(await activeSession(sql,payload)))throw new Error("INVALID_TOKEN");
+ const rows=await sql`SELECT id,role FROM users WHERE id=${payload.sub} AND is_active=true LIMIT 1`;
  if(!rows.length)throw new Error("INVALID_TOKEN");
  return {...payload,role:rows[0].role};
 }
 async function hashRateLimitKey(value){
  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));
  return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,"0")).join("");
+}
+async function createPersistentSession(sql,user){
+ const bytes=crypto.getRandomValues(new Uint8Array(32));
+ const refreshToken=btoa(String.fromCharCode(...bytes)).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/g,"");
+ const tokenHash=await hashRateLimitKey(refreshToken);
+ const rows=await sql`INSERT INTO user_sessions(user_id,refresh_token_hash) VALUES(${user.id},${tokenHash}) RETURNING id`;
+ return {id:rows[0].id,refreshToken};
+}
+async function activeSession(sql,payload){
+ if(!payload.sid)return true;
+ const rows=await sql`SELECT id FROM user_sessions WHERE id=${payload.sid} AND user_id=${payload.sub} AND revoked_at IS NULL LIMIT 1`;
+ return rows.length>0;
 }
 async function consumeLoginAttempt(sql,keyHash,limit){
  const rows=await sql`
@@ -71,7 +85,9 @@ async function handle(req,env){
    )
    SELECT id,email,full_name,role FROM new_user`;
    const user=rows[0];
-   const token=await issueToken(user,env);return json({ok:true,data:{token,user}},201);
+   const session=await createPersistentSession(sql,user);
+   const token=await issueToken(user,env,session.id);
+   return json({ok:true,data:{token,refresh_token:session.refreshToken,user}},201);
   }catch(err){if(String(err?.message||"").toLowerCase().includes("duplicate")||String(err?.message||"").includes("users_email_key"))return fail("Email sudah digunakan.",409);throw err}
  }
  if(path==="/api/auth/login"&&req.method==="POST"){
@@ -86,14 +102,45 @@ async function handle(req,env){
   const rows=await sql`SELECT id,email,full_name,role,password_hash,is_active FROM users WHERE email=${email} LIMIT 1`;
   if(!rows.length||!rows[0].is_active||!(await verifyPassword(password,rows[0].password_hash)))return fail("Email atau kata sandi salah.",401);
   await sql`DELETE FROM login_rate_limits WHERE key_hash=${pairKey}`;
-  const user={id:rows[0].id,email:rows[0].email,full_name:rows[0].full_name,role:rows[0].role};return json({ok:true,data:{token:await issueToken(user,env),user}});
+  const user={id:rows[0].id,email:rows[0].email,full_name:rows[0].full_name,role:rows[0].role};
+  const session=await createPersistentSession(sql,user);
+  return json({ok:true,data:{token:await issueToken(user,env,session.id),refresh_token:session.refreshToken,user}});
+ }
+ if(path==="/api/auth/logout"&&req.method==="POST"){
+  let body={};try{body=await readJson(req)}catch{}
+  const refreshToken=String(body.refresh_token||"");
+  if(refreshToken){
+   const tokenHash=await hashRateLimitKey(refreshToken);
+   await sql`UPDATE user_sessions SET revoked_at=now() WHERE refresh_token_hash=${tokenHash} AND revoked_at IS NULL`;
+  }else{
+   const current=(req.headers.get("authorization")||"").replace(/^Bearer\\s+/i,"");
+   try{const payload=await verifyToken(current,env);if(payload.sid)await sql`UPDATE user_sessions SET revoked_at=now() WHERE id=${payload.sid} AND user_id=${payload.sub} AND revoked_at IS NULL`}catch{}
+  }
+  return json({ok:true,data:{logged_out:true}});
  }
  if(path==="/api/auth/refresh"&&req.method==="POST"){
-  let payload;try{const current=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");payload=await verifyToken(current,env)}catch{return fail("Sesi masuk sudah tidak berlaku. Silakan masuk kembali.",401)}
-  const rows=await sql`SELECT id,email,full_name,role FROM users WHERE id=${payload.sub} AND is_active=true LIMIT 1`;
-  if(!rows.length)return fail("Akun tidak aktif atau tidak ditemukan. Silakan masuk kembali.",401);
-  const user={id:rows[0].id,email:rows[0].email,full_name:rows[0].full_name,role:rows[0].role};
-  return json({ok:true,data:{token:await issueToken(user,env),user}});
+  let body={};try{if((req.headers.get("content-type")||"").includes("application/json"))body=await readJson(req)}catch{return fail("Data sesi tidak valid.",400)}
+  const suppliedRefresh=String(body.refresh_token||"");
+  if(suppliedRefresh){
+   const oldHash=await hashRateLimitKey(suppliedRefresh);
+   const bytes=crypto.getRandomValues(new Uint8Array(32));
+   const nextRefreshToken=btoa(String.fromCharCode(...bytes)).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/g,"");
+   const nextHash=await hashRateLimitKey(nextRefreshToken);
+   const rotated=await sql`UPDATE user_sessions SET refresh_token_hash=${nextHash},last_used_at=now() WHERE refresh_token_hash=${oldHash} AND revoked_at IS NULL RETURNING id,user_id`;
+   if(!rotated.length)return fail("Sesi masuk sudah dicabut. Silakan masuk kembali.",401);
+   const sessionId=rotated[0].id;
+   const users=await sql`SELECT id,email,full_name,role FROM users WHERE id=${rotated[0].user_id} AND is_active=true LIMIT 1`;
+   if(!users.length){await sql`UPDATE user_sessions SET revoked_at=now() WHERE id=${sessionId}`;return fail("Akun tidak aktif atau tidak ditemukan.",401)}
+   const user=users[0];
+   return json({ok:true,data:{token:await issueToken(user,env,sessionId),refresh_token:nextRefreshToken,user}});
+  }
+  // One-time migration for existing 90-day access tokens from earlier builds.
+  let legacy;try{const current=(req.headers.get("authorization")||"").replace(/^Bearer\\s+/i,"");legacy=await verifyToken(current,env)}catch{return fail("Sesi lama sudah tidak berlaku. Silakan masuk kembali satu kali.",401)}
+  if(legacy.sid)return fail("Token pembaruan tidak ditemukan. Silakan masuk kembali.",401);
+  const users=await sql`SELECT id,email,full_name,role FROM users WHERE id=${legacy.sub} AND is_active=true LIMIT 1`;
+  if(!users.length)return fail("Akun tidak aktif atau tidak ditemukan.",401);
+  const user=users[0],session=await createPersistentSession(sql,user);
+  return json({ok:true,data:{token:await issueToken(user,env,session.id),refresh_token:session.refreshToken,user}});
  }
  if(path==="/api/me"&&req.method==="GET"){
   let payload;try{const token=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");payload=await verifyToken(token,env)}catch{return fail("Silakan masuk kembali.",401)}
