@@ -204,5 +204,42 @@ if (!Array.isArray(serviceCategories.data.data) || !Array.isArray(services.data.
 }
 pass("service marketplace category and listing endpoints are readable");
 
+const serviceCategory = serviceCategories.data.data[0];
+if (!serviceCategory) throw new Error("No active service category is available.");
+const serviceTitle = "QA Service " + runId.slice(0, 8);
+const createdService = await call("/api/provider/services", {
+  method: "POST", token: applicantToken, expected: 201,
+  body: {
+    title: serviceTitle,
+    description: "Layanan pengujian otomatis untuk memastikan alamat dan koordinat lokasi tersimpan.",
+    category_id: serviceCategory.id,
+    price_idr: 25000,
+    delivery_type: "local",
+    city: "Jakarta",
+    address: "Jl. Pengujian KerjaMudah No. 10, Jakarta",
+    latitude: -6.2,
+    longitude: 106.8166667
+  }
+});
+const serviceId = createdService.data.data.id;
+if (!serviceId || createdService.data.data.status !== "pending") {
+  throw new Error("New provider service did not enter pending review.");
+}
+const providerServices = await call("/api/provider/services", { token: applicantToken });
+const savedService = providerServices.data.data.find((item) => item.id === serviceId);
+if (!savedService || savedService.address !== "Jl. Pengujian KerjaMudah No. 10, Jakarta" ||
+    Number(savedService.latitude) !== -6.2 || Number(savedService.longitude) !== 106.8166667) {
+  throw new Error("Provider service address or GPS coordinates did not persist.");
+}
+pass("provider can submit a local service and persist editable address plus GPS coordinates");
+
+const orderHistory = await call("/api/orders", { token: applicantToken });
+if (!Array.isArray(orderHistory.data.data)) throw new Error("Order history did not return an array.");
+await call("/api/orders", {
+  method: "POST", token: applicantToken, expected: 404,
+  body: { service_id: crypto.randomUUID(), note: "QA invalid service order." }
+});
+pass("authenticated order history is readable and unpublished/nonexistent services cannot be ordered");
+
 console.log(`KerjaMudah TEST end-to-end checks passed: ${checks.length}.`);
 console.log("QA cleanup identifiers (TEST database only):", JSON.stringify({ employerEmail, applicantEmail, jobId, applicationId }));
