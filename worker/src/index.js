@@ -194,7 +194,7 @@ async function handle(req,env){
   let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
   const rows=await sql`SELECT cv_storage_key FROM user_profiles WHERE user_id=${user.sub} LIMIT 1`;
   if(!rows[0]?.cv_storage_key)return fail("CV belum diunggah.",404);
-  return json({ok:true,data:{cv_url:await cvReadUrl(env,rows[0].cv_storage_key)}});
+  return json({ok:true,data:{cv_key:rows[0].cv_storage_key,cv_url:await cvReadUrl(env,rows[0].cv_storage_key)}});
  }
  if(path==="/api/cv"&&req.method==="POST"){
   let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
