@@ -1,0 +1,41 @@
+/* KerjaMudah Social 2.0 — complete purple/white visual foundation */
+:root{
+ --km-purple:#6841c8;--km-purple-deep:#4f2ca8;--km-lilac:#eee8fb;--km-lilac-2:#f7f4fd;
+ --km-ink:#211a32;--km-muted:#777187;--km-line:#e9e3f2;--km-white:#fff;
+ --km-shadow:0 14px 38px rgba(55,34,94,.075);--km-radius:20px;
+ --purple:var(--km-purple);--purple2:#8a6be0;--ink:var(--km-ink);--muted:var(--km-muted);
+ --line:var(--km-line);--bg:#f8f6fc;--card:#fff;
+}
+html{scroll-behavior:smooth}
+body{background:#f8f6fc!important;color:var(--km-ink)!important;font-family:Inter,"DM Sans",system-ui,sans-serif!important}
+button,a,input,textarea,select{ -webkit-tap-highlight-color:transparent}
+button,.btn,.primary,.social-primary{transition:transform .18s ease,box-shadow .18s ease,background .18s ease}
+button:hover,.btn:hover,.primary:hover,.social-primary:hover{transform:translateY(-1px)}
+:where(.feed-header,.social-header,.bar,.topbar,.jobs-header){background:rgba(255,255,255,.94)!important;border-bottom:1px solid var(--km-line)!important;box-shadow:0 5px 24px rgba(43,25,82,.035)!important;backdrop-filter:blur(16px)}
+:where(.feed-shell,.social-wrap,.wrap,.jobs-content){max-width:920px!important}
+:where(.social-panel,.panel,.shortcut-card,.feed-card,.post-card,.user-card,.conversation-card,.job-card,.service-card,.card,.composer,.feed-composer){
+ background:#fff!important;border:1px solid var(--km-line)!important;border-radius:var(--km-radius)!important;box-shadow:var(--km-shadow)!important
+}
+:where(.btn-primary,.primary,.social-primary,.btn,.button-primary,.header-cta){
+ background:linear-gradient(135deg,#8a6be0 0%,#6841c8 55%,#5633b3 100%)!important;color:#fff!important;border:0!important;box-shadow:0 8px 20px rgba(104,65,200,.2)
+}
+:where(.icon-action,.shortcut-icon,.feed-logo,.brand-icon,.mark){background:linear-gradient(145deg,#9579e6,#5934b6)!important;color:#fff!important}
+:where(input,textarea,select){border-color:#e3dcef!important;border-radius:13px!important;background:#fff}
+:where(input,textarea,select):focus{outline:3px solid rgba(104,65,200,.13)!important;border-color:#8a6be0!important}
+:where(.social-title,.intro h1,.jobs-section-head h2){letter-spacing:-.7px}
+:where(.social-page,.feed-page,.jobs-page){background:#f8f6fc!important}
+:where(.feed-brand,.social-brand,.brand){color:#2a2140}
+:where(.feed-brand span:last-child,.social-brand b,.brand-accent,.brand span:last-child){color:#6841c8!important}
+:where(.feed-filter,.filter-chip,.tab,.social-history button){border-radius:999px!important}
+:where(.feed-filter.active,.filter-chip.active,.tab.active){background:#6841c8!important;color:#fff!important;border-color:#6841c8!important}
+:where(.bottom-nav,.feed-nav,.social-bottom-nav){background:rgba(255,255,255,.96)!important;border-top:1px solid var(--km-line)!important;box-shadow:0 -8px 28px rgba(42,27,76,.055)!important;backdrop-filter:blur(18px)}
+:where(.bottom-nav .active,.feed-nav .active,.social-bottom-nav .active){color:#6841c8!important}
+:where(.jobs-hero){background:linear-gradient(135deg,#eee8fb,#faf8ff 62%,#e9e1fa)!important;border:1px solid #e4daf6}
+:where(.jobs-hero h1 span){color:#6841c8!important}
+:where(.status,.eyebrow){color:#6841c8}
+img{max-width:100%}
+@media(max-width:640px){
+ :where(.feed-shell,.social-wrap,.wrap,.jobs-content){padding-left:12px!important;padding-right:12px!important}
+ :where(.social-panel,.panel,.feed-card,.post-card,.composer){border-radius:17px!important}
+ :where(.feed-header,.social-header,.bar){padding-left:14px!important;padding-right:14px!important}
+}
