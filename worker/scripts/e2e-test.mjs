@@ -295,9 +295,17 @@ if (invalidServicePhoto.status !== 400) throw new Error("Unsupported service pho
 const servicePhotoUpload = await fetch(base + "/api/provider/services/image", { method: "POST", headers: { authorization: "Bearer " + applicantToken, "content-type": "image/png" }, body: pngBytes });
 const servicePhotoResult = await servicePhotoUpload.json().catch(() => null);
 if (servicePhotoUpload.status !== 201 || servicePhotoResult?.ok !== true || !servicePhotoResult.data?.image_key?.startsWith("service-photos/")) throw new Error("Valid service photo upload failed.");
+const forgedServicePhoto = await fetch(base + "/api/provider/services/image", { method: "POST", headers: { authorization: "Bearer " + applicantToken, "content-type": "image/png" }, body: new TextEncoder().encode("not a real PNG") });
+if (forgedServicePhoto.status !== 400) throw new Error("Service photo upload accepted invalid image bytes.");
+const crossAccountDelete = await fetch(base + "/api/provider/services/image", {
+  method: "DELETE",
+  headers: { authorization: "Bearer " + employerToken, "content-type": "application/json" },
+  body: JSON.stringify({ image_key: servicePhotoResult.data.image_key })
+});
+if (crossAccountDelete.status !== 403) throw new Error("A different account could delete another provider's service photo.");
 const servicePhotoDownload = await fetch(servicePhotoResult.data.image_url, { signal: AbortSignal.timeout(15000) });
 if (!servicePhotoDownload.ok || !(servicePhotoDownload.headers.get("content-type") || "").includes("image/png")) throw new Error("Service photo signed URL did not return PNG.");
-pass("provider service photo uploads to private storage and returns a signed preview URL");
+pass("provider service photo uploads privately, validates image bytes, protects ownership, and returns a signed preview URL");
 
 const serviceCategory = serviceCategories.data.data[0];
 if (!serviceCategory) throw new Error("No active service category is available.");
