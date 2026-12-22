@@ -47,6 +47,50 @@ const applicantToken = applicant.data.data.token;
 if (!employerToken || !applicantToken) throw new Error("Registration did not return authentication tokens.");
 pass("two isolated QA accounts can register");
 
+const passwordLogin = await call("/api/auth/login", {
+  method: "POST",
+  body: { email: applicantEmail, password }
+});
+const loginToken = passwordLogin.data.data.token;
+if (!loginToken || passwordLogin.data.data.user?.email !== applicantEmail) {
+  throw new Error("Password login did not return the expected user and token.");
+}
+const restoredIdentity = await call("/api/me", { token: loginToken });
+if (restoredIdentity.data.data.email !== applicantEmail) {
+  throw new Error("Password-login token could not restore the authenticated identity.");
+}
+await call("/api/auth/login", {
+  method: "POST", expected: 401,
+  body: { email: applicantEmail, password: password + "-wrong" }
+});
+pass("password login creates a working session and rejects an incorrect password");
+
+const allowedOrigin = "https://feat-profile-ui-foundation.kerjamudah.pages.dev";
+const allowedPreflight = await fetch(base + "/api/profile/avatar", {
+  method: "OPTIONS",
+  headers: {
+    origin: allowedOrigin,
+    "access-control-request-method": "POST",
+    "access-control-request-headers": "authorization,content-type"
+  },
+  signal: AbortSignal.timeout(15000)
+});
+if (allowedPreflight.status !== 204 ||
+    allowedPreflight.headers.get("access-control-allow-origin") !== allowedOrigin ||
+    !(allowedPreflight.headers.get("access-control-allow-methods") || "").includes("POST") ||
+    !(allowedPreflight.headers.get("access-control-allow-headers") || "").includes("authorization")) {
+  throw new Error("Allowed browser CORS preflight did not return the expected headers.");
+}
+const deniedOrigin = await fetch(base + "/api/profile/avatar", {
+  method: "OPTIONS",
+  headers: { origin: "https://not-allowed.example" },
+  signal: AbortSignal.timeout(15000)
+});
+if (deniedOrigin.status !== 403) {
+  throw new Error("Unapproved browser origin was not rejected by CORS.");
+}
+pass("browser CORS preflight allows the preview origin and rejects unknown origins");
+
 await call("/api/auth/register", {
   method: "POST", expected: 409,
   body: { full_name: "QA Employer", email: employerEmail, password, phone: "" }
