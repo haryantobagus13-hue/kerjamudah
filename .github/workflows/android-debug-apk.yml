@@ -2,6 +2,11 @@ name: Build KerjaMudah Android Debug APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feat/profile-ui-foundation
+    paths:
+      - .github/workflows/android-debug-apk.yml
 
 permissions:
   contents: read
