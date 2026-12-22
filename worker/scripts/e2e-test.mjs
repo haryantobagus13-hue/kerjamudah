@@ -52,27 +52,30 @@ const passwordLogin = await call("/api/auth/login", {
   body: { email: applicantEmail, password }
 });
 const loginToken = passwordLogin.data.data.token;
-if (!loginToken || passwordLogin.data.data.user?.email !== applicantEmail) {
-  throw new Error("Password login did not return the expected user and token.");
+const loginRefreshToken = passwordLogin.data.data.refresh_token;
+if (!loginToken || !loginRefreshToken || passwordLogin.data.data.user?.email !== applicantEmail) {
+  throw new Error("Password login did not return the expected user, access token and refresh token.");
 }
 const restoredIdentity = await call("/api/me", { token: loginToken });
-if (restoredIdentity.data.data.email !== applicantEmail) {
-  throw new Error("Password-login token could not restore the authenticated identity.");
+if (restoredIdentity.data.data.email !== applicantEmail) throw new Error("Password-login token could not restore the authenticated identity.");
+const accessPayload = JSON.parse(Buffer.from(loginToken.split(".")[1], "base64url").toString("utf8"));
+if (accessPayload.exp < Math.floor(Date.now() / 1000) + 14 * 60 || accessPayload.exp > Math.floor(Date.now() / 1000) + 16 * 60) {
+  throw new Error("Access token does not have the expected short-lived 15-minute lifetime.");
 }
-const refreshedSession = await call("/api/auth/refresh", { method: "POST", token: loginToken });
+const refreshedSession = await call("/api/auth/refresh", { method: "POST", body: { refresh_token: loginRefreshToken } });
 const refreshedToken = refreshedSession.data.data.token;
-if (!refreshedToken) {
-  throw new Error("Session refresh did not return a token.");
-}
-const refreshedPayload = JSON.parse(Buffer.from(refreshedToken.split(".")[1], "base64url").toString("utf8"));
-if (refreshedPayload.exp < Math.floor(Date.now() / 1000) + 89 * 24 * 60 * 60) {
-  throw new Error("Refreshed session does not have the expected rolling lifetime.");
-}
+const rotatedRefreshToken = refreshedSession.data.data.refresh_token;
+if (!refreshedToken || !rotatedRefreshToken || rotatedRefreshToken === loginRefreshToken) throw new Error("Refresh token was not rotated.");
 const refreshedIdentity = await call("/api/me", { token: refreshedToken });
-if (refreshedIdentity.data.data.email !== applicantEmail) {
-  throw new Error("Refreshed session did not preserve the signed-in identity.");
-}
-pass("rolling session refresh issues a replacement token and preserves account identity");
+if (refreshedIdentity.data.data.email !== applicantEmail) throw new Error("Refreshed session did not preserve account identity.");
+await call("/api/auth/refresh", { method: "POST", body: { refresh_token: loginRefreshToken }, expected: 401 });
+pass("short-lived access token refreshes through a rotated persistent credential; previous refresh token is rejected");
+
+const logoutTest = await call("/api/auth/login", { method: "POST", body: { email: applicantEmail, password } });
+await call("/api/auth/logout", { method: "POST", body: { refresh_token: logoutTest.data.data.refresh_token } });
+await call("/api/me", { token: logoutTest.data.data.token, expected: 401 });
+await call("/api/auth/refresh", { method: "POST", body: { refresh_token: logoutTest.data.data.refresh_token }, expected: 401 });
+pass("explicit logout revokes the device session and prevents further refresh");
 await call("/api/auth/login", {
   method: "POST", expected: 401,
   body: { email: applicantEmail, password: password + "-wrong" }
