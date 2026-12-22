@@ -77,6 +77,7 @@
  <label>Surat pengantar (opsional)<textarea name="cover_letter" rows="5" maxlength="3000" placeholder="Ceritakan secara singkat mengapa kamu cocok untuk pekerjaan ini."></textarea></label>
  <label>Unggah CV PDF (opsional)<input id="cvFile" name="cv_file" type="file" accept="application/pdf,.pdf"></label>
  <p class="fine-print">Format PDF, ukuran maksimal 5 MB. File disimpan secara privat dan hanya dapat dibuka oleh pemberi kerja lowongan yang kamu lamar.</p>
+ <div id="savedCvOption" class="fine-print" hidden><label><input id="useSavedCv" type="checkbox"> Gunakan CV PDF yang sudah tersimpan di Profil</label><small id="savedCvStatus" role="status">Memeriksa CV tersimpan...</small></div>
  <label>Atau tautan CV (opsional)<input name="cv_url" type="url" maxlength="1000" placeholder="https://..."></label>
  <p id="applyStatus" class="jobs-status" role="status" aria-live="polite"></p>
  <button class="btn btn-primary full" type="submit">Kirim lamaran</button>
