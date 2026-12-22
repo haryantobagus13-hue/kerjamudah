@@ -35,7 +35,7 @@
   <section class="section services-section">
     <div class="section-heading row-heading"><div><span class="eyebrow">PILIHAN LAYANAN</span><h2>Jasa yang tersedia</h2><p id="resultCount">Memuat layanan...</p></div><select id="typeFilter" aria-label="Filter jenis layanan"><option value="Semua">Semua layanan</option><option value="Online">Online</option><option value="Lokal">Lokal</option></select></div>
     <div id="services" class="service-grid"></div>
-    <p class="demo-note">Contoh layanan untuk pratinjau. Saat aplikasi online, daftar jasa akan berasal dari penyedia yang terdaftar.</p>
+    <p class="demo-note">Daftar layanan berasal dari server KerjaMudah. Layanan baru tampil setelah pemeriksaan admin.</p>
   </section>
   <section id="how" class="section how-section">
     <div class="section-heading"><span class="eyebrow">TIDAK RIBET</span><h2>Pesan jasa dalam 3 langkah</h2><p>Alur dibuat singkat supaya kamu tidak bingung.</p></div>
@@ -48,24 +48,24 @@
 <dialog id="orderDialog" class="modal"><form id="orderForm" class="modal-card">
   <button type="button" class="modal-close" id="closeOrder" aria-label="Tutup">×</button>
   <span class="eyebrow">PERMINTAAN LAYANAN</span><h2 id="modalTitle">Pesan layanan</h2><p id="modalPrice" class="muted"></p>
-  <label>Nama lengkap<input name="customer" required maxlength="80" placeholder="Nama kamu"></label>
-  <label>Nomor WhatsApp<input name="phone" required inputmode="tel" maxlength="20" placeholder="08xxxxxxxxxx"></label>
-  <label>Ceritakan kebutuhanmu<textarea name="details" required maxlength="1000" rows="4" placeholder="Contoh: Saya butuh desain 1 poster untuk promosi..."></textarea></label>
-  <button class="btn btn-primary full" type="submit">Kirim permintaan demo</button>
-  <p class="fine-print">Pratinjau saja: permintaan belum dikirim ke penyedia dan belum ada pembayaran.</p>
+  <label>Ceritakan kebutuhanmu<textarea name="details" required maxlength="1000" rows="4" placeholder="Jelaskan kebutuhan, lokasi, dan waktu yang kamu inginkan..."></textarea></label>
+  <p id="orderStatus" class="fine-print" role="status"></p>
+  <button class="btn btn-primary full" type="submit">Kirim permintaan layanan</button>
+  <p class="fine-print">Permintaan dikirim melalui akun KerjaMudah. Harga akhir dan pembayaran disepakati dengan penyedia.</p>
 </form></dialog>
 
 <dialog id="providerDialog" class="modal"><form id="providerForm" class="modal-card">
   <button type="button" class="modal-close" id="closeProvider" aria-label="Tutup">×</button>
-  <span class="eyebrow">UNTUK PENYEDIA JASA</span><h2>Tawarkan jasamu</h2><p class="muted">Isi singkat dulu. Pada versi online, akun penyedia akan dibuat dengan aman.</p>
-  <label>Nama layanan<input name="title" required maxlength="80" placeholder="Contoh: Edit video pendek"></label>
-  <label>Kategori<select name="category"><option>Desain & Kreatif</option><option>Video & Fotografi</option><option>Teknologi</option><option>Penulisan</option><option>Jasa Rumah</option><option>Jasa Lokal Lainnya</option></select></label>
-  <label>Jenis layanan<select name="type"><option>Online</option><option>Lokal</option></select></label>
-  <label>Kota / area (jika lokal)<input name="city" placeholder="Contoh: Jakarta Selatan"></label>
-  <label>Harga mulai (Rp)<input name="price" type="number" min="1000" required placeholder="50000"></label>
-  <label>Nama penyedia<input name="provider" required maxlength="80" placeholder="Nama atau nama usaha"></label>
-  <button class="btn btn-primary full" type="submit">Simpan contoh layanan</button>
-  <p class="fine-print">Data pratinjau tersimpan di perangkat ini saja.</p>
+  <span class="eyebrow">UNTUK PENYEDIA JASA</span><h2>Tawarkan jasamu</h2><p class="muted">Masuk terlebih dahulu. Layanan akan diperiksa admin sebelum tampil untuk pelanggan.</p>
+  <label>Nama layanan<input name="title" required minlength="5" maxlength="120" placeholder="Contoh: Edit video pendek"></label>
+  <label>Deskripsi layanan<textarea name="description" required minlength="20" maxlength="5000" rows="4" placeholder="Jelaskan layanan, hasil yang diterima, dan pengalamanmu."></textarea></label>
+  <label>Kategori<select id="serviceCategory" name="category_id" required><option value="">Memuat kategori...</option></select></label>
+  <label>Jenis layanan<select name="type"><option value="online">Online</option><option value="local">Lokal</option><option value="both">Online & Lokal</option></select></label>
+  <label>Kota / area (wajib untuk layanan lokal)<input name="city" maxlength="100" placeholder="Contoh: Jakarta Selatan"></label>
+  <label>Harga mulai (Rp)<input name="price" type="number" min="1" max="1000000000" required placeholder="50000"></label>
+  <p id="providerStatus" class="fine-print" role="status"></p>
+  <button class="btn btn-primary full" type="submit">Kirim layanan untuk ditinjau</button>
+  <p class="fine-print">Layanan akan tampil setelah disetujui admin.</p>
 </form></dialog>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="./app.js"></script>
