@@ -11,6 +11,7 @@ on:
       - package-lock.json
       - capacitor.config.json
       - frontend/**
+      - scripts/android-emulator-smoke.sh
 
 permissions:
   contents: read
