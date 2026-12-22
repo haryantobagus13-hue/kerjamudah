@@ -163,6 +163,14 @@ const serviceFeedPost = await call("/api/feed/posts", {
   method: "POST", token: applicantToken, expected: 201,
   body: { post_type: "service", category: "online", city: "Bandung", body: "QA jasa online feed.", wage_negotiable: true }
 });
+const onlineJobPost = await call("/api/feed/posts", {
+  method: "POST", token: employerToken, expected: 201,
+  body: { post_type: "job", category: "online", city: "Jakarta", body: "QA lowongan online.", wage_amount_idr: 3000000 }
+});
+const offlineServicePost = await call("/api/feed/posts", {
+  method: "POST", token: applicantToken, expected: 201,
+  body: { post_type: "service", category: "offline", city: "Jakarta", body: "QA jasa offline.", wage_amount_idr: 50000 }
+});
 const skillFeedPost = await call("/api/feed/posts", {
   method: "POST", token: applicantToken, expected: 201,
   body: { post_type: "skill", skill_name: "Editor video", body: "QA keahlian editor video." }
@@ -183,6 +191,12 @@ const offlineFeed = await call("/api/feed?type=offline", {});
 if (!offlineFeed.data.data.some(p => p.id === jobFeedPost.data.data.id && p.post_type === "OFFLINE")) throw new Error("Offline feed post was not listed.");
 const onlineFeed = await call("/api/feed?type=online", {});
 if (!onlineFeed.data.data.some(p => p.id === serviceFeedPost.data.data.id && p.post_type === "ONLINE")) throw new Error("Online feed post was not listed.");
+const offlineJobsOnly = await call("/api/feed?type=offline&post_type=job", {});
+if (!offlineJobsOnly.data.data.some(p => p.id === jobFeedPost.data.data.id) || offlineJobsOnly.data.data.some(p => p.id === offlineServicePost.data.data.id)) throw new Error("Cari Kerja Offline returned a non-job post or missed an offline job.");
+const onlineServicesOnly = await call("/api/feed?type=online&post_type=service", {});
+if (!onlineServicesOnly.data.data.some(p => p.id === serviceFeedPost.data.data.id) || onlineServicesOnly.data.data.some(p => p.id === onlineJobPost.data.data.id)) throw new Error("Cari Jasa Online returned a non-service post or missed an online service.");
+const onlineJobFeed = await call("/api/feed?post=" + onlineJobPost.data.data.id, {});
+if (!onlineJobFeed.data.data.some(p => p.id === onlineJobPost.data.data.id && p.post_type === "ONLINE" && p.post_kind === "job")) throw new Error("Feed label or post action kind did not preserve the selected category.");
 const skillFeed = await call("/api/feed?type=skill", {});
 if (!skillFeed.data.data.some(p => p.id === skillFeedPost.data.data.id && p.post_type === "KEAHLIAN")) throw new Error("Skill feed post was not listed.");
 const cityFeed = await call("/api/feed?city=Jakarta", {});
