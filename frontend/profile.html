@@ -35,7 +35,12 @@
       <div class="actions"><span id="status" role="status" aria-live="polite"></span><button type="submit" id="saveButton">Simpan perubahan</button></div>
     </form>
   </section>
-  <section class="panel order-panel" aria-labelledby="orderHeading">
+    <section class="panel order-panel" aria-labelledby="notificationHeading">
+    <div class="order-heading"><div><p class="eyebrow">PEMBARUAN AKUN</p><h2 id="notificationHeading">Notifikasi</h2></div><button id="refreshNotifications" type="button" class="refresh-orders">Muat ulang</button></div>
+    <p id="notificationStatus" class="order-muted" role="status" aria-live="polite">Memuat notifikasi...</p>
+    <div id="notificationList" class="notification-list"></div>
+  </section>
+<section class="panel order-panel" aria-labelledby="orderHeading">
     <div class="order-heading"><div><p class="eyebrow">AKTIVITAS AKUN</p><h2 id="orderHeading">Riwayat Pesanan</h2></div><button id="refreshOrders" type="button" class="refresh-orders">Muat ulang</button></div>
     <p id="orderHistoryStatus" class="order-muted" role="status" aria-live="polite">Memuat riwayat pesanan...</p>
     <div id="orderHistoryList" class="order-list"></div>
@@ -49,7 +54,15 @@
     <p id="reviewStatus" role="status" aria-live="polite"></p>
     <button type="submit" class="review-submit">Kirim ulasan</button>
   </form></dialog>
+  <dialog id="chatDialog" class="chat-dialog"><section class="chat-shell">
+    <button type="button" class="review-close" id="closeChat" aria-label="Tutup">×</button>
+    <p class="eyebrow">PESANAN KERJAMUDAH</p><h2 id="chatTitle">Chat pesanan</h2>
+    <input type="hidden" id="chatOrderId">
+    <div id="chatMessages" class="chat-messages" aria-live="polite"><p class="chat-muted">Memuat percakapan...</p></div>
+    <form id="chatForm" class="chat-compose"><textarea id="chatMessage" name="message" required maxlength="2000" rows="2" placeholder="Tulis pesan untuk pelanggan atau penyedia..."></textarea><button type="submit">Kirim pesan</button></form>
+    <p id="chatStatus" class="chat-status" role="status" aria-live="polite"></p>
+  </section></dialog>
   <p class="footnote">Jangan masukkan kata sandi atau informasi rahasia ke bagian profil.</p>
 </main>
-<script src="./profile.js?v=20261222-review-1"></script>
+<script src="./profile.js?v=20261222-chat-1"></script>
 </body></html>
