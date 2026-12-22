@@ -68,7 +68,7 @@
       try {
         const response = await fetch(API_BASE + "/api/auth/refresh", {
           method: "POST",
-          headers: { "content-type": "application/json", ...(current && !refreshToken ? { authorization: "Bearer " + current } : {}) },
+          headers: { ...(refreshToken ? { "content-type": "application/json" } : {}), ...(current && !refreshToken ? { authorization: "Bearer " + current } : {}) },
           body: refreshToken ? JSON.stringify({ refresh_token: refreshToken }) : undefined
         });
         const result = await response.json().catch(() => null);
