@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#5b35c9">
+<meta name="description" content="Cari jasa online dan lokal, pesan layanan, atau tawarkan keahlian di KerjaMudah.">
+<title>Katalog Jasa — KerjaMudah</title>
+<link rel="stylesheet" href="./social.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f5fb;color:#282238;font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.market-header{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px max(18px,calc((100% - 1120px)/2));background:#fff;border-bottom:1px solid #ece8f3}
+.market-brand{font-weight:900;text-decoration:none;color:#39236d;font-size:20px}.market-brand span{color:#8a55d7}
+.market-links{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.market-links a{color:#514767;text-decoration:none;font-weight:700;font-size:14px}.market-links .market-cta{background:#5b35c9;color:white;padding:10px 14px;border-radius:11px}
+.market-main{max-width:1120px;margin:0 auto;padding:24px 18px 90px}.market-hero{background:linear-gradient(130deg,#f0eaff,#fff);border:1px solid #e9e1fa;border-radius:22px;padding:28px;margin-bottom:20px}.market-kicker{font-size:11px;font-weight:900;letter-spacing:.12em;color:#7851c2}.market-hero h1{font-size:clamp(26px,5vw,38px);margin:8px 0}.market-hero p{color:#6f687d;max-width:650px;line-height:1.6;margin:0}
+.market-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.market-actions button{border:0;border-radius:12px;padding:12px 16px;font-weight:800;cursor:pointer}.market-actions .primary{background:#5b35c9;color:#fff}.market-actions .secondary{background:#fff;color:#5b35c9;border:1px solid #ddd1f4}
+.market-search{display:grid;grid-template-columns:minmax(0,1fr) 180px auto;gap:10px;margin:20px 0}.market-search input,.market-search select{width:100%;min-width:0;padding:13px;border:1px solid #ded8e9;border-radius:12px;background:#fff;font:inherit}.market-search button{border:0;border-radius:12px;padding:0 18px;background:#5b35c9;color:#fff;font-weight:800}
+.market-section{margin:24px 0}.market-heading{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap}.market-heading h2{margin:0 0 5px;font-size:22px}.market-heading p{margin:0;color:#7b7489;font-size:14px}
+#categories{display:flex;gap:8px;overflow-x:auto;padding:14px 0}#categories .category{white-space:nowrap;border:1px solid #e5dff0;background:#fff;border-radius:999px;padding:9px 14px;color:#5c536e;cursor:pointer}#categories .category.active{background:#5b35c9;color:#fff;border-color:#5b35c9}
+#services{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}.service-card{background:#fff;border:1px solid #ece8f3;border-radius:18px;padding:15px;min-width:0;box-shadow:0 8px 24px #32205b08}.service-photo{width:100%;height:170px;object-fit:cover;border-radius:12px;background:#f1edf8}.service-card h3{font-size:18px;margin:10px 0 5px}.service-top .tag,.tag{display:inline-block;background:#f1ebff;color:#6844ad;border-radius:999px;padding:5px 9px;font-size:11px;font-weight:800}.service-rating{margin:4px 0;color:#a06a16;font-weight:700;font-size:13px}.service-meta{font-size:13px;color:#6e687b;line-height:1.55}.service-map-link{display:block;color:#5b35c9;margin-top:5px;font-weight:700}.service-bottom{display:flex;align-items:end;justify-content:space-between;gap:8px;margin-top:15px}.price{font-weight:900;color:#39236d}.price small{display:block;font-size:10px;color:#827a91;letter-spacing:.08em}.small-btn{border:0;border-radius:10px;background:#5b35c9;color:#fff;padding:10px 12px;font-weight:800;cursor:pointer}.empty{background:#fff;border:1px dashed #dcd4e9;border-radius:16px;padding:25px;color:#777087;text-align:center;grid-column:1/-1}
+#jobPreview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}.job-preview-card{background:#fff;border:1px solid #ece8f3;border-radius:15px;padding:14px}.job-preview-card h3{margin:9px 0 5px;font-size:16px}.job-preview-card p{font-size:13px;color:#756e83}.job-preview-foot{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:12px}.job-preview-foot a{color:#5b35c9;font-weight:800}
+.market-dialog{border:0;border-radius:20px;padding:0;width:min(620px,calc(100% - 24px));max-height:90vh;overflow:auto;box-shadow:0 25px 90px #1d123e45}.market-dialog::backdrop{background:#1d1530a6}.market-form{padding:24px;display:grid;gap:13px}.market-form h2{margin:0 0 4px}.market-form label{display:grid;gap:6px;font-weight:700;font-size:14px}.market-form input,.market-form textarea,.market-form select{width:100%;padding:12px;border:1px solid #ded8e9;border-radius:11px;font:inherit}.market-form small,.market-muted{color:#7a7388;font-weight:400;line-height:1.5}.market-form button[type=submit]{border:0;border-radius:12px;padding:13px;background:#5b35c9;color:white;font-weight:800}.market-close{justify-self:end;border:0;background:#f2eff7;border-radius:50%;width:34px;height:34px;font-size:22px;cursor:pointer}.market-status{min-height:22px;color:#695b7e;font-size:13px}#serviceMap{height:230px;border-radius:12px;border:1px solid #e4deef;z-index:1}.map-actions{display:flex;gap:8px;flex-wrap:wrap}.map-actions button{border:1px solid #ddd1f4;border-radius:10px;padding:9px 12px;background:#f8f5ff;color:#5b35c9;font-weight:800}
+.market-nav{position:fixed;bottom:0;left:0;right:0;z-index:30;display:flex;justify-content:space-around;gap:4px;background:#fff;border-top:1px solid #e9e4f0;padding:9px 8px calc(9px + env(safe-area-inset-bottom))}.market-nav a{display:flex;flex-direction:column;align-items:center;gap:3px;color:#756d84;text-decoration:none;font-size:11px;font-weight:700}.market-nav a.active{color:#5b35c9}
+#toast{position:fixed;bottom:85px;left:50%;transform:translateX(-50%);background:#282238;color:white;padding:10px 15px;border-radius:12px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:40}#toast.show{opacity:1}
+@media(max-width:850px){#services{grid-template-columns:repeat(2,minmax(0,1fr))}#jobPreview{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.market-header{padding:12px 14px}.market-links{gap:8px}.market-links a{font-size:12px}.market-links .market-cta{padding:9px}.market-main{padding:16px 12px 90px}.market-hero{padding:21px}.market-search{grid-template-columns:1fr 1fr}.market-search input{grid-column:1/-1}.market-search button{min-height:44px}#services,#jobPreview{grid-template-columns:1fr}.service-photo{height:190px}.market-form{padding:18px}}
+</style>
+</head>
+<body>
+<header class="market-header">
+  <a class="market-brand" href="./index.html">Kerja<span>Mudah</span></a>
+  <nav class="market-links" aria-label="Menu katalog jasa">
+    <a href="./index.html">Beranda</a>
+    <a href="./jobs.html">Lowongan</a>
+    <a href="./profile.html">Profil</a>
+    <a class="market-cta" id="providerCta" href="javascript:void(0)">Tawarkan Jasa</a>
+  </nav>
+</header>
+<main class="market-main">
+  <section class="market-hero">
+    <span class="market-kicker">KATALOG LAYANAN KERJAMUDAH</span>
+    <h1>Temukan jasa yang kamu butuhkan.</h1>
+    <p>Pilih layanan online atau lokal, lihat harga dan ulasan, lalu kirim permintaan pesanan langsung kepada penyedia.</p>
+    <div class="market-actions"><button class="primary" type="button" id="providerCtaBottom">Tawarkan Jasa</button><button class="secondary" type="button" onclick="location.href='./index.html'">Kembali ke Beranda</button></div>
+  </section>
+  <section class="market-search" aria-label="Cari layanan">
+    <input id="searchInput" type="search" placeholder="Cari nama atau jenis jasa..." aria-label="Cari layanan">
+    <select id="typeFilter" aria-label="Jenis layanan"><option>Semua</option><option>Lokal</option><option>Online</option></select>
+    <button id="searchBtn" type="button">Cari jasa</button>
+  </section>
+  <section class="market-section">
+    <div class="market-heading"><div><h2>Kategori jasa</h2><p>Pilih kategori untuk menyaring layanan.</p></div></div>
+    <div id="categories"><p class="market-muted">Memuat kategori...</p></div>
+  </section>
+  <section class="market-section">
+    <div class="market-heading"><div><h2>Layanan tersedia</h2><p id="resultCount" aria-live="polite">Memuat layanan...</p></div></div>
+    <div id="services"><div class="empty">Memuat layanan...</div></div>
+  </section>
+  <section class="market-section">
+    <div class="market-heading"><div><h2>Lowongan terbaru</h2><p>Temukan peluang kerja lainnya.</p></div><a href="./jobs.html">Lihat semua lowongan →</a></div>
+    <div id="jobPreview"><div class="empty">Memuat lowongan...</div></div>
+  </section>
+</main>
+
+<dialog id="orderDialog" class="market-dialog"><form id="orderForm" class="market-form">
+  <button id="closeOrder" class="market-close" type="button" aria-label="Tutup">×</button>
+  <span class="market-kicker">PESAN LAYANAN</span><h2 id="modalTitle">Pesan layanan</h2>
+  <p id="modalPrice" class="market-muted"></p>
+  <label>Detail kebutuhan (opsional)<textarea name="details" rows="4" maxlength="2000" placeholder="Jelaskan kebutuhan, jadwal, atau detail pekerjaanmu..."></textarea></label>
+  <p id="orderStatus" class="market-status" role="status" aria-live="polite"></p>
+  <button type="submit">Kirim permintaan pesanan</button>
+</form></dialog>
+
+<dialog id="providerDialog" class="market-dialog"><form id="providerForm" class="market-form">
+  <button id="closeProvider" class="market-close" type="button" aria-label="Tutup">×</button>
+  <span class="market-kicker">PENYEDIA JASA</span><h2>Tawarkan jasa</h2>
+  <p class="market-muted">Layanan akan masuk antrean pemeriksaan admin sebelum ditampilkan kepada pelanggan.</p>
+  <label>Nama jasa<input name="title" required minlength="5" maxlength="120" placeholder="Contoh: Desain logo usaha"></label>
+  <label>Deskripsi jasa<textarea name="description" required minlength="20" maxlength="5000" rows="4" placeholder="Jelaskan hasil dan ruang lingkup layanan..."></textarea></label>
+  <label>Kategori<select name="category_id" id="serviceCategory"><option value="">Memuat kategori...</option></select></label>
+  <label>Jenis layanan<select name="type" id="serviceDeliveryType"><option value="online">Online</option><option value="local">Lokal</option><option value="both">Online & Lokal</option></select></label>
+  <label>Kota / Kabupaten<input name="city" id="serviceCity" maxlength="100" placeholder="Contoh: Jakarta"></label>
+  <label>Alamat / patokan<input name="address" id="serviceAddress" maxlength="300" placeholder="Isi alamat atau gunakan titik peta"></label>
+  <div id="serviceMapWrap">
+    <div class="map-actions"><button id="getServiceGps" type="button">Gunakan GPS perangkat</button><small class="market-muted">Atau sentuh peta untuk memilih titik. Penanda dapat digeser.</small></div>
+    <div id="serviceMap" aria-label="Peta lokasi layanan"></div>
+    <input type="hidden" id="serviceLatitude" name="latitude">
+    <input type="hidden" id="serviceLongitude" name="longitude">
+    <p id="gpsStatus" class="market-status" role="status" aria-live="polite">Pilih titik lokasi untuk mengisi koordinat.</p>
+  </div>
+  <label>Harga mulai (Rp)<input name="price" type="number" min="1" max="1000000000" step="1000" required placeholder="Contoh: 50000"></label>
+  <label>Foto contoh (opsional)<input name="service_photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+  <small id="servicePhotoStatus" class="market-muted">Foto JPG, PNG, atau WebP maksimal 5 MB.</small>
+  <p id="providerStatus" class="market-status" role="status" aria-live="polite"></p>
+  <button type="submit">Kirim layanan untuk diperiksa</button>
+</form></dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<nav class="market-nav" aria-label="Navigasi utama">
+  <a href="./index.html"><span>⌂</span>Beranda</a>
+  <a href="./explore.html"><span>⌕</span>Jelajahi</a>
+  <a href="./chat.html"><span>▤</span>Pesan</a>
+  <a href="./profile.html"><span>◉</span>Profil</a>
+</nav>
+<script src="./session.js?v=20261222-session-3"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="./app.js?v=20261223-marketplace-1"></script>
+</body>
+</html>
