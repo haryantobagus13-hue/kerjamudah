@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - feat/profile-ui-foundation
+      - feat/beranda-final-rebuild
     paths:
       - .github/workflows/android-debug-apk.yml
       - package.json
@@ -26,7 +26,7 @@ jobs:
       - name: Checkout development branch
         uses: actions/checkout@v4
         with:
-          ref: feat/profile-ui-foundation
+          ref: feat/beranda-final-rebuild
 
       - name: Set up Java
         uses: actions/setup-java@v4
