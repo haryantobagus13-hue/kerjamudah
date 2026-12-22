@@ -33,7 +33,7 @@ jobs:
           node-version: "24"
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
 
       - name: Install Capacitor dependencies
         run: npm install --no-audit --no-fund
