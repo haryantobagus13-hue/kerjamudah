@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS public.feed_posts (
   ),
   CONSTRAINT feed_posts_category_required CHECK (
     (post_type = 'skill' AND category IS NULL) OR
-    (post_type IN ('job', 'service') AND category IN ('offline', 'online'))
+    (post_type IN ('job', 'service') AND category IS NOT NULL AND category IN ('offline', 'online'))
   ),
   CONSTRAINT feed_posts_wage_rules CHECK (
     (post_type IN ('job', 'service') AND
