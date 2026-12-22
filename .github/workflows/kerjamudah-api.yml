@@ -26,5 +26,5 @@ jobs:
       - run: npm install
       - run: npm run check
       - run: npx wrangler deploy --dry-run
-      - name: Check profile page JavaScript syntax
-        run: node --check ../frontend/profile.js && node --check ../frontend/auth.js && node --check ../frontend/jobs.js && node --check ../frontend/app.js
+      - name: Check all frontend JavaScript syntax
+        run: for file in ../frontend/*.js; do node --check "$file"; done
