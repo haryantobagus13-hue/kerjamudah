@@ -29,22 +29,28 @@ async function uploadServicePhoto(file){
 }
 async function deleteServicePhoto(key){if(!key)return;try{await api('/api/provider/services/image',{method:'DELETE',body:JSON.stringify({image_key:key})})}catch{}}
 let serviceMap=null,serviceMarker=null;
-async function reverseGeocodeServicePoint(lat,lon){
- const status=$("gpsStatus");
- status.textContent="Mencari alamat dari titik peta...";
- try{
-  const response=await fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&lat="+encodeURIComponent(lat)+"&lon="+encodeURIComponent(lon),{headers:{"Accept-Language":"id"}});
-  if(!response.ok)throw new Error("Layanan alamat tidak tersedia.");
-  const result=await response.json(),a=result.address||{};
-  const city=a.city||a.town||a.village||a.municipality||a.county||"";
-  const province=a.state||"";
-  const detail=[result.name,a.road,a.house_number,a.neighbourhood,a.suburb,a.village,a.town,a.city,a.county,a.state].filter((v,i,arr)=>v&&arr.indexOf(v)===i).join(", ");
-  if(detail)$("serviceAddress").value=detail;
-  if(city)$("serviceCity").value=city+(province?", "+province:"");
-  status.textContent=detail?"Alamat terisi dari peta. Periksa dan koreksi jika perlu.":"Koordinat tersimpan; alamat tidak ditemukan. Isi alamat secara manual.";
- }catch{
-  status.textContent="Koordinat tersimpan, tetapi alamat otomatis gagal. Silakan isi alamat secara manual.";
- }
+let reverseGeocodeTimer=null,reverseGeocodeRequest=0;
+function reverseGeocodeServicePoint(lat,lon){
+ const request=++reverseGeocodeRequest;
+ clearTimeout(reverseGeocodeTimer);
+ $("gpsStatus").textContent="Titik dipilih. Menyiapkan alamat otomatis...";
+ reverseGeocodeTimer=setTimeout(async()=>{
+  $("gpsStatus").textContent="Mencari alamat dari titik peta...";
+  try{
+   const response=await fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&lat="+encodeURIComponent(lat)+"&lon="+encodeURIComponent(lon),{headers:{"Accept-Language":"id"}});
+   if(!response.ok)throw new Error("Layanan alamat tidak tersedia.");
+   const result=await response.json(),a=result.address||{};
+   if(request!==reverseGeocodeRequest)return;
+   const city=a.city||a.town||a.village||a.municipality||a.county||"";
+   const province=a.state||"";
+   const detail=[result.name,a.road,a.house_number,a.neighbourhood,a.suburb,a.village,a.town,a.city,a.county,a.state].filter((v,i,arr)=>v&&arr.indexOf(v)===i).join(", ");
+   if(detail)$("serviceAddress").value=detail;
+   if(city)$("serviceCity").value=city+(province?", "+province:"");
+   $("gpsStatus").textContent=detail?"Alamat terisi dari peta. Periksa dan koreksi jika perlu.":"Koordinat tersimpan; alamat tidak ditemukan. Isi alamat secara manual.";
+  }catch{
+   if(request===reverseGeocodeRequest)$("gpsStatus").textContent="Koordinat tersimpan, tetapi alamat otomatis gagal. Silakan isi alamat secara manual.";
+  }
+ },1100);
 }
 function setServiceMapPoint(lat,lon,reverse=true){
  if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat< -90||lat>90||lon< -180||lon>180)return;
