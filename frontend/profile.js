@@ -189,6 +189,7 @@ function fillProfile(data) {
   }
 
   const publicLink=$("#viewPublicProfile");if(publicLink&&data?.id){publicLink.href="./public-profile.html?id="+encodeURIComponent(data.id);publicLink.hidden=false;}
+  const followers=$("#profileFollowersCount"),following=$("#profileFollowingCount"),fl=$("#profileFollowersLink"),gl=$("#profileFollowingLink");if(followers)followers.textContent=Number(data?.followers_count||0).toLocaleString("id-ID");if(following)following.textContent=Number(data?.following_count||0).toLocaleString("id-ID");if(fl&&data?.id)fl.href="./connections.html?id="+encodeURIComponent(data.id)+"&type=followers";if(gl&&data?.id)gl.href="./connections.html?id="+encodeURIComponent(data.id)+"&type=following";
   savedAvatarUrl = data?.avatar_url || null;
   savedAvatar = Boolean(savedAvatarUrl);
   setAvatarImage(savedAvatarUrl);
