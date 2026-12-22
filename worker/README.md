@@ -68,7 +68,7 @@ npm run check
 
 Workflow **KerjaMudah API checks** menjalankan pemeriksaan pada push dan pull request. Workflow **KerjaMudah isolated test Worker validation and deployment** berjalan pada perubahan `worker/**` atau `frontend/app.js` di branch pengembangan, serta dapat dijalankan manual; workflow ini hanya menargetkan Worker TEST.
 
-Pemeriksaan statis berjalan pada push dan pull request. Smoke test dan 25 pemeriksaan E2E dijalankan oleh workflow deployment TEST setelah Worker TEST berhasil diperbarui. Cakupan E2E meliputi autentikasi, profil, upload privat avatar/CV/foto jasa, lowongan dan lamaran, notifikasi lamaran/status dan status baca notifikasi, kontrol akses, validasi ulasan, serta penolakan akses chat/pesanan yang tidak sah. Skenario positif moderasi admin, siklus pesanan penuh, pertukaran chat dua arah, dan ulasan setelah pesanan selesai dijalankan hanya jika secret akun admin TEST tersedia; bila tidak, bagian tersebut dilewati dan tidak diklaim lulus.
+Pemeriksaan statis berjalan pada push dan pull request. Smoke test dan 24 pemeriksaan E2E dijalankan oleh workflow deployment TEST setelah Worker TEST berhasil diperbarui. Cakupan E2E meliputi autentikasi, profil, upload privat avatar/CV/foto jasa, lowongan dan lamaran, notifikasi lamaran/status dan status baca notifikasi, kontrol akses, validasi ulasan, serta penolakan akses chat/pesanan yang tidak sah. Skenario positif moderasi admin, siklus pesanan penuh, pertukaran chat dua arah, dan ulasan setelah pesanan selesai dijalankan hanya jika secret akun admin TEST tersedia; bila tidak, bagian tersebut dilewati dan tidak diklaim lulus.
 
 Belum boleh dianggap lulus:
 - GPS/reverse geocoding dari perangkat nyata.
