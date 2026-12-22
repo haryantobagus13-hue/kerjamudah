@@ -11,3 +11,5 @@
 .service-photo{display:block;width:100%;height:170px;object-fit:cover;border-radius:14px;margin-bottom:14px;background:#f1edff}.service-card{overflow:hidden}.service-map-link{display:inline-block;margin-top:7px;color:var(--purple);font-weight:700}
 
 .service-map-wrap{margin:2px 0 8px}.service-map-wrap[hidden]{display:none}#serviceMap{width:100%;height:260px;border:1px solid #ded8eb;border-radius:14px;overflow:hidden;background:#f2eff8;z-index:0}.service-map-wrap .fine-print{margin:0 0 9px;line-height:1.5}.service-map-link{display:inline-block;margin-top:6px;color:#6846d7;font-weight:700;font-size:11px}@media(max-width:520px){#serviceMap{height:220px}}
+
+@media(max-width:380px){.topbar>div{gap:5px!important}.topbar .btn{padding:9px 9px;font-size:11px}}
