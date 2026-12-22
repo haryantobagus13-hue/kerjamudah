@@ -154,6 +154,9 @@ const me = await call("/api/me", { token: applicantToken });
 if (me.data.data.email !== applicantEmail) throw new Error("Authenticated identity did not match applicant.");
 await call("/api/me", { expected: 401 });
 pass("authentication and protected identity endpoint work");
+const notificationsBeforeNewPosts = await call("/api/post-notifications", { token: applicantToken });
+if (notificationsBeforeNewPosts.data.data.length) throw new Error("Posts published before account registration were shown as new notifications.");
+
 
 const jobFeedPost = await call("/api/feed/posts", {
   method: "POST", token: employerToken, expected: 201,
