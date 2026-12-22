@@ -13,6 +13,7 @@ on:
       - frontend/**
       - worker/**
       - scripts/android-emulator-smoke.sh
+      - scripts/android/**
 
 permissions:
   contents: read
@@ -46,6 +47,15 @@ jobs:
 
       - name: Add Android platform
         run: npx cap add android
+      - name: Install native Android Back navigation and exit confirmation
+        run: |
+          MAIN_ACTIVITY="$(find android/app/src/main/java -name MainActivity.java -print -quit)"
+          if [ -z "$MAIN_ACTIVITY" ]; then
+            echo "Generated Capacitor MainActivity.java was not found."
+            exit 1
+          fi
+          cp scripts/android/MainActivity.java "$MAIN_ACTIVITY"
+          grep -q "Ingin keluar dari KerjaMudah" "$MAIN_ACTIVITY"
 
       - name: Add location permissions for foreground GPS
         run: |
