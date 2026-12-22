@@ -35,7 +35,10 @@ function orderActions(order) {
   const actions = provider
     ? ({ requested: [["accepted", "Terima pesanan"], ["cancelled", "Tolak pesanan"]], accepted: [["in_progress", "Mulai kerjakan"], ["cancelled", "Batalkan"]], in_progress: [["submitted", "Tandai selesai dikerjakan"]] }[status] || [])
     : ({ requested: [["cancelled", "Batalkan pesanan"]], submitted: [["completed", "Konfirmasi selesai"], ["disputed", "Laporkan kendala"]] }[status] || []);
-  return actions.map(([next, label]) => '<button type="button" class="order-action" data-order-id="' + escapeHtml(order.id) + '" data-order-status="' + next + '">' + label + '</button>').join("");
+  const buttons=actions.map(([next, label]) => '<button type="button" class="order-action" data-order-id="' + escapeHtml(order.id) + '" data-order-status="' + next + '">' + label + '</button>').join("");
+  const reviewButton=!provider&&status==="completed"&&!order.review_id?'<button type="button" class="order-action" data-review-order="'+escapeHtml(order.id)+'">Beri ulasan</button>':"";
+  const reviewLabel=order.review_id?'<span class="review-given">Ulasan: ★ '+escapeHtml(order.rating||"")+'/5</span>':"";
+  return buttons+reviewButton+reviewLabel;
 }
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({
@@ -79,6 +82,13 @@ async function loadOrderHistory() {
         '</p><strong>' + escapeHtml(new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(Number(order.amount_idr || 0))) +
         '</strong><div class="order-actions">' + orderActions(order) + '</div></article>';
     }).join("");
+    list.querySelectorAll("[data-review-order]").forEach((button) => {
+      button.addEventListener("click", () => {
+        $("#reviewOrderId").value = button.dataset.reviewOrder;
+        $("#reviewStatus").textContent = "";
+        $("#reviewDialog").showModal();
+      });
+    });
     list.querySelectorAll("[data-order-status]").forEach((button) => {
       button.addEventListener("click", async () => {
         button.disabled = true;
@@ -301,3 +311,20 @@ removeButton.addEventListener("click", async () => {
 loadProfile();
 loadOrderHistory();
 $("#refreshOrders")?.addEventListener("click", loadOrderHistory);
+
+$("#closeReview")?.addEventListener("click", () => $("#reviewDialog").close());
+$("#reviewForm")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button=event.currentTarget.querySelector('[type="submit"]');
+  const data=new FormData(event.currentTarget);
+  button.disabled=true;$("#reviewStatus").textContent="Mengirim ulasan...";
+  try{
+    await api("/api/orders/"+encodeURIComponent(data.get("order_id"))+"/review",{
+      method:"POST",body:JSON.stringify({rating:Number(data.get("rating")),comment:data.get("comment")})
+    });
+    $("#reviewStatus").textContent="Terima kasih. Ulasan berhasil disimpan.";
+    event.currentTarget.reset();
+    setTimeout(()=>{$("#reviewDialog").close();loadOrderHistory()},700);
+  }catch(error){$("#reviewStatus").textContent=error.message||"Ulasan belum dapat dikirim."}
+  finally{button.disabled=false}
+});
