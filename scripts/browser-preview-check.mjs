@@ -130,6 +130,20 @@ try {
   for (const level of ["Tidak sekolah", "Paket A", "Paket B", "Paket C", "Diploma (D1/D2/D3)", "Sarjana (S1)", "Magister (S2)", "Doktor (S3)", "Lainnya"]) {
     if (!educationOptions.some(option => option.trim() === level)) failures.push("Job education choices are missing: " + level);
   }
+  const otherCategoryValue = await page.locator('#jobCategory option[data-slug="lainnya"]').getAttribute("value");
+  if (!otherCategoryValue) {
+    failures.push("Job category Lainnya is missing from the posting form.");
+  } else {
+    await page.locator("#jobCategory").selectOption(otherCategoryValue);
+    if (!(await page.locator("#customCategoryWrap").isVisible()) || !(await page.locator("#customCategory").isRequired())) {
+      failures.push("Selecting Lainnya must show and require the custom job category field.");
+    }
+    const regularCategory = await page.locator('#jobCategory option:not([data-slug="lainnya"]):not([value=""])').first().getAttribute("value");
+    await page.locator("#jobCategory").selectOption(regularCategory);
+    if (await page.locator("#customCategoryWrap").isVisible() || await page.locator("#customCategory").isRequired()) {
+      failures.push("The custom category field should be optional and hidden for regular categories.");
+    }
+  }
   const salaryLabels = await page.evaluate(() => [
     salary({ salary_period: "negotiable" }),
     salary({ salary_min: 1000, salary_period: "hour" }),
