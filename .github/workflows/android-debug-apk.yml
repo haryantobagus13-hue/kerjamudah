@@ -7,6 +7,10 @@ on:
       - feat/profile-ui-foundation
     paths:
       - .github/workflows/android-debug-apk.yml
+      - package.json
+      - package-lock.json
+      - capacitor.config.json
+      - frontend/**
 
 permissions:
   contents: read
@@ -52,10 +56,10 @@ jobs:
           index = content.find(">", start)
           if start < 0 or index < 0:
               raise SystemExit("Android manifest root element was not found")
-          permissions = '''
+          permissions = """
               <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
               <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-          '''
+          """
           if "android.permission.ACCESS_FINE_LOCATION" not in content:
               content = content[:index + 1] + permissions + content[index + 1:]
               manifest.write_text(content)
