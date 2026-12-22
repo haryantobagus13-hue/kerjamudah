@@ -54,6 +54,39 @@ try {
     console.log("PASS PWA manifest, standalone display, SVG app icon and service-worker precache");
   }
 
+  // Verify that cache-busted JavaScript still loads from the service-worker
+  // cache with the network disabled (the actual offline PWA path).
+  try {
+    await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    const controlled = await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+      return Boolean(navigator.serviceWorker.controller);
+    });
+    if (!controlled) {
+      failures.push("Homepage was not controlled by the service worker after reload.");
+    } else {
+      await page.context().setOffline(true);
+      try {
+        const offlineAsset = await page.evaluate(async () => {
+          const response = await fetch("./jobs.js?v=offline-cache-regression");
+          const source = await response.text();
+          return { ok: response.ok, status: response.status, hasJobsCode: source.includes("async function loadJobs") };
+        });
+        if (!offlineAsset.ok || !offlineAsset.hasJobsCode) {
+          failures.push("Versioned jobs.js could not be served from the service-worker cache while offline: " + JSON.stringify(offlineAsset));
+        } else {
+          console.log("PASS offline PWA serves cache-busted JavaScript assets from precache");
+        }
+      } finally {
+        await page.context().setOffline(false);
+      }
+    }
+  } catch (error) {
+    await page.context().setOffline(false);
+    failures.push("Offline PWA asset test failed: " + error.message);
+  }
+
   if (!await page.locator('a[href="./login.html"]').count()) failures.push("Homepage is missing the login link.");
   if (!await page.locator('a[href="./register.html"]').count()) failures.push("Homepage is missing the registration link.");
 
