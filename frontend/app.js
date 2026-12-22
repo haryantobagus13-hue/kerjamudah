@@ -1,4 +1,5 @@
-const API_BASE=window.KERJAMUDAH_API_BASE||(location.hostname==="feat-profile-ui-foundation.kerjamudah.pages.dev"?"https://kerjamudah-api-test.haryantobagus13.workers.dev":"https://kerjamudah-api.haryantobagus13.workers.dev");
+const useTestApi=location.hostname==="feat-profile-ui-foundation.kerjamudah.pages.dev"||location.hostname==="localhost"||location.protocol==="capacitor:";
+const API_BASE=window.KERJAMUDAH_API_BASE||(useTestApi?"https://kerjamudah-api-test.haryantobagus13.workers.dev":"https://kerjamudah-api.haryantobagus13.workers.dev");
 const $=id=>document.getElementById(id);
 const token=()=>localStorage.getItem("km_token")||localStorage.getItem("kerjamudah_token")||"";
 const money=n=>new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(Number(n||0));
