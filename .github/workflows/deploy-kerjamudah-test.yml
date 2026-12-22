@@ -62,6 +62,8 @@ jobs:
         env:
           API_BASE: "https://kerjamudah-api-test.haryantobagus13.workers.dev"
           PREVIEW_ORIGIN: "https://feat-profile-ui-foundation.kerjamudah.pages.dev"
+          ADMIN_TEST_EMAIL: ${{ secrets.ADMIN_TEST_EMAIL }}
+          ADMIN_TEST_PASSWORD: ${{ secrets.ADMIN_TEST_PASSWORD }}
         run: |
           node scripts/smoke-test.mjs
           node scripts/e2e-test.mjs
