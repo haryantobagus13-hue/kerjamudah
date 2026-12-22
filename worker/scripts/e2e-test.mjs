@@ -153,7 +153,7 @@ pass("duplicate registration is rejected");
 const me = await call("/api/me", { token: applicantToken });
 if (me.data.data.email !== applicantEmail) throw new Error("Authenticated identity did not match applicant.");
 
-const employerUserId = employer.data.data.user.id;
+const kmPublicProfileOwnerId = employer.data.data.user.id;
 await call("/api/profile", {
   method: "PUT", token: employerToken,
   body: {
@@ -175,14 +175,14 @@ await call("/api/profile", {
     public_posts: false
   }
 });
-const employerPrivateProfile = await call("/api/users/" + employerUserId + "/profile", { token: applicantToken });
-if (employerPrivateProfile.data.data.bio !== null ||
-    employerPrivateProfile.data.data.city !== null ||
-    employerPrivateProfile.data.data.skills.length !== 0 ||
-    employerPrivateProfile.data.data.experience_summary !== null ||
-    employerPrivateProfile.data.data.education_level !== null ||
-    Object.hasOwn(employerPrivateProfile.data.data, "email") ||
-    Object.hasOwn(employerPrivateProfile.data.data, "phone")) {
+const kmPublicProfilePrivateResponse = await call("/api/users/" + kmPublicProfileOwnerId + "/profile", { token: applicantToken });
+if (kmPublicProfilePrivateResponse.data.data.bio !== null ||
+    kmPublicProfilePrivateResponse.data.data.city !== null ||
+    kmPublicProfilePrivateResponse.data.data.skills.length !== 0 ||
+    kmPublicProfilePrivateResponse.data.data.experience_summary !== null ||
+    kmPublicProfilePrivateResponse.data.data.education_level !== null ||
+    Object.hasOwn(kmPublicProfilePrivateResponse.data.data, "email") ||
+    Object.hasOwn(kmPublicProfilePrivateResponse.data.data, "phone")) {
   throw new Error("Public profile exposed a private field or did not apply private visibility defaults.");
 }
 await call("/api/profile", {
@@ -206,14 +206,14 @@ await call("/api/profile", {
     public_posts: false
   }
 });
-const employerVisiblePublicProfile = await call("/api/users/" + employerUserId + "/profile", { token: applicantToken });
-const employerVisibleProfile = employerVisiblePublicProfile.data.data;
-if (employerVisibleProfile.bio !== "Bio publik sementara untuk pengujian privasi." ||
-    employerVisibleProfile.city !== "Jakarta" || employerVisibleProfile.province !== "DKI Jakarta" ||
-    !employerVisibleProfile.skills.includes("Komunikasi") ||
-    employerVisibleProfile.experience_summary !== "Pengalaman QA sementara." ||
-    employerVisibleProfile.education_level !== "SMA / Sederajat" ||
-    Object.hasOwn(employerVisibleProfile, "email") || Object.hasOwn(employerVisibleProfile, "phone")) {
+const kmPublicProfileOptInResponse = await call("/api/users/" + kmPublicProfileOwnerId + "/profile", { token: applicantToken });
+const kmPublicProfileOptInData = kmPublicProfileOptInResponse.data.data;
+if (kmPublicProfileOptInData.bio !== "Bio publik sementara untuk pengujian privasi." ||
+    kmPublicProfileOptInData.city !== "Jakarta" || kmPublicProfileOptInData.province !== "DKI Jakarta" ||
+    !kmPublicProfileOptInData.skills.includes("Komunikasi") ||
+    kmPublicProfileOptInData.experience_summary !== "Pengalaman QA sementara." ||
+    kmPublicProfileOptInData.education_level !== "SMA / Sederajat" ||
+    Object.hasOwn(kmPublicProfileOptInData, "email") || Object.hasOwn(kmPublicProfileOptInData, "phone")) {
   throw new Error("Public profile did not expose only the fields explicitly enabled by its owner.");
 }
 await call("/api/profile", {
