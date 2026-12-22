@@ -208,7 +208,7 @@ async function handle(req,env){
   const previous=await sql`SELECT cv_storage_key FROM user_profiles WHERE user_id=${user.sub} LIMIT 1`;
   await sql`INSERT INTO user_profiles(user_id,cv_storage_key,updated_at) VALUES(${user.sub},${key},now())
     ON CONFLICT(user_id) DO UPDATE SET cv_storage_key=EXCLUDED.cv_storage_key,updated_at=now()`;
-  if(previous[0]?.cv_storage_key){try{await storageDelete(env,previous[0].cv_storage_key)}catch(err){console.error("Old CV cleanup failed",err?.message||"unknown")}}
+  if(previous[0]?.cv_storage_key){const referenced=await sql`SELECT id FROM job_applications WHERE cv_storage_key=${previous[0].cv_storage_key} LIMIT 1`;if(!referenced.length){try{await storageDelete(env,previous[0].cv_storage_key)}catch(err){console.error("Old CV cleanup failed",err?.message||"unknown")}}}
   return json({ok:true,message:"CV PDF berhasil diunggah.",data:{has_cv:true,cv_key:key,cv_url:await cvReadUrl(env,key)}},201);
  }
  if(path==="/api/profile"&&req.method==="PUT"){
