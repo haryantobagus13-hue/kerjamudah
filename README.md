@@ -22,9 +22,10 @@ Yang sudah memiliki implementasi dan bukti pengujian otomatis di Worker TEST:
 - Pembuatan lowongan, pelamaran, pengelolaan pelamar dan perubahan status lamaran.
 - Upload CV PDF privat, tautan unduh bertanda tangan, dan pemeriksaan kepemilikan.
 - Pengajuan layanan jasa, penyimpanan alamat dan koordinat, upload foto contoh jasa ke Neon Object Storage privat, tautan foto bertanda tangan, serta pembatasan akses moderasi.
+- Formulir layanan lokal kini memiliki peta OpenStreetMap dengan pin yang dapat dipindahkan atau dipilih melalui sentuhan/klik; koordinat GPS, alamat reverse geocoding, dan alamat yang diedit manual disimpan bersama layanan.
 - Riwayat pesanan dan penolakan akses terhadap perubahan status yang tidak sah.
 
-Suite E2E dasar memuat 21 pemeriksaan dan semuanya lulus pada Worker TEST di commit `b558c93d` (22 Desember 2026). Pengujian terbaru mencakup validasi isi file gambar yang sebenarnya dan perlindungan agar akun lain tidak dapat menghapus foto jasa. Smoke test API, `npm run check`, Wrangler dry-run, dan pemeriksaan sintaks seluruh JavaScript frontend juga lulus. Skenario positif moderasi admin dan siklus pesanan penuh tersedia secara opsional, tetapi dilewati karena secret `ADMIN_TEST_EMAIL` dan `ADMIN_TEST_PASSWORD` belum dikonfigurasi. Alur pesanan jasa yang berhasil sampai selesai, moderasi menggunakan akun admin TEST, GPS melalui perangkat nyata, upload foto profil melalui browser, dan pengujian lintas perangkat masih perlu diverifikasi.
+Suite E2E dasar memuat 21 pemeriksaan dan semuanya lulus pada Worker TEST di commit `b558c93d` (22 Desember 2026). Perubahan peta pin pada commit setelahnya merupakan perubahan frontend baru dan masih menunggu pemeriksaan otomatis/visual. Pengujian terbaru mencakup validasi isi file gambar yang sebenarnya dan perlindungan agar akun lain tidak dapat menghapus foto jasa. Smoke test API, `npm run check`, Wrangler dry-run, dan pemeriksaan sintaks seluruh JavaScript frontend juga lulus. Skenario positif moderasi admin dan siklus pesanan penuh tersedia secara opsional, tetapi dilewati karena secret `ADMIN_TEST_EMAIL` dan `ADMIN_TEST_PASSWORD` belum dikonfigurasi. Alur pesanan jasa yang berhasil sampai selesai, moderasi menggunakan akun admin TEST, GPS melalui perangkat nyata, upload foto profil melalui browser, dan pengujian lintas perangkat masih perlu diverifikasi.
 
 ## Lingkungan
 
@@ -37,7 +38,7 @@ Push perubahan backend pada branch pengembangan memicu workflow **KerjaMudah iso
 
 ## Fitur yang masih perlu diselesaikan atau diverifikasi
 
-- Uji GPS dan reverse geocoding langsung dari browser perangkat.
+- Uji interaksi peta pin, GPS, reverse geocoding, dan izin lokasi langsung dari browser perangkat (implementasi peta sudah ditambahkan; belum diklaim lulus uji perangkat nyata).
 - Uji upload, penggantian, dan penghapusan foto profil serta foto contoh jasa.
 - Uji akun admin TEST untuk moderasi positif (publish/reject).
 - Uji siklus pesanan jasa valid dari permintaan sampai selesai.
