@@ -56,6 +56,7 @@ await page.addInitScript(() => {
 });
 await page.route("https://nominatim.openstreetmap.org/reverse?**", route => route.fulfill({
   status: 200, contentType: "application/json",
+  headers: { "access-control-allow-origin": base },
   body: JSON.stringify({ name: "Jalan Contoh", address: { road: "Jalan Contoh", house_number: "12", suburb: "Kebayoran", city: "Jakarta Selatan", state: "DKI Jakarta" } })
 }));
 await page.route(apiBase + "/**", async route => {
@@ -157,10 +158,10 @@ try {
   console.log("PASS post form requires city and wage, allows editable optional address, and GPS autofills the address.");
 
   await page.locator('[data-action="like"][data-id="' + jobId + '"]').click();
-  await page.waitForFunction(() => document.querySelector('[data-action="like"][data-id="' + jobId + '"]')?.textContent.includes("3 Suka"));
+  await page.waitForFunction(id => document.querySelector('[data-action="like"][data-id="' + id + '"]')?.textContent.includes("3 Suka"), jobId);
   page.once("dialog", dialog => dialog.accept("Komentar QA browser."));
   await page.locator('[data-action="comment"][data-id="' + jobId + '"]').click();
-  await page.waitForFunction(() => document.querySelector('[data-action="comment"][data-id="' + jobId + '"]')?.textContent.includes("1"));
+  await page.waitForFunction(id => document.querySelector('[data-action="comment"][data-id="' + id + '"]')?.textContent.includes("1"), jobId);
   console.log("PASS feed like and comment controls.");
 
   await page.locator('[data-chat="' + jobId + '"]').click();
