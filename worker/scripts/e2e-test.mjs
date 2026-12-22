@@ -383,14 +383,44 @@ if (adminEmail && adminPassword) {
   await call("/api/orders/" + orderId + "/status", {
     method: "PATCH", token: applicantToken, expected: 409, body: { status: "completed" }
   });
+  await call("/api/orders/" + orderId + "/review", {
+    method: "POST", token: employerToken, expected: 409,
+    body: { rating: 5, comment: "Review before completion must be blocked." }
+  });
   await call("/api/orders/" + orderId + "/status", {
     method: "PATCH", token: employerToken, body: { status: "completed" }
   });
+  await call("/api/orders/" + orderId + "/review", {
+    method: "POST", token: applicantToken, expected: 403,
+    body: { rating: 5, comment: "Provider must not review own order." }
+  });
+  await call("/api/orders/" + orderId + "/review", {
+    method: "POST", token: employerToken, expected: 400,
+    body: { rating: 0, comment: "Invalid rating." }
+  });
+  const submittedReview = await call("/api/orders/" + orderId + "/review", {
+    method: "POST", token: employerToken, expected: 201,
+    body: { rating: 5, comment: "QA review after completed order." }
+  });
+  if (submittedReview.data.data.rating !== 5) throw new Error("Customer review did not preserve its rating.");
+  await call("/api/orders/" + orderId + "/review", {
+    method: "POST", token: employerToken, expected: 409,
+    body: { rating: 4, comment: "Duplicate review must be blocked." }
+  });
+  const ratedServices = await call("/api/services?q=" + encodeURIComponent(serviceTitle));
+  const ratedService = ratedServices.data.data.find((item) => item.id === serviceId);
+  if (!ratedService || Number(ratedService.average_rating) !== 5 || Number(ratedService.review_count) < 1) {
+    throw new Error("Public service listing did not return the provider's rating summary.");
+  }
   const completedOrders = await call("/api/orders", { token: employerToken });
+  const completedOrder = completedOrders.data.data.find((item) => item.id === orderId);
+  if (completedOrder?.status !== "completed" || completedOrder?.rating !== 5 || !completedOrder?.review_id) {
+    throw new Error("Customer order history did not include the saved review.");
+  }
   if (completedOrders.data.data.find((item) => item.id === orderId)?.status !== "completed") {
     throw new Error("Customer did not see the completed order in order history.");
   }
-  pass("admin approves a service with its photo; customer/provider complete the full order lifecycle with role-based status rules");
+  pass("admin approves a service with its photo; customer/provider complete the order lifecycle and customer reviews are validated, saved once, and reflected in provider ratings");
 } else {
   console.log("SKIP optional admin moderation and full order lifecycle: ADMIN_TEST_EMAIL / ADMIN_TEST_PASSWORD are not configured as repository secrets.");
 }
@@ -403,6 +433,9 @@ await call("/api/orders", {
 });
 await call("/api/orders/" + crypto.randomUUID() + "/status", {
   method: "PATCH", expected: 401, body: { status: "accepted" }
+});
+await call("/api/orders/" + crypto.randomUUID() + "/review", {
+  method: "POST", expected: 401, body: { rating: 5, comment: "Unauthenticated QA review." }
 });
 await call("/api/orders/" + crypto.randomUUID() + "/status", {
   method: "PATCH", token: applicantToken, expected: 404, body: { status: "accepted" }
