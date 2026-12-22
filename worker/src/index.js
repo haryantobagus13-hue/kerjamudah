@@ -246,6 +246,26 @@ async function handle(req,env){
   return json({ok:true,message:"Status lamaran diperbarui.",data:rows[0]});
  }
 
+ // Moderasi layanan hanya dapat dilakukan oleh admin aktif yang tercatat di database.
+ if(path==="/api/admin/services"&&req.method==="GET"){
+  let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
+  const admins=await sql`SELECT id FROM users WHERE id=${user.sub} AND role='admin' AND is_active=true LIMIT 1`;
+  if(!admins.length)return fail("Akses khusus admin.",403);
+  const rows=await sql`SELECT s.id,s.title,s.description,s.price_idr,s.city,s.address,s.latitude,s.longitude,s.delivery_type,s.status,s.created_at,u.full_name AS provider_name,c.name AS category FROM services s JOIN users u ON u.id=s.provider_id LEFT JOIN service_categories c ON c.id=s.category_id WHERE s.status='pending' ORDER BY s.created_at ASC LIMIT 100`;
+  return json({ok:true,data:rows});
+ }
+ const adminServiceStatusMatch=path.match(/^\\/api\\/admin\\/services\\/([0-9a-f-]{36})\\/status$/i);
+ if(adminServiceStatusMatch&&req.method==="PATCH"){
+  let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
+  const admins=await sql`SELECT id FROM users WHERE id=${user.sub} AND role='admin' AND is_active=true LIMIT 1`;
+  if(!admins.length)return fail("Akses khusus admin.",403);
+  let body;try{body=await readJson(req)}catch{return fail("Format permintaan tidak valid.")}
+  const status=["published","rejected"].includes(body.status)?body.status:null;
+  if(!status)return fail("Status moderasi tidak valid.");
+  const rows=await sql`UPDATE services SET status=${status},updated_at=now() WHERE id=${adminServiceStatusMatch[1]} AND status='pending' RETURNING id,title,status,updated_at`;
+  if(!rows.length)return fail("Layanan tidak ditemukan atau sudah ditinjau.",404);
+  return json({ok:true,message:status==="published"?"Layanan berhasil diterbitkan.":"Layanan ditolak.",data:rows[0]});
+ }
  if(path==="/api/categories"&&req.method==="GET"){const rows=await sql`SELECT id,name,slug FROM service_categories WHERE is_active=true ORDER BY id`;return json({ok:true,data:rows})}
  if(path==="/api/services"&&req.method==="GET"){const q=(url.searchParams.get("q")||"").trim().slice(0,80);const rows=await sql`SELECT s.id,s.title,s.description,s.price_idr,s.city,s.address,s.latitude,s.longitude,s.delivery_type,c.name AS category,p.display_name AS provider FROM services s JOIN users u ON u.id=s.provider_id LEFT JOIN provider_profiles p ON p.user_id=u.id LEFT JOIN service_categories c ON c.id=s.category_id WHERE s.status='published' AND (s.title ILIKE ${"%"+q+"%" } OR s.description ILIKE ${"%"+q+"%"}) ORDER BY s.created_at DESC LIMIT 50`;return json({ok:true,data:rows})}
 
