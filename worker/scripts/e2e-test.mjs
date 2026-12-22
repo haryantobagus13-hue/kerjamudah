@@ -81,6 +81,20 @@ if (allowedPreflight.status !== 204 ||
     !(allowedPreflight.headers.get("access-control-allow-headers") || "").includes("authorization")) {
   throw new Error("Allowed browser CORS preflight did not return the expected headers.");
 }
+const androidOrigin = "https://localhost";
+const androidPreflight = await fetch(base + "/api/profile/avatar", {
+  method: "OPTIONS",
+  headers: {
+    origin: androidOrigin,
+    "access-control-request-method": "POST",
+    "access-control-request-headers": "authorization,content-type"
+  },
+  signal: AbortSignal.timeout(15000)
+});
+if (androidPreflight.status !== 204 ||
+    androidPreflight.headers.get("access-control-allow-origin") !== androidOrigin) {
+  throw new Error("Capacitor Android localhost origin is not allowed by CORS.");
+}
 const deniedOrigin = await fetch(base + "/api/profile/avatar", {
   method: "OPTIONS",
   headers: { origin: "https://not-allowed.example" },
@@ -89,7 +103,7 @@ const deniedOrigin = await fetch(base + "/api/profile/avatar", {
 if (deniedOrigin.status !== 403) {
   throw new Error("Unapproved browser origin was not rejected by CORS.");
 }
-pass("browser CORS preflight allows the preview origin and rejects unknown origins");
+pass("browser and Capacitor Android CORS preflights allow approved origins and reject unknown origins");
 
 await call("/api/auth/register", {
   method: "POST", expected: 409,
