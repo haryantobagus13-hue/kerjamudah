@@ -119,7 +119,7 @@ try {
     if (!("serviceWorker" in navigator)) return false;
     await navigator.serviceWorker.ready;
     const cache = await caches.open("kerjamudah-preview-v20");
-    return Boolean(await cache.match("./feed.js") && await cache.match("./feed.css"));
+    return Boolean(await cache.match(new URL("./feed.js", location.href).href) && await cache.match(new URL("./feed.css", location.href).href));
   });
   assert(offlineAssetsCached, "Beranda feed assets were not cached by the PWA service worker.");
   console.log("PASS PWA service worker caches Beranda feed JavaScript and CSS.");
