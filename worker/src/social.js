@@ -20,6 +20,27 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
     const data=await Promise.all(rows.map(async r=>({...r,avatar_url:await avatarReadUrl(env,r.avatar_url)})));
     return json({ok:true,data});
   }
+  const followMatch=path.match(/^\/api\/users\/([0-9a-f-]{36})\/follow$/i);
+  if(followMatch&&(req.method==="POST"||req.method==="DELETE")){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    const target=followMatch[1];if(!uuid.test(target)||target===user.sub)return fail("Pengguna tidak valid.",400);
+    const exists=await sql`SELECT id FROM users WHERE id=${target} AND is_active=true LIMIT 1`;
+    if(!exists.length)return fail("Pengguna tidak ditemukan.",404);
+    if(req.method==="POST")await sql`INSERT INTO user_follows(follower_id,followed_id) VALUES(${user.sub},${target}) ON CONFLICT DO NOTHING`;
+    else await sql`DELETE FROM user_follows WHERE follower_id=${user.sub} AND followed_id=${target}`;
+    const counts=await sql`SELECT (SELECT COUNT(*)::int FROM user_follows WHERE followed_id=${target}) AS followers_count,(SELECT COUNT(*)::int FROM user_follows WHERE follower_id=${target}) AS following_count,EXISTS(SELECT 1 FROM user_follows WHERE follower_id=${user.sub} AND followed_id=${target}) AS is_following`;
+    return json({ok:true,data:counts[0]});
+  }
+  const followListMatch=path.match(/^\/api\/users\/([0-9a-f-]{36})\/(followers|following)$/i);
+  if(followListMatch&&req.method==="GET"){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    const target=followListMatch[1],kind=followListMatch[2];
+    if(!uuid.test(target))return fail("Pengguna tidak ditemukan.",404);
+    const exists=await sql`SELECT id FROM users WHERE id=${target} AND is_active=true LIMIT 1`;
+    if(!exists.length)return fail("Pengguna tidak ditemukan.",404);
+    const rows=kind==="followers"?await sql`SELECT u.id,u.username,u.full_name,p.avatar_url,CASE WHEN p.public_bio THEN p.bio ELSE NULL END AS bio,EXISTS(SELECT 1 FROM user_follows mine WHERE mine.follower_id=${user.sub} AND mine.followed_id=u.id) AS is_following FROM user_follows f JOIN users u ON u.id=f.follower_id LEFT JOIN user_profiles p ON p.user_id=u.id WHERE f.followed_id=${target} ORDER BY f.created_at DESC LIMIT 200`:await sql`SELECT u.id,u.username,u.full_name,p.avatar_url,CASE WHEN p.public_bio THEN p.bio ELSE NULL END AS bio,EXISTS(SELECT 1 FROM user_follows mine WHERE mine.follower_id=${user.sub} AND mine.followed_id=u.id) AS is_following FROM user_follows f JOIN users u ON u.id=f.followed_id LEFT JOIN user_profiles p ON p.user_id=u.id WHERE f.follower_id=${target} ORDER BY f.created_at DESC LIMIT 200`;
+    return json({ok:true,data:await Promise.all(rows.map(async r=>({...r,avatar_url:await avatarReadUrl(env,r.avatar_url)})))});
+  }
   if(path==="/api/users/search-history"&&req.method==="GET"){
     const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
     const rows=await sql`SELECT id,query,searched_at FROM user_search_history WHERE user_id=${user.sub} ORDER BY searched_at DESC LIMIT 20`;
@@ -39,6 +60,7 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
   const publicProfile=path.match(/^\/api\/users\/([0-9a-f-]{36})\/profile$/i);
   if(publicProfile&&req.method==="GET"){
     const target=publicProfile[1];if(!uuid.test(target))return fail("Profil tidak ditemukan.",404);
+    const viewer=await me();
     const rows=await sql`SELECT u.id,u.username,u.full_name,p.avatar_url,
       CASE WHEN p.public_bio THEN p.bio ELSE NULL END AS bio,
       CASE WHEN p.public_city THEN p.city ELSE NULL END AS city,
@@ -47,7 +69,10 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
       CASE WHEN p.public_experience THEN p.experience_summary ELSE NULL END AS experience_summary,
       CASE WHEN p.public_education THEN p.education_level ELSE NULL END AS education_level,
       CASE WHEN p.public_education THEN p.education_detail ELSE NULL END AS education_detail,
-      COALESCE(p.public_posts,false) AS public_posts
+      COALESCE(p.public_posts,false) AS public_posts,
+      (SELECT COUNT(*)::int FROM user_follows f WHERE f.followed_id=u.id) AS followers_count,
+      (SELECT COUNT(*)::int FROM user_follows f WHERE f.follower_id=u.id) AS following_count,
+      EXISTS(SELECT 1 FROM user_follows f WHERE f.follower_id=${viewer?.sub||null} AND f.followed_id=u.id) AS is_following
       FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id
       WHERE u.id=${target} AND u.is_active=true LIMIT 1`;
     if(!rows.length)return fail("Profil tidak ditemukan.",404);
