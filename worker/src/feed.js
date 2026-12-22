@@ -82,7 +82,7 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
       RETURNING id,post_type,category,city,address,body,wage_amount_idr,wage_negotiable,skill_name,media_url,media_type,created_at`;
     return json({ok:true,data:rows[0]},201);
   }
-  const ownPostMatch=path.match(/^\\/api\\/feed\\/posts\\/([0-9a-f-]{36})$/i);
+  const ownPostMatch=path.match(/^\/api\/feed\/posts\/([0-9a-f-]{36})$/i);
   if(ownPostMatch&&req.method==="PATCH"){
     const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
     let b;try{b=await readJson(req)}catch{return fail("Format postingan tidak valid.");}
