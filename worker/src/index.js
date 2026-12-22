@@ -89,7 +89,7 @@ async function handle(req,env){
   const user={id:rows[0].id,email:rows[0].email,full_name:rows[0].full_name,role:rows[0].role};return json({ok:true,data:{token:await issueToken(user,env),user}});
  }
  if(path==="/api/auth/refresh"&&req.method==="POST"){
-  let payload;try{const current=(req.headers.get("authorization")||"").replace(/^Bearer\\s+/i,"");payload=await verifyToken(current,env)}catch{return fail("Sesi masuk sudah tidak berlaku. Silakan masuk kembali.",401)}
+  let payload;try{const current=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");payload=await verifyToken(current,env)}catch{return fail("Sesi masuk sudah tidak berlaku. Silakan masuk kembali.",401)}
   const rows=await sql`SELECT id,email,full_name,role FROM users WHERE id=${payload.sub} AND is_active=true LIMIT 1`;
   if(!rows.length)return fail("Akun tidak aktif atau tidak ditemukan. Silakan masuk kembali.",401);
   const user={id:rows[0].id,email:rows[0].email,full_name:rows[0].full_name,role:rows[0].role};
