@@ -32,13 +32,13 @@ export async function verifyPassword(password, stored) {
   }
 }
 
-export async function issueToken(user, env) {
+export async function issueToken(user, env, sessionId = null) {
   const secret = new TextEncoder().encode(env.JWT_SECRET || "");
   if (secret.length < 32) throw new Error("JWT_SECRET must contain at least 32 bytes");
   const key = await crypto.subtle.importKey("raw", secret, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const header = toB64(enc.encode(JSON.stringify({ alg: "HS256", typ: "JWT" })));
   const now = Math.floor(Date.now() / 1000);
-  const payload = toB64(enc.encode(JSON.stringify({ sub: user.id, role: user.role, email: user.email, iss: "kerjamudah-api", aud: "kerjamudah-app", iat: now, exp: now + 7776000 })));
+  const payload = toB64(enc.encode(JSON.stringify({ sub: user.id, role: user.role, email: user.email, sid: sessionId || undefined, iss: "kerjamudah-api", aud: "kerjamudah-app", iat: now, exp: now + 900 })));
   const data = header + "." + payload;
   const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(data)));
   return data + "." + toB64(signature);
