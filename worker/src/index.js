@@ -35,7 +35,7 @@ async function hashRateLimitKey(value){
 }
 async function createPersistentSession(sql,user){
  const bytes=crypto.getRandomValues(new Uint8Array(32));
- const refreshToken=btoa(String.fromCharCode(...bytes)).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/g,"");
+ const refreshToken=Array.from(bytes,byte=>byte.toString(16).padStart(2,"0")).join("");
  const tokenHash=await hashRateLimitKey(refreshToken);
  const rows=await sql`INSERT INTO user_sessions(user_id,refresh_token_hash) VALUES(${user.id},${tokenHash}) RETURNING id`;
  return {id:rows[0].id,refreshToken};
@@ -113,7 +113,7 @@ async function handle(req,env){
    const tokenHash=await hashRateLimitKey(refreshToken);
    await sql`UPDATE user_sessions SET revoked_at=now() WHERE refresh_token_hash=${tokenHash} AND revoked_at IS NULL`;
   }else{
-   const current=(req.headers.get("authorization")||"").replace(/^Bearer\\s+/i,"");
+   const current=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");
    try{const payload=await verifyToken(current,env);if(payload.sid)await sql`UPDATE user_sessions SET revoked_at=now() WHERE id=${payload.sid} AND user_id=${payload.sub} AND revoked_at IS NULL`}catch{}
   }
   return json({ok:true,data:{logged_out:true}});
@@ -124,7 +124,7 @@ async function handle(req,env){
   if(suppliedRefresh){
    const oldHash=await hashRateLimitKey(suppliedRefresh);
    const bytes=crypto.getRandomValues(new Uint8Array(32));
-   const nextRefreshToken=btoa(String.fromCharCode(...bytes)).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/g,"");
+   const nextRefreshToken=Array.from(bytes,byte=>byte.toString(16).padStart(2,"0")).join("");
    const nextHash=await hashRateLimitKey(nextRefreshToken);
    const rotated=await sql`UPDATE user_sessions SET refresh_token_hash=${nextHash},last_used_at=now() WHERE refresh_token_hash=${oldHash} AND revoked_at IS NULL RETURNING id,user_id`;
    if(!rotated.length)return fail("Sesi masuk sudah dicabut. Silakan masuk kembali.",401);
@@ -135,7 +135,7 @@ async function handle(req,env){
    return json({ok:true,data:{token:await issueToken(user,env,sessionId),refresh_token:nextRefreshToken,user}});
   }
   // One-time migration for existing 90-day access tokens from earlier builds.
-  let legacy;try{const current=(req.headers.get("authorization")||"").replace(/^Bearer\\s+/i,"");legacy=await verifyToken(current,env)}catch{return fail("Sesi lama sudah tidak berlaku. Silakan masuk kembali satu kali.",401)}
+  let legacy;try{const current=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");legacy=await verifyToken(current,env)}catch{return fail("Sesi lama sudah tidak berlaku. Silakan masuk kembali satu kali.",401)}
   if(legacy.sid)return fail("Token pembaruan tidak ditemukan. Silakan masuk kembali.",401);
   const users=await sql`SELECT id,email,full_name,role FROM users WHERE id=${legacy.sub} AND is_active=true LIMIT 1`;
   if(!users.length)return fail("Akun tidak aktif atau tidak ditemukan.",401);
