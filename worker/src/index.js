@@ -8,7 +8,7 @@ const MAX_AVATAR_BYTES=5*1024*1024;
 const MAX_CV_BYTES=5*1024*1024;
 const AVATAR_BUCKET="user-uploads";
 function storage(env){if(!env.AWS_ACCESS_KEY_ID||!env.AWS_SECRET_ACCESS_KEY||!env.AWS_ENDPOINT_URL_S3||!env.AWS_REGION)throw new Error("STORAGE_NOT_CONFIGURED");return new AwsClient({service:"s3",region:env.AWS_REGION,accessKeyId:env.AWS_ACCESS_KEY_ID,secretAccessKey:env.AWS_SECRET_ACCESS_KEY,retries:0})}
-function storageObjectUrl(env,key){const base=env.AWS_ENDPOINT_URL_S3.replace(/\\/+$/,"");const encodedKey=key.split("/").map(encodeURIComponent).join("/");return `${base}/${AVATAR_BUCKET}/${encodedKey}`}
+function storageObjectUrl(env,key){let base=env.AWS_ENDPOINT_URL_S3;while(base.endsWith("/"))base=base.slice(0,-1);const encodedKey=key.split("/").map(encodeURIComponent).join("/");return `${base}/${AVATAR_BUCKET}/${encodedKey}`}
 async function storagePut(env,key,bytes,type){const response=await storage(env).fetch(storageObjectUrl(env,key),{method:"PUT",headers:{"content-type":type,"cache-control":"private, max-age=300"},body:bytes});if(!response.ok)throw new Error(`STORAGE_PUT_FAILED_${response.status}`)}
 async function storageDelete(env,key){const response=await storage(env).fetch(storageObjectUrl(env,key),{method:"DELETE"});if(!response.ok)throw new Error(`STORAGE_DELETE_FAILED_${response.status}`)}
 async function storageReadUrl(env,key){if(!key)return null;const request=new Request(`${storageObjectUrl(env,key)}?X-Amz-Expires=900`);const signed=await storage(env).sign(request,{aws:{signQuery:true}});return signed.url.toString()}
