@@ -129,6 +129,21 @@ try {
   if (!await page.locator("#serviceCity").inputValue().then(value => value.includes("Jakarta Selatan"))) {
     failures.push("GPS reverse geocoding did not fill the service city field.");
   }
+  const mapAvailable = await page.locator("#serviceMap.leaflet-container").count() > 0;
+  if (!mapAvailable) {
+    failures.push("Interactive map did not initialize for manual location pin selection.");
+  } else {
+    const previousPoint = await page.evaluate(() => [
+      document.querySelector("#serviceLatitude").value,
+      document.querySelector("#serviceLongitude").value
+    ]);
+    await page.locator("#serviceMap").click({ position: { x: 170, y: 120 } });
+    await page.waitForFunction(previous => {
+      const lat = document.querySelector("#serviceLatitude")?.value;
+      const lon = document.querySelector("#serviceLongitude")?.value;
+      return lat && lon && (lat !== previous[0] || lon !== previous[1]);
+    }, previousPoint, { timeout: 10000 });
+  }
   await page.locator("#serviceAddress").fill("Alamat koreksi manual");
   if (await page.locator("#serviceAddress").inputValue() !== "Alamat koreksi manual") {
     failures.push("Service address could not be manually corrected after GPS autofill.");
