@@ -8,10 +8,10 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     const sharedPost = String(url.searchParams.get("post") || "");
     const validPostId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sharedPost) ? sharedPost : "";
     const validType = ["offline","online","skill"].includes(type) ? type : "";
-    const validPostType = ["job","service","skill"].includes(postType) ? postType : "";
+    const validPostType = ["job","service","skill","info"].includes(postType) ? postType : "";
     const rows = await sql`
       SELECT p.id,p.owner_id,p.post_type,p.category,p.city,p.address,p.body,p.wage_amount_idr,p.wage_negotiable,
-             p.skill_name,p.media_url,p.media_type,p.created_at,u.full_name,
+             p.skill_name,p.media_url,p.media_type,p.created_at,u.full_name,u.username,
              up.avatar_url,CASE WHEN up.public_bio THEN up.bio ELSE NULL END AS bio,CASE WHEN up.public_skills THEN up.skills ELSE ARRAY[]::text[] END AS skills,
              (SELECT COUNT(*)::int FROM feed_post_likes l WHERE l.post_id=p.id) AS like_count,
              (SELECT COUNT(*)::int FROM feed_post_comments cm WHERE cm.post_id=p.id) AS comment_count
@@ -25,7 +25,7 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
       ORDER BY p.created_at DESC`;
     const data = await Promise.all(rows.map(async r => ({
       ...r, avatar_url: await avatarReadUrl(env,r.avatar_url), media_url: r.media_url ? await avatarReadUrl(env,r.media_url) : null,
-      post_kind: r.post_type, post_type: r.post_type === "skill" ? "KEAHLIAN" : String(r.category||"").toUpperCase()
+      post_kind: r.post_type, post_type: ({job:"LOWONGAN",service:"JASA",skill:"KEAHLIAN",info:"INFORMASI"})[r.post_type] || String(r.category||"").toUpperCase()
     })));
     return json({ok:true,data});
   }
@@ -68,7 +68,7 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     const mediaKey=String(b.media_key||"").trim(),mediaType=String(b.media_type||"");
     const negotiable = b.wage_negotiable === true;
     const wage = b.wage_amount_idr === "" || b.wage_amount_idr == null ? null : Number(b.wage_amount_idr);
-    if (!["job","service","skill"].includes(postType)) return fail("Jenis postingan tidak valid.");
+    if (!["job","service","skill","info"].includes(postType)) return fail("Jenis postingan tidak valid.");
     if (body.length<1) return fail("Isi postingan wajib diisi.");
     if (postType!=="skill" && !city) return fail("Kota wajib diisi.");
     if (["job","service"].includes(postType) && !["offline","online"].includes(category)) return fail("Pilih kategori Offline atau Online.");
@@ -77,8 +77,8 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     if(mediaKey&&(!mediaKey.startsWith("feed-media/"+user.sub+"/")||mediaKey.includes("..")||!["image","video"].includes(mediaType)))return fail("Media postingan tidak valid atau bukan milik akunmu.");
     if(!mediaKey&&mediaType)return fail("Data media tidak lengkap.");
     const rows = await sql`INSERT INTO feed_posts(owner_id,post_type,category,city,address,body,wage_amount_idr,wage_negotiable,skill_name,media_url,media_type)
-      VALUES(${user.sub},${postType},${postType==="skill"?null:category},${postType==="skill"?null:city},${postType==="skill"?null:address},${body},
-      ${postType==="skill"||negotiable?null:wage},${postType==="skill"?false:negotiable},${postType==="skill"?skill:null},${mediaKey||null},${mediaKey?mediaType:null})
+      VALUES(${user.sub},${postType},${["skill","info"].includes(postType)?null:category},${["skill","info"].includes(postType)?null:city},${["skill","info"].includes(postType)?null:address},${body},
+      ${["skill","info"].includes(postType)||negotiable?null:wage},${["skill","info"].includes(postType)?false:negotiable},${postType==="skill"?skill:null},${mediaKey||null},${mediaKey?mediaType:null})
       RETURNING id,post_type,category,city,address,body,wage_amount_idr,wage_negotiable,skill_name,media_url,media_type,created_at`;
     return json({ok:true,data:rows[0]},201);
   }
