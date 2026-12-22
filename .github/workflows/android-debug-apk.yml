@@ -48,8 +48,9 @@ jobs:
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           content = manifest.read_text()
           marker = "<manifest"
-          index = content.find(">")
-          if index < 0:
+          start = content.find(marker)
+          index = content.find(">", start)
+          if start < 0 or index < 0:
               raise SystemExit("Android manifest root element was not found")
           permissions = '''
               <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
@@ -58,6 +59,23 @@ jobs:
           if "android.permission.ACCESS_FINE_LOCATION" not in content:
               content = content[:index + 1] + permissions + content[index + 1:]
               manifest.write_text(content)
+          PY
+
+      - name: Validate Android manifest XML and GPS permissions
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          root = ET.parse(manifest).getroot()
+          ns = "{http://schemas.android.com/apk/res/android}"
+          permissions = {node.attrib.get(ns + "name") for node in root.findall("uses-permission")}
+          required = {
+              "android.permission.ACCESS_COARSE_LOCATION",
+              "android.permission.ACCESS_FINE_LOCATION",
+          }
+          if not required.issubset(permissions):
+              raise SystemExit("Foreground GPS permissions are missing from the Android manifest")
           PY
 
       - name: Sync web assets and native plugins
