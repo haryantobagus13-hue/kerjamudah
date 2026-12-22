@@ -60,8 +60,11 @@
   <label>Nama layanan<input name="title" required minlength="5" maxlength="120" placeholder="Contoh: Edit video pendek"></label>
   <label>Deskripsi layanan<textarea name="description" required minlength="20" maxlength="5000" rows="4" placeholder="Jelaskan layanan, hasil yang diterima, dan pengalamanmu."></textarea></label>
   <label>Kategori<select id="serviceCategory" name="category_id" required><option value="">Memuat kategori...</option></select></label>
-  <label>Jenis layanan<select name="type"><option value="online">Online</option><option value="local">Lokal</option><option value="both">Online & Lokal</option></select></label>
-  <label>Kota / area (wajib untuk layanan lokal)<input name="city" maxlength="100" placeholder="Contoh: Jakarta Selatan"></label>
+  <label>Jenis layanan<select id="serviceDeliveryType" name="type"><option value="online">Online</option><option value="local">Lokal</option><option value="both">Online & Lokal</option></select></label>
+  <label>Kota / area (wajib untuk layanan lokal)<input id="serviceCity" name="city" maxlength="100" placeholder="Contoh: Jakarta Selatan"></label>
+  <div class="gps-row"><button class="btn btn-secondary" type="button" id="getServiceGps">◎ Ambil lokasi GPS</button><span id="gpsStatus" class="fine-print" role="status">Alamat bisa diubah manual setelah terisi.</span></div>
+  <label>Alamat lengkap (wajib untuk layanan lokal)<textarea id="serviceAddress" name="address" maxlength="300" rows="3" placeholder="Nama jalan, nomor, RT/RW, kelurahan, kecamatan, dan patokan"></textarea></label>
+  <input type="hidden" id="serviceLatitude" name="latitude"><input type="hidden" id="serviceLongitude" name="longitude">
   <label>Harga mulai (Rp)<input name="price" type="number" min="1" max="1000000000" required placeholder="50000"></label>
   <p id="providerStatus" class="fine-print" role="status"></p>
   <button class="btn btn-primary full" type="submit">Kirim layanan untuk ditinjau</button>
