@@ -21,7 +21,11 @@ async function checkResponsive(path, selectors = []) {
       title: document.title
     }));
     if (result.content > result.viewport + 1) {
-      failures.push(`${path} overflows horizontally at ${width}px (content ${result.content}px)`);
+      const offenders = await page.evaluate(() => Array.from(document.querySelectorAll("body *")).map(element => {
+        const rect = element.getBoundingClientRect();
+        return { tag: element.tagName, id: element.id, className: typeof element.className === "string" ? element.className : "", left: Math.round(rect.left * 10) / 10, right: Math.round(rect.right * 10) / 10, width: Math.round(rect.width * 10) / 10, scrollWidth: element.scrollWidth, clientWidth: element.clientWidth };
+      }).filter(item => item.right > window.innerWidth + 0.5).sort((a, b) => b.right - a.right).slice(0, 8));
+      failures.push(path + " overflows horizontally at " + width + "px (content " + result.content + "px): " + JSON.stringify(offenders));
     }
   }
   console.log(`PASS responsive ${path} at ${widths.join(", ")}px`);
