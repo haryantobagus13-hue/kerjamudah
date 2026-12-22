@@ -37,6 +37,7 @@ Implementasi pada branch ini mencakup:
 - Kategori pekerjaan, daftar/detail lowongan, pembuatan lowongan, lamaran, riwayat lamaran, dan pengelolaan pelamar oleh pemberi kerja.
 - Upload CV PDF privat, pemeriksaan kepemilikan, dan unduhan melalui signed URL yang kedaluwarsa.
 - Profil penyedia dan pengajuan layanan jasa dengan tipe pengiriman, kota, alamat, latitude, dan longitude.
+- Upload foto contoh jasa ke bucket Neon Object Storage privat dengan validasi format/ukuran, pembatasan kepemilikan object key, dan signed URL untuk pratinjau; foto hanya ditampilkan pada layanan yang telah dipublikasikan.
 - Daftar layanan publik yang hanya menampilkan layanan yang sudah dipublikasikan.
 - Endpoint moderasi layanan yang dibatasi untuk admin.
 - Riwayat pesanan dan endpoint perubahan status pesanan dengan pemeriksaan autentikasi, kepemilikan, dan transisi status.
@@ -54,7 +55,7 @@ npm run check
 
 Workflow **KerjaMudah API checks** menjalankan pemeriksaan pada push dan pull request. Workflow **KerjaMudah isolated test Worker validation and deployment** hanya dijalankan manual dan menargetkan Worker TEST.
 
-Smoke test dan E2E saat ini telah memverifikasi registrasi, autentikasi, profil, CV privat, alur lowongan dan lamaran, pengajuan layanan, pembatasan akses moderasi, serta beberapa penolakan akses pesanan.
+Pemeriksaan statis berjalan pada push dan pull request. Smoke test dan 22 skenario E2E dijalankan oleh workflow deployment TEST setelah Worker TEST berhasil diperbarui. E2E belum dinyatakan lulus untuk commit yang memuat upload foto jasa sampai deployment TEST terbaru berhasil.
 
 Belum boleh dianggap lulus:
 - GPS/reverse geocoding dari perangkat nyata.
