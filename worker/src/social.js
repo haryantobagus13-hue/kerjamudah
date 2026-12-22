@@ -30,12 +30,18 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
     await sql`DELETE FROM user_search_history WHERE user_id=${user.sub}`;
     return json({ok:true,data:{cleared:true}});
   }
+  if(path==="/api/profile/posts"&&req.method==="GET"){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    const rows=await sql`SELECT id,post_type,category,city,body,wage_amount_idr,wage_negotiable,skill_name,media_url,media_type,status,created_at
+      FROM feed_posts WHERE owner_id=${user.sub} ORDER BY created_at DESC LIMIT 100`;
+    return json({ok:true,data:await Promise.all(rows.map(async p=>({...p,media_url:p.media_url?await storageReadUrl(env,p.media_url):null})))});
+  }
   const publicProfile=path.match(/^\/api\/users\/([0-9a-f-]{36})\/profile$/i);
   if(publicProfile&&req.method==="GET"){
     const target=publicProfile[1];if(!uuid.test(target))return fail("Profil tidak ditemukan.",404);
     const rows=await sql`SELECT u.id,u.username,u.full_name,p.avatar_url,
       CASE WHEN p.public_bio THEN p.bio ELSE NULL END AS bio,
-      p.city,p.province,
+      CASE WHEN p.public_city THEN p.city ELSE NULL END AS city,\n      CASE WHEN p.public_city THEN p.province ELSE NULL END AS province,
       CASE WHEN p.public_skills THEN p.skills ELSE ARRAY[]::text[] END AS skills,
       CASE WHEN p.public_experience THEN p.experience_summary ELSE NULL END AS experience_summary,
       CASE WHEN p.public_education THEN p.education_level ELSE NULL END AS education_level,
