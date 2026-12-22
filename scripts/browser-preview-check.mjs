@@ -31,6 +31,28 @@ try {
   await checkResponsive("/", ["#searchInput", "#categories", "#services"]);
   await page.waitForFunction(() => document.querySelectorAll("#categories .category").length > 0, null, { timeout: 15000 });
   await page.waitForFunction(() => document.querySelectorAll("#services .service-card, #services .empty").length > 0, null, { timeout: 15000 });
+  const pwa = await page.evaluate(async () => {
+    const manifestResponse = await fetch("./manifest.webmanifest");
+    const manifest = await manifestResponse.json();
+    const iconResponse = await fetch(manifest.icons?.[0]?.src || "./missing-icon.svg");
+    const workerResponse = await fetch("./sw.js");
+    const workerText = await workerResponse.text();
+    return {
+      manifestOk: manifestResponse.ok,
+      standalone: manifest.display === "standalone",
+      hasStartUrl: Boolean(manifest.start_url),
+      iconOk: iconResponse.ok,
+      iconType: iconResponse.headers.get("content-type") || "",
+      workerOk: workerResponse.ok,
+      workerCachesIcon: workerText.includes("./icon.svg")
+    };
+  });
+  if (!pwa.manifestOk || !pwa.standalone || !pwa.hasStartUrl || !pwa.iconOk || !pwa.iconType.includes("image/svg+xml") || !pwa.workerOk || !pwa.workerCachesIcon) {
+    failures.push("PWA manifest, install icon, or service-worker icon cache validation failed: " + JSON.stringify(pwa));
+  } else {
+    console.log("PASS PWA manifest, standalone display, SVG app icon and service-worker precache");
+  }
+
   if (!await page.locator('a[href="./login.html"]').count()) failures.push("Homepage is missing the login link.");
   if (!await page.locator('a[href="./register.html"]').count()) failures.push("Homepage is missing the registration link.");
 
