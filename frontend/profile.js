@@ -46,8 +46,8 @@ async function loadOrderHistory() {
   }
   status.textContent = "Memuat riwayat pesanan...";
   try {
-    const result = await api("/api/orders");
-    const orders = Array.isArray(result.data) ? result.data : [];
+    const orders = await api("/api/orders");
+    if (!Array.isArray(orders)) throw new Error("Format riwayat pesanan tidak sesuai.");
     if (!orders.length) {
       status.textContent = "Belum ada pesanan. Pesanan layanan yang kamu buat atau terima akan muncul di sini.";
       list.replaceChildren();
