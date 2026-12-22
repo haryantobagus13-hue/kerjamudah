@@ -96,13 +96,13 @@ try {
       await registration.update();
       const deadline = Date.now() + 20000;
       while (Date.now() < deadline) {
-        if ((await caches.keys()).includes("kerjamudah-preview-v17")) return true;
+        if ((await caches.keys()).includes("kerjamudah-preview-v18")) return true;
         await new Promise(resolve => setTimeout(resolve, 200));
       }
       return false;
     });
     if (!installedCache) {
-      failures.push("Updated PWA cache v17 was not installed.");
+      failures.push("Updated PWA cache v18 was not installed.");
     }
     await page.reload({ waitUntil: "domcontentloaded" });
     const cacheState = await page.evaluate(async () => ({
