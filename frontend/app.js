@@ -15,7 +15,7 @@ function openOrder(id){selectedService=services.find(s=>String(s.id)===String(id
 $("orderForm").addEventListener("submit",async e=>{e.preventDefault();if(!selectedService)return;const button=e.currentTarget.querySelector('[type="submit"]');button.disabled=true;$("orderStatus").textContent="Mengirim permintaan ke server...";try{const d=new FormData(e.currentTarget);await api("/api/orders",{method:"POST",body:JSON.stringify({service_id:selectedService.id,note:d.get("details")})});$("orderStatus").textContent="Permintaan berhasil dikirim dan tersimpan di akunmu.";$("orderStatus").classList.add("success");setTimeout(()=>$("orderDialog").close(),1200);e.currentTarget.reset()}catch(error){$("orderStatus").textContent=error.message}finally{button.disabled=false}});
 $("closeOrder").onclick=()=>$("orderDialog").close();
 $("searchBtn").onclick=renderServices;$("searchInput").addEventListener("input",renderServices);$("typeFilter").onchange=renderServices;
-function openProvider(){if(!token()){toast("Masuk atau daftar dahulu untuk menawarkan jasa.");location.href="./login.html";return}$("providerStatus").textContent="";$("providerDialog").showModal()}
+function openProvider(){if(!token()){toast("Masuk atau daftar dahulu untuk menawarkan jasa.");location.href="./login.html";return}$("providerStatus").textContent="";$("providerDialog").showModal();setTimeout(()=>{syncServiceLocationRequirements();initializeServiceMap()},100)}
 $("providerCta").onclick=openProvider;$("providerCtaBottom").onclick=openProvider;$("closeProvider").onclick=()=>$("providerDialog").close();
 
 async function uploadServicePhoto(file){
