@@ -22,19 +22,29 @@ sleep 12
 
 # Verify the native Android Back button shows a cancelable exit dialog on Beranda.
 timeout 15s adb shell input keyevent 4
-sleep 1
-if ! timeout 20s adb shell uiautomator dump /sdcard/kerjamudah-window.xml >/dev/null 2>&1; then
+sleep 2
+DUMP_PATH="/sdcard/kerjamudah-window.xml"
+if ! timeout 20s adb shell uiautomator dump "$DUMP_PATH" > "$RESULTS/uiautomator-dump.log" 2>&1; then
   echo "Unable to capture Android UI hierarchy after pressing Back."
+  cat "$RESULTS/uiautomator-dump.log" || true
   exit 1
 fi
-if ! timeout 10s adb pull /sdcard/kerjamudah-window.xml "$RESULTS/back-dialog.xml" >/dev/null 2>&1; then
-  echo "Unable to retrieve Android Back confirmation dialog details."
-  exit 1
+
+# adb pull can fail intermittently on hosted emulators; reading via shell is more reliable.
+if ! timeout 15s adb shell cat "$DUMP_PATH" > "$RESULTS/back-dialog.xml" 2>/dev/null || [ ! -s "$RESULTS/back-dialog.xml" ]; then
+  if ! timeout 15s adb pull "$DUMP_PATH" "$RESULTS/back-dialog.xml" >/dev/null 2>&1; then
+    echo "Unable to retrieve Android UI hierarchy after pressing Back."
+    cat "$RESULTS/uiautomator-dump.log" || true
+    exit 1
+  fi
 fi
 if ! grep -q "Ingin keluar dari KerjaMudah" "$RESULTS/back-dialog.xml"; then
   echo "Android Back did not show the KerjaMudah exit confirmation on Beranda."
+  echo "Captured UI hierarchy:"
+  head -c 12000 "$RESULTS/back-dialog.xml" || true
   exit 1
 fi
+
 timeout 15s adb shell input keyevent 4
 sleep 1
 if [ -z "$(timeout 10s adb shell pidof "$PACKAGE" | tr -d '\r')" ]; then
