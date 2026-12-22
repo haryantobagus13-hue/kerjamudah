@@ -78,7 +78,7 @@ self.addEventListener("fetch", (event) => {
   // Cache exact static files only. Never substitute the homepage for a
   // missing stylesheet, script, image, or other request.
   event.respondWith((async () => {
-    const cached = await caches.match(request);
+    const cached = await caches.match(request, { ignoreSearch: true });
     const network = fetch(request).then(async (response) => {
       if (response.ok) {
         const cache = await caches.open(CACHE);
