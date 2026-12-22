@@ -231,7 +231,21 @@ if (!savedService || savedService.address !== "Jl. Pengujian KerjaMudah No. 10, 
     Number(savedService.latitude) !== -6.2 || Number(savedService.longitude) !== 106.8166667) {
   throw new Error("Provider service address or GPS coordinates did not persist.");
 }
+
 pass("provider can submit a local service and persist editable address plus GPS coordinates");
+
+await call("/api/admin/services", { expected: 401 });
+await call("/api/admin/services", { token: applicantToken, expected: 403 });
+await call("/api/admin/services/" + serviceId + "/status", {
+  method: "PATCH", token: applicantToken, expected: 403,
+  body: { status: "published" }
+});
+const publicPendingServices = await call("/api/services?q=" + encodeURIComponent(serviceTitle));
+if (publicPendingServices.data.data.some((item) => item.id === serviceId)) {
+  throw new Error("A pending service was exposed in public listings.");
+}
+pass("service moderation endpoints reject unauthenticated and non-admin access; pending services stay private");
+
 
 const orderHistory = await call("/api/orders", { token: applicantToken });
 if (!Array.isArray(orderHistory.data.data)) throw new Error("Order history did not return an array.");
