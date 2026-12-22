@@ -83,12 +83,13 @@ $("useGps").addEventListener("click",()=>{
  btn.disabled=true;btn.textContent="Mencari lokasi...";
  navigator.geolocation.getCurrentPosition(async pos=>{
   try{
-   const q=new URLSearchParams({latitude:String(pos.coords.latitude),longitude:String(pos.coords.longitude),localityLanguage:"id"});
-   const response=await fetch("https://api.bigdatacloud.net/data/reverse-geocode-client?"+q.toString(),{signal:AbortSignal.timeout(12000)});
-   if(!response.ok)throw new Error("Alamat dari GPS belum dapat ditemukan.");
-   const data=await response.json();
-   const address=[data.locality||data.city,data.principalSubdivision,data.countryName].filter(Boolean).join(", ");
-   if(!address)throw new Error("Alamat belum dapat dikenali. Silakan isi manual.");
+   const lat=pos.coords.latitude,lon=pos.coords.longitude;
+   const url="https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&lat="+encodeURIComponent(lat)+"&lon="+encodeURIComponent(lon);
+   const response=await fetch(url,{headers:{"Accept-Language":"id"},signal:AbortSignal.timeout(15000)});
+   if(!response.ok)throw new Error("Layanan pencarian alamat sedang tidak tersedia.");
+   const result=await response.json(),a=result.address||{};
+   const address=[result.name,a.road,a.house_number,a.neighbourhood,a.suburb,a.village,a.town,a.city,a.county,a.state].filter((v,i,all)=>v&&all.indexOf(v)===i).join(", ");
+   if(!address)throw new Error("Alamat dari GPS belum dapat dikenali. Silakan isi manual.");
    $("postAddress").value=address;toast("Alamat berhasil diisi. Kamu masih bisa mengeditnya.");
   }catch(e){toast(e.message||"Alamat dari GPS gagal dimuat.")}finally{btn.disabled=false;btn.textContent="Gunakan GPS untuk mengisi alamat"}
  },err=>{toast(err.code===1?"Izin lokasi ditolak. Isi alamat secara manual.":"Lokasi tidak dapat diperoleh. Coba lagi atau isi alamat manual.");btn.disabled=false;btn.textContent="Gunakan GPS untuk mengisi alamat"},{enableHighAccuracy:true,timeout:12000,maximumAge:60000});
