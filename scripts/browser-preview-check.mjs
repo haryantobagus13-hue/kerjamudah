@@ -7,6 +7,14 @@ const failures = [];
 const pageErrors = [];
 const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
 page.on("pageerror", error => pageErrors.push(error.message));
+await page.addInitScript(() => {
+  window.__kmNativeBackHandler = null;
+  window.__kmExitCalls = 0;
+  window.Capacitor = { Plugins: { App: {
+    addListener: (name, callback) => { if (name === "backButton") window.__kmNativeBackHandler = callback; },
+    exitApp: () => { window.__kmExitCalls += 1; }
+  } } };
+});
 
 async function checkResponsive(path, selectors = []) {
   const url = new URL(path, base).toString();
@@ -142,6 +150,17 @@ try {
     failures.push("Homepage did not display the authenticated Profil/Keluar actions for a persisted session.");
   } else {
     console.log("PASS persisted session restores signed-in homepage actions after reload");
+  }
+  const backGuard = await page.evaluate(() => {
+    let prompt = "";
+    window.confirm = message => { prompt = message; return false; };
+    window.__kmNativeBackHandler?.({ canGoBack: false });
+    return { prompt, exits: window.__kmExitCalls };
+  });
+  if (!backGuard.prompt.includes("Ingin keluar dari KerjaMudah") || backGuard.exits !== 0) {
+    failures.push("Android Back on Beranda did not show a cancelable exit confirmation.");
+  } else {
+    console.log("PASS Android Back on Beranda asks before exiting the app");
   }
 
   // Exercise the provider GPS flow with deterministic browser geolocation and
