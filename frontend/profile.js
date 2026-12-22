@@ -38,7 +38,8 @@ function orderActions(order) {
   const buttons=actions.map(([next, label]) => '<button type="button" class="order-action" data-order-id="' + escapeHtml(order.id) + '" data-order-status="' + next + '">' + label + '</button>').join("");
   const reviewButton=!provider&&status==="completed"&&!order.review_id?'<button type="button" class="order-action" data-review-order="'+escapeHtml(order.id)+'">Beri ulasan</button>':"";
   const reviewLabel=order.review_id?'<span class="review-given">Ulasan: ★ '+escapeHtml(order.rating||"")+'/5</span>':"";
-  return buttons+reviewButton+reviewLabel;
+  const chatButton='<button type="button" class="order-action" data-chat-order="'+escapeHtml(order.id)+'" data-chat-title="'+escapeHtml(order.title_snapshot||"Pesanan")+'">Buka chat</button>';
+  return buttons+reviewButton+reviewLabel+chatButton;
 }
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({
@@ -82,6 +83,9 @@ async function loadOrderHistory() {
         '</p><strong>' + escapeHtml(new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(Number(order.amount_idr || 0))) +
         '</strong><div class="order-actions">' + orderActions(order) + '</div></article>';
     }).join("");
+    list.querySelectorAll("[data-chat-order]").forEach((button) => {
+      button.addEventListener("click", () => openOrderChat(button.dataset.chatOrder, button.dataset.chatTitle));
+    });
     list.querySelectorAll("[data-review-order]").forEach((button) => {
       button.addEventListener("click", () => {
         $("#reviewOrderId").value = button.dataset.reviewOrder;
@@ -310,6 +314,7 @@ removeButton.addEventListener("click", async () => {
 
 loadProfile();
 loadOrderHistory();
+loadNotifications();
 $("#refreshOrders")?.addEventListener("click", loadOrderHistory);
 
 $("#closeReview")?.addEventListener("click", () => $("#reviewDialog").close());
@@ -328,3 +333,67 @@ $("#reviewForm")?.addEventListener("submit", async (event) => {
   }catch(error){$("#reviewStatus").textContent=error.message||"Ulasan belum dapat dikirim."}
   finally{button.disabled=false}
 });
+
+let activeChatOrder="";
+async function loadOrderChat(){
+  const list=$("#chatMessages");
+  if(!activeChatOrder||!list)return;
+  list.innerHTML='<p class="chat-muted">Memuat percakapan...</p>';
+  try{
+    const result=await api("/api/orders/"+encodeURIComponent(activeChatOrder)+"/messages");
+    const messages=result.data;
+    list.innerHTML=messages.length?messages.map(message=>{
+      const own=message.sender_id===JSON.parse(localStorage.getItem("km_user")||"{}").id;
+      return '<article class="chat-message '+(own?"own":"other")+'"><b>'+escapeHtml(own?"Kamu":message.sender_name||"Pengguna")+'</b><p>'+escapeHtml(message.body)+'</p><small>'+escapeHtml(formatOrderDate(message.created_at))+'</small></article>';
+    }).join(""):'<p class="chat-muted">Belum ada pesan. Mulai percakapan dengan menyapa.</p>';
+    list.scrollTop=list.scrollHeight;
+    await loadNotifications();
+  }catch(error){list.innerHTML='<p class="chat-muted">'+escapeHtml(error.message||"Pesan belum dapat dimuat.")+'</p>'}
+}
+function openOrderChat(orderId,title){
+  activeChatOrder=orderId;
+  $("#chatOrderId").value=orderId;
+  $("#chatTitle").textContent="Chat: "+title;
+  $("#chatStatus").textContent="";
+  $("#chatDialog").showModal();
+  loadOrderChat();
+}
+async function loadNotifications(){
+  const status=$("#notificationStatus"),list=$("#notificationList");
+  if(!status||!list)return;
+  if(!token){status.textContent="Masuk untuk melihat notifikasi.";list.replaceChildren();return}
+  status.textContent="Memuat notifikasi...";
+  try{
+    const result=await api("/api/notifications"),rows=result.data;
+    if(!Array.isArray(rows))throw new Error("Format notifikasi tidak sesuai.");
+    const unread=rows.filter(item=>!item.read_at).length;
+    status.textContent=unread+" notifikasi belum dibaca · "+rows.length+" notifikasi terbaru";
+    list.innerHTML=rows.length?rows.map(item=>'<article class="notification-item '+(item.read_at?"read":"unread")+'"><div><b>'+escapeHtml(item.title)+'</b><p>'+escapeHtml(item.body)+'</p><small>'+escapeHtml(formatOrderDate(item.created_at))+'</small></div><div class="notification-actions">'+(!item.read_at?'<button type="button" data-notification-read="'+escapeHtml(item.id)+'">Tandai dibaca</button>':"")+(item.reference_type==="order"&&item.reference_id?'<button type="button" data-notification-chat="'+escapeHtml(item.reference_id)+'" data-notification-title="'+escapeHtml(item.title)+'">Buka pesanan</button>':"")+'</div></article>').join(""):'<p class="order-muted">Belum ada notifikasi.</p>';
+    list.querySelectorAll("[data-notification-read]").forEach(button=>button.addEventListener("click",async()=>{
+      button.disabled=true;
+      try{await api("/api/notifications/"+encodeURIComponent(button.dataset.notificationRead)+"/read",{method:"PATCH"});await loadNotifications()}
+      catch(error){status.textContent=error.message;button.disabled=false}
+    }));
+    list.querySelectorAll("[data-notification-chat]").forEach(button=>button.addEventListener("click",async()=>{
+      if(!rows.find(item=>item.reference_id===button.dataset.notificationChat)?.read_at){
+        const item=rows.find(x=>x.reference_id===button.dataset.notificationChat);
+        if(item?.id)await api("/api/notifications/"+encodeURIComponent(item.id)+"/read",{method:"PATCH"}).catch(()=>{});
+      }
+      openOrderChat(button.dataset.notificationChat,button.dataset.notificationTitle||"Pesanan");
+    }));
+  }catch(error){status.textContent=error.message||"Notifikasi belum dapat dimuat.";list.replaceChildren()}
+}
+$("#closeChat")?.addEventListener("click",()=>$("#chatDialog").close());
+$("#chatForm")?.addEventListener("submit",async event=>{
+  event.preventDefault();
+  const button=event.currentTarget.querySelector('[type="submit"]'),data=new FormData(event.currentTarget);
+  const message=String(data.get("message")||"").trim();
+  if(!message)return;
+  button.disabled=true;$("#chatStatus").textContent="Mengirim pesan...";
+  try{
+    await api("/api/orders/"+encodeURIComponent(activeChatOrder)+"/messages",{method:"POST",body:JSON.stringify({message})});
+    $("#chatMessage").value="";$("#chatStatus").textContent="Pesan terkirim.";await loadOrderChat();
+  }catch(error){$("#chatStatus").textContent=error.message||"Pesan belum berhasil dikirim."}
+  finally{button.disabled=false}
+});
+$("#refreshNotifications")?.addEventListener("click",loadNotifications);
