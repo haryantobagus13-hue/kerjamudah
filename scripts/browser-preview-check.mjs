@@ -142,6 +142,7 @@ try {
       value: { getCurrentPosition: success => success({ coords: { latitude: -6.2441, longitude: 106.7997 } }) }
     });
   });
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.locator("#providerCta").click();
   await page.locator("#providerDialog").waitFor({ state: "visible" });
   await page.locator("#serviceDeliveryType").selectOption("local");
