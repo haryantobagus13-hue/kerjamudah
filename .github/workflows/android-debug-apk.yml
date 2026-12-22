@@ -2,18 +2,6 @@ name: Build KerjaMudah Android Debug APK
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - feat/beranda-final-rebuild
-    paths:
-      - .github/workflows/android-debug-apk.yml
-      - package.json
-      - package-lock.json
-      - capacitor.config.json
-      - frontend/**
-      - worker/**
-      - scripts/android-emulator-smoke.sh
-      - scripts/android/**
 
 permissions:
   contents: read
