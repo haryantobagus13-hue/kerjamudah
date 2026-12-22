@@ -269,7 +269,7 @@ async function handle(req,env){
   return json({ok:true,message:status==="published"?"Layanan berhasil diterbitkan.":"Layanan ditolak.",data:rows[0]});
  }
  if(path==="/api/categories"&&req.method==="GET"){const rows=await sql`SELECT id,name,slug FROM service_categories WHERE is_active=true ORDER BY id`;return json({ok:true,data:rows})}
- if(path==="/api/services"&&req.method==="GET"){const q=(url.searchParams.get("q")||"").trim().slice(0,80);const rows=await sql\`SELECT s.id,s.title,s.description,s.price_idr,s.city,s.address,s.latitude,s.longitude,s.delivery_type,s.image_url,c.name AS category,p.display_name AS provider,COALESCE(rs.average_rating,0) AS average_rating,COALESCE(rs.review_count,0) AS review_count FROM services s JOIN users u ON u.id=s.provider_id LEFT JOIN provider_profiles p ON p.user_id=s.provider_id LEFT JOIN service_categories c ON c.id=s.category_id LEFT JOIN (SELECT provider_id,ROUND(AVG(rating)::numeric,1) AS average_rating,COUNT(*)::int AS review_count FROM reviews GROUP BY provider_id) rs ON rs.provider_id=s.provider_id WHERE s.status='published' AND (s.title ILIKE \${"%"+q+"%" } OR s.description ILIKE \${"%"+q+"%"}) ORDER BY s.created_at DESC LIMIT 50\`;const data=await Promise.all(rows.map(async row=>({...row,image_url:row.image_url?.startsWith("service-photos/")?await storageReadUrl(env,row.image_url):row.image_url})));return json({ok:true,data})}
+ if(path==="/api/services"&&req.method==="GET"){const q=(url.searchParams.get("q")||"").trim().slice(0,80);const rows=await sql`SELECT s.id,s.title,s.description,s.price_idr,s.city,s.address,s.latitude,s.longitude,s.delivery_type,s.image_url,c.name AS category,p.display_name AS provider,COALESCE(rs.average_rating,0) AS average_rating,COALESCE(rs.review_count,0) AS review_count FROM services s JOIN users u ON u.id=s.provider_id LEFT JOIN provider_profiles p ON p.user_id=s.provider_id LEFT JOIN service_categories c ON c.id=s.category_id LEFT JOIN (SELECT provider_id,ROUND(AVG(rating)::numeric,1) AS average_rating,COUNT(*)::int AS review_count FROM reviews GROUP BY provider_id) rs ON rs.provider_id=s.provider_id WHERE s.status='published' AND (s.title ILIKE ${"%"+q+"%" } OR s.description ILIKE ${"%"+q+"%"}) ORDER BY s.created_at DESC LIMIT 50`;const data=await Promise.all(rows.map(async row=>({...row,image_url:row.image_url?.startsWith("service-photos/")?await storageReadUrl(env,row.image_url):row.image_url})));return json({ok:true,data})}
 
  if(path==="/api/provider/services/image"&&req.method==="POST"){
   let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
@@ -298,12 +298,12 @@ async function handle(req,env){
   let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
   if(!["member","customer","provider"].includes(user.role))return fail("Akun tidak memiliki akses.",403);
   const rows=user.role==="member"
-   ?await sql\`SELECT o.id,o.status,o.title_snapshot,o.amount_idr,o.commission_idr,o.customer_note,o.created_at,'as_customer' AS view_as,p.display_name AS other_party,r.id AS review_id,r.rating FROM orders o LEFT JOIN provider_profiles p ON p.user_id=o.provider_id LEFT JOIN reviews r ON r.order_id=o.id WHERE o.customer_id=\${user.sub}
-     UNION ALL SELECT o.id,o.status,o.title_snapshot,o.amount_idr,o.commission_idr,o.customer_note,o.created_at,'as_provider' AS view_as,u.full_name AS other_party,r.id AS review_id,r.rating FROM orders o JOIN users u ON u.id=o.customer_id LEFT JOIN reviews r ON r.order_id=o.id WHERE o.provider_id=\${user.sub}
-     ORDER BY created_at DESC LIMIT 100\`
+   ?await sql`SELECT o.id,o.status,o.title_snapshot,o.amount_idr,o.commission_idr,o.customer_note,o.created_at,'as_customer' AS view_as,p.display_name AS other_party,r.id AS review_id,r.rating FROM orders o LEFT JOIN provider_profiles p ON p.user_id=o.provider_id LEFT JOIN reviews r ON r.order_id=o.id WHERE o.customer_id=${user.sub}
+     UNION ALL SELECT o.id,o.status,o.title_snapshot,o.amount_idr,o.commission_idr,o.customer_note,o.created_at,'as_provider' AS view_as,u.full_name AS other_party,r.id AS review_id,r.rating FROM orders o JOIN users u ON u.id=o.customer_id LEFT JOIN reviews r ON r.order_id=o.id WHERE o.provider_id=${user.sub}
+     ORDER BY created_at DESC LIMIT 100`
    :user.role==="customer"
-    ?await sql\`SELECT o.id,o.status,o.title_snapshot,o.amount_idr,o.commission_idr,o.customer_note,o.created_at,p.display_name AS provider_name,r.id AS review_id,r.rating FROM orders o LEFT JOIN provider_profiles p ON p.user_id=o.provider_id LEFT JOIN reviews r ON r.order_id=o.id WHERE o.customer_id=\${user.sub} ORDER BY o.created_at DESC LIMIT 100\`
-    :await sql\`SELECT o.id,o.status,o.title_snapshot,o.amount_idr,o.commission_idr,o.customer_note,o.created_at,u.full_name AS customer_name,r.id AS review_id,r.rating FROM orders o JOIN users u ON u.id=o.customer_id LEFT JOIN reviews r ON r.order_id=o.id WHERE o.provider_id=\${user.sub} ORDER BY o.created_at DESC LIMIT 100\`;
+    ?await sql`SELECT o.id,o.status,o.title_snapshot,o.amount_idr,o.commission_idr,o.customer_note,o.created_at,p.display_name AS provider_name,r.id AS review_id,r.rating FROM orders o LEFT JOIN provider_profiles p ON p.user_id=o.provider_id LEFT JOIN reviews r ON r.order_id=o.id WHERE o.customer_id=${user.sub} ORDER BY o.created_at DESC LIMIT 100`
+    :await sql`SELECT o.id,o.status,o.title_snapshot,o.amount_idr,o.commission_idr,o.customer_note,o.created_at,u.full_name AS customer_name,r.id AS review_id,r.rating FROM orders o JOIN users u ON u.id=o.customer_id LEFT JOIN reviews r ON r.order_id=o.id WHERE o.provider_id=${user.sub} ORDER BY o.created_at DESC LIMIT 100`;
   return json({ok:true,data:rows});
  }
  const orderReviewMatch=path.match(/^\/api\/orders\/([0-9a-f-]{36})\/review$/i);
@@ -312,13 +312,13 @@ async function handle(req,env){
   let body;try{body=await readJson(req)}catch{return fail("Format ulasan tidak valid.")}
   const rating=Number(body.rating),comment=String(body.comment||"").trim().slice(0,1000);
   if(!Number.isInteger(rating)||rating<1||rating>5)return fail("Pilih nilai ulasan dari 1 sampai 5.");
-  const rows=await sql\`SELECT id,customer_id,provider_id,status FROM orders WHERE id=\${orderReviewMatch[1]} LIMIT 1\`;
+  const rows=await sql`SELECT id,customer_id,provider_id,status FROM orders WHERE id=${orderReviewMatch[1]} LIMIT 1`;
   if(!rows.length)return fail("Pesanan tidak ditemukan.",404);
   const order=rows[0];
   if(order.customer_id!==user.sub)return fail("Hanya pelanggan pemilik pesanan yang dapat memberi ulasan.",403);
   if(order.status!=="completed")return fail("Ulasan hanya dapat diberikan setelah pesanan selesai.",409);
   try{
-   const created=await sql\`INSERT INTO reviews(order_id,customer_id,provider_id,rating,comment) VALUES(\${order.id},\${user.sub},\${order.provider_id},\${rating},\${comment||null}) RETURNING id,rating,comment,created_at\`;
+   const created=await sql`INSERT INTO reviews(order_id,customer_id,provider_id,rating,comment) VALUES(${order.id},${user.sub},${order.provider_id},${rating},${comment||null}) RETURNING id,rating,comment,created_at`;
    return json({ok:true,message:"Ulasan berhasil dikirim.",data:created[0]},201);
   }catch(err){
    if(String(err?.message||"").includes("reviews_order_id_key")||String(err?.message||"").toLowerCase().includes("duplicate"))return fail("Pesanan ini sudah memiliki ulasan.",409);
