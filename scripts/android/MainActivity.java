@@ -15,6 +15,17 @@ public class MainActivity extends BridgeActivity {
         }
 
         WebView webView = getBridge().getWebView();
+        webView.evaluateJavascript(
+            "(function(){const dialog=document.querySelector('dialog[open]');if(dialog){dialog.close();return true;}return false;})()",
+            result -> {
+                if (!"true".equals(result)) {
+                    handleBackNavigation(webView);
+                }
+            }
+        );
+    }
+
+    private void handleBackNavigation(WebView webView) {
         Uri currentUri = Uri.parse(webView.getUrl() == null ? "" : webView.getUrl());
         String path = currentUri.getPath();
         boolean isHome = path == null || path.isEmpty() || "/".equals(path) || path.endsWith("/index.html");
