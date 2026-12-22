@@ -7,7 +7,6 @@ import { handleSocialRoutes } from "./social.js";
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer"}});
 const MAX_BODY_BYTES=16*1024;
 const MAX_AVATAR_BYTES=5*1024*1024;
-const MAX_CV_BYTES=5*1024*1024;
 const MAX_SERVICE_IMAGE_BYTES=5*1024*1024;
 const AVATAR_BUCKET="user-uploads";
 function storage(env){if(!env.AWS_ACCESS_KEY_ID||!env.AWS_SECRET_ACCESS_KEY||!env.AWS_ENDPOINT_URL_S3||!env.AWS_REGION)throw new Error("STORAGE_NOT_CONFIGURED");return new AwsClient({service:"s3",region:env.AWS_REGION,accessKeyId:env.AWS_ACCESS_KEY_ID,secretAccessKey:env.AWS_SECRET_ACCESS_KEY,retries:0})}
@@ -16,7 +15,6 @@ async function storagePut(env,key,bytes,type){const response=await storage(env).
 async function storageDelete(env,key){const response=await storage(env).fetch(storageObjectUrl(env,key),{method:"DELETE"});if(!response.ok)throw new Error(`STORAGE_DELETE_FAILED_${response.status}`)}
 async function storageReadUrl(env,key){if(!key)return null;const request=new Request(`${storageObjectUrl(env,key)}?X-Amz-Expires=900`);const signed=await storage(env).sign(request,{aws:{signQuery:true}});return signed.url.toString()}
 async function avatarReadUrl(env,key){return storageReadUrl(env,key)}
-async function cvReadUrl(env,key){return storageReadUrl(env,key)}
 async function readLimitedBody(req,max){const reader=req.body?.getReader();if(!reader)throw new Error("EMPTY_BODY");const chunks=[];let total=0;while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>max){await reader.cancel();throw new Error("BODY_TOO_LARGE")}chunks.push(value)}const out=new Uint8Array(total);let offset=0;for(const chunk of chunks){out.set(chunk,offset);offset+=chunk.byteLength}return out}
 function imageExtension(bytes,type){if(type==="image/jpeg"&&bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff)return "jpg";if(type==="image/png"&&bytes.slice(0,8).join(",")==="137,80,78,71,13,10,26,10")return "png";if(type==="image/webp"&&String.fromCharCode(...bytes.slice(0,4))==="RIFF"&&String.fromCharCode(...bytes.slice(8,12))==="WEBP")return "webp";return null}
 async function readJson(req){if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get("content-type")||""))throw new Error("INVALID_CONTENT_TYPE");const length=Number(req.headers.get("content-length")||0);if(length>MAX_BODY_BYTES)throw new Error("BODY_TOO_LARGE");const raw=await req.text();if(new TextEncoder().encode(raw).byteLength>MAX_BODY_BYTES)throw new Error("BODY_TOO_LARGE");return JSON.parse(raw)}
@@ -166,7 +164,7 @@ async function handle(req,env){
  }
  if(path==="/api/profile"&&req.method==="GET"){
   let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
-  const rows=await sql`SELECT u.id,u.full_name,u.email,u.phone,p.bio,p.city,p.province,p.education_level,p.education_detail,p.skills,p.experience_summary,p.avatar_url,p.preferred_language,p.public_bio,p.public_skills,p.public_experience,p.public_education,p.public_posts,p.public_city,(p.cv_storage_key IS NOT NULL) AS has_cv FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id WHERE u.id=${user.sub} AND u.is_active=true LIMIT 1`;
+  const rows=await sql`SELECT u.id,u.full_name,u.email,u.phone,p.bio,p.city,p.province,p.education_level,p.education_detail,p.skills,p.experience_summary,p.avatar_url,p.preferred_language,p.public_bio,p.public_skills,p.public_experience,p.public_education,p.public_posts,p.public_city, FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id WHERE u.id=${user.sub} AND u.is_active=true LIMIT 1`;
   if(!rows.length)return fail("Profil tidak ditemukan.",404);const data={...rows[0],avatar_url:await avatarReadUrl(env,rows[0].avatar_url)};return json({ok:true,data});
  }
  if(path==="/api/profile/avatar"&&req.method==="POST"){
