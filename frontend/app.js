@@ -60,7 +60,8 @@ function setServiceMapPoint(lat,lon,reverse=true){
  else $("gpsStatus").textContent="Titik lokasi diperbarui. Alamat bisa kamu koreksi manual.";
 }
 function initializeServiceMap(){
- if(serviceMap||!window.L)return;
+ if(!window.L)return;
+ if(serviceMap){setTimeout(()=>serviceMap?.invalidateSize(),150);return;}
  serviceMap=window.L.map("serviceMap").setView([-2.5,118],4);
  window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(serviceMap);
  serviceMap.on("click",event=>setServiceMapPoint(event.latlng.lat,event.latlng.lng,true));
