@@ -25,6 +25,11 @@ cat "$RESULTS/app-pid.txt" || true
 echo "=== Relevant Android crash and WebView logs ==="
 grep -Ei "FATAL EXCEPTION|Fatal signal|Process: id\\.kerjamudah|chromium|AndroidRuntime|Capacitor|WebView" "$RESULTS/logcat.txt" | tail -n 250 || true
 
+if grep -Fq "Error injecting safe area CSS" "$RESULTS/logcat.txt"; then
+  echo "Capacitor safe-area injection reported a startup error."
+  exit 1
+fi
+
 if [ ! -s "$RESULTS/app-pid.txt" ]; then
   echo "KerjaMudah process is not running after explicit activity launch."
   exit 1
