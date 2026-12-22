@@ -65,6 +65,7 @@
   <div class="gps-row"><button class="btn btn-secondary" type="button" id="getServiceGps">◎ Ambil lokasi GPS</button><span id="gpsStatus" class="fine-print" role="status">Alamat bisa diubah manual setelah terisi.</span></div>
   <label>Alamat lengkap (wajib untuk layanan lokal)<textarea id="serviceAddress" name="address" maxlength="300" rows="3" placeholder="Nama jalan, nomor, RT/RW, kelurahan, kecamatan, dan patokan"></textarea></label>
   <input type="hidden" id="serviceLatitude" name="latitude"><input type="hidden" id="serviceLongitude" name="longitude">
+  <label>Foto contoh hasil jasa (opsional, JPG/PNG/WebP, maksimal 5 MB)<input id="servicePhoto" name="service_photo" type="file" accept="image/jpeg,image/png,image/webp"></label><p id="servicePhotoStatus" class="fine-print" role="status">Foto akan disimpan secara privat dan ditampilkan setelah layanan disetujui.</p>
   <label>Harga mulai (Rp)<input name="price" type="number" min="1" max="1000000000" required placeholder="50000"></label>
   <p id="providerStatus" class="fine-print" role="status"></p>
   <button class="btn btn-primary full" type="submit">Kirim layanan untuk ditinjau</button>
