@@ -21,8 +21,10 @@
   };
   const decodeExpiry = value => {
     try {
-      const payload = value.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-      return Number(JSON.parse(atob(payload)).exp || 0);
+      const rawPayload = value.split(".")[1];
+      const payload = rawPayload.replace(/-/g, "+").replace(/_/g, "/");
+      const paddedPayload = payload + "=".repeat((4 - payload.length % 4) % 4);
+      return Number(JSON.parse(atob(paddedPayload)).exp || 0);
     } catch { return 0; }
   };
   const safeNext = value => {
