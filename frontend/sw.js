@@ -1,4 +1,4 @@
-const CACHE = "kerjamudah-preview-v11";
+const CACHE = "kerjamudah-preview-v12";
 const CORE_FILES = [
   "./index.html",
   "./styles.css",
@@ -15,7 +15,8 @@ const CORE_FILES = [
   "./profile.js",
   "./admin.html",
   "./admin.js",
-  "./manifest.webmanifest"
+  "./manifest.webmanifest",
+  "./icon.svg"
 ];
 
 self.addEventListener("install", (event) => {
