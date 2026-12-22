@@ -4,7 +4,9 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
   if (path === "/api/feed" && req.method === "GET") {
     const type = url.searchParams.get("type") || "";
     const city = String(url.searchParams.get("city") || "").trim().slice(0,100);
+    const postType = String(url.searchParams.get("post_type") || "");
     const validType = ["offline","online","skill"].includes(type) ? type : "";
+    const validPostType = ["job","service","skill"].includes(postType) ? postType : "";
     const rows = await sql`
       SELECT p.id,p.owner_id,p.post_type,p.category,p.city,p.body,p.wage_amount_idr,p.wage_negotiable,
              p.skill_name,p.media_url,p.media_type,p.created_at,u.full_name,
@@ -16,7 +18,8 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
       WHERE p.status='published'
         AND (${validType}='' OR p.category=${validType} OR (${validType}='skill' AND p.post_type='skill'))
         AND (${city}='' OR p.city ILIKE ${"%"+city+"%"})
-      ORDER BY p.created_at DESC LIMIT 100`;
+        AND (${validPostType}='' OR p.post_type=${validPostType})
+      ORDER BY p.created_at DESC`;
     const data = await Promise.all(rows.map(async r => ({
       ...r, avatar_url: await avatarReadUrl(env,r.avatar_url), media_url: r.media_url ? await avatarReadUrl(env,r.media_url) : null,
       post_type: r.post_type === "job" ? "OFFLINE" : r.post_type === "service" ? "ONLINE" : "KEAHLIAN"
