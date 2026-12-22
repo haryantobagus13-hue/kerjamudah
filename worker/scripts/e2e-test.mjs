@@ -241,7 +241,9 @@ if (ordersAfterDirectChat.data.data.some(x => !orderIdsBeforeDirectChat.has(x.id
 const postNotifications = await call("/api/post-notifications", { token: applicantToken });
 if (!postNotifications.data.data.some(x => x.post_id === jobFeedPost.data.data.id)) throw new Error("New post did not notify the other QA account.");
 const postNotification = postNotifications.data.data.find(x => x.post_id === jobFeedPost.data.data.id);
-await call("/api/post-notifications/" + postNotification.id + "/read", { method: "PATCH", token: applicantToken });
+await call("/api/post-notifications/" + postNotification.post_id + "/read", { method: "PATCH", token: applicantToken });
+const readNotifications = await call("/api/post-notifications", { token: applicantToken });
+if (!readNotifications.data.data.find(x => x.post_id === jobFeedPost.data.data.id)?.read_at) throw new Error("Post notification read state did not persist.");
 pass("post owner chat opens without creating an order or formal application, messages are private to participants, and new-post notifications are separate");
 
 const feedPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/x7sAAAAASUVORK5CYII=", "base64");
