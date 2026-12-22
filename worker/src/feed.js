@@ -1,4 +1,4 @@
-// Additive Beranda feed and direct-message API routes.
+// Additive Beranda feed, media, social-action and direct-message API routes.
 export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,readJson,avatarReadUrl,storagePut,storageDelete,readLimitedBody,imageExtension}) {
   const me = async () => { try { return await auth(req,env); } catch { return null; } };
   if (path === "/api/feed" && req.method === "GET") {
