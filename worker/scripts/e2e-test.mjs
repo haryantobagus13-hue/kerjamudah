@@ -591,6 +591,22 @@ const employerCvDownload = await fetch(employerCvEntry.cv_url, { signal: AbortSi
 if (!employerCvDownload.ok || (await employerCvDownload.arrayBuffer()).byteLength < 5) {
   throw new Error("Employer could not access the applicant CV through the signed link.");
 }
+const replacementCvResponse = await fetch(base + "/api/cv", {
+  method: "POST",
+  headers: { authorization: "Bearer " + applicantToken, "content-type": "application/pdf" },
+  body: pdfBytes
+});
+const replacementCv = await replacementCvResponse.json().catch(() => null);
+if (replacementCvResponse.status !== 201 || replacementCv?.ok !== true ||
+    replacementCv.data?.cv_key === savedCvForApplication.data.data.cv_key) {
+  throw new Error("Applicant could not replace the profile CV with a new private file.");
+}
+const priorApplicationCvDownload = await fetch(employerCvEntry.cv_url, { signal: AbortSignal.timeout(15000) });
+if (!priorApplicationCvDownload.ok ||
+    (await priorApplicationCvDownload.arrayBuffer()).byteLength < 5) {
+  throw new Error("Replacing the profile CV invalidated a CV already attached to an application.");
+}
+pass("replacing a profile CV preserves the previous private CV file for existing job applications");
 pass("employer can view applicants and securely download submitted CV; non-owner access is denied");
 
 await call("/api/applications/" + applicationId + "/status", {
