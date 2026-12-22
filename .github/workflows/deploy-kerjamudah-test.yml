@@ -2,6 +2,12 @@ name: KerjaMudah isolated test Worker validation and deployment
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feat/profile-ui-foundation
+    paths:
+      - "worker/**"
+      - ".github/workflows/deploy-kerjamudah-test.yml"
 
 permissions:
   contents: read
