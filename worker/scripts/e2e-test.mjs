@@ -225,6 +225,24 @@ if (!listing.data.data.some((item) => item.id === jobId)) throw new Error("Publi
 await call("/api/jobs/" + jobId);
 pass("employer can publish a job and it appears in public search/detail");
 
+const otherCategory = categories.data.data.find((item) => item.slug === "lainnya");
+if (!otherCategory) throw new Error("The Lainnya job category is missing.");
+const customCategoryName = "QA Kategori Khusus " + runId.slice(0, 6);
+const customJob = await call("/api/jobs", {
+  method: "POST", token: employerToken, expected: 201,
+  body: {
+    category_id: otherCategory.id, custom_category: customCategoryName,
+    title: "QA Lowongan Kategori Lainnya " + runId.slice(0, 6),
+    description: "Lowongan pengujian kategori khusus untuk memverifikasi pilihan Lainnya.",
+    employment_type: "freelance", workplace_type: "remote"
+  }
+});
+const customListing = await call("/api/jobs?q=" + encodeURIComponent(customCategoryName));
+if (!customListing.data.data.some((item) => item.id === customJob.data.data.id && item.category === customCategoryName)) {
+  throw new Error("Custom job category was not persisted and shown in public search.");
+}
+pass("Lainnya job category accepts and displays a custom category name");
+
 await call("/api/applications", {
   method: "POST", token: employerToken, expected: 400,
   body: { job_id: jobId, cover_letter: "Test self application." }
