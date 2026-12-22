@@ -9,8 +9,15 @@ mkdir -p "$RESULTS"
 adb install -r "$APK"
 adb logcat -c
 
-echo "Launching the default Android activity for $PACKAGE"
-adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$PACKAGE"
+COMPONENT="$(adb shell cmd package resolve-activity --brief "$PACKAGE" | tr -d '\r' | grep "^$PACKAGE/" | tail -n 1 || true)"
+if [ -z "$COMPONENT" ]; then
+  echo "Unable to resolve the launch activity for $PACKAGE."
+  adb shell dumpsys package "$PACKAGE" > "$RESULTS/package.txt" || true
+  exit 1
+fi
+
+echo "Launching $COMPONENT"
+adb shell am start -W -n "$COMPONENT"
 sleep 12
 
 timeout 30s adb shell dumpsys activity activities > "$RESULTS/activity.txt" || true
