@@ -39,7 +39,7 @@ jobs:
 
   deploy-test-worker:
     needs: validate-test-config
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -58,7 +58,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "90b97e282478c2a4bd10b9824a185175"
         run: npx wrangler deploy --config wrangler.toml
-      - name: Smoke-test API and run marketplace plus private CV end-to-end checks
+      - name: Smoke-test API and run full marketplace, private upload and access-control E2E checks
         env:
           API_BASE: "https://kerjamudah-api-test.haryantobagus13.workers.dev"
           PREVIEW_ORIGIN: "https://feat-profile-ui-foundation.kerjamudah.pages.dev"
