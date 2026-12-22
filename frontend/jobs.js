@@ -28,9 +28,10 @@ $("cvFile").addEventListener("change",()=>{pendingCvKey="";pendingCvName="";if($
 $("applyForm").addEventListener("submit",async e=>{
  e.preventDefault();if(!selectedJob)return;
  const button=e.currentTarget.querySelector('[type="submit"]');button.disabled=true;
- const d=new FormData(e.currentTarget),file=d.get("cv_file");let cvKey=pendingCvKey;if($("useSavedCv").checked&&!file?.size){if(!savedCvKey)throw new Error("CV tersimpan belum tersedia. Unggah CV PDF atau simpan CV melalui Profil.");cvKey=savedCvKey;}
+ const d=new FormData(e.currentTarget),file=d.get("cv_file");let cvKey=pendingCvKey;if($("useSavedCv").checked&&!file?.size&&savedCvKey)cvKey=savedCvKey;
  $("applyStatus").classList.remove("success");
  try{
+  if($("useSavedCv").checked&&!file?.size&&!savedCvKey)throw new Error("CV tersimpan belum tersedia. Unggah CV PDF atau simpan CV melalui Profil.");
   if(file&&file.size){
    if(file.size>5*1024*1024)throw new Error("Ukuran CV maksimal 5 MB.");
    if(!file.name.toLowerCase().endsWith(".pdf")||(file.type&&file.type!=="application/pdf"))throw new Error("Pilih file CV dengan format PDF.");
