@@ -111,7 +111,8 @@ try {
   await page.locator("#feedList .post-card").first().waitFor({ state: "visible", timeout: 20000 });
   assert(await page.locator("#feedList .post-card").count() === 3, "Mixed feed did not render all three post types.");
   assert((await page.locator(".feed-brand").innerText()).replace(/\s/g, "").includes("KerjaMudah"), "KerjaMudah brand is missing.");
-  assert(["Beranda", "Jelajahi", "Pesan", "Profil"].every(x => page.locator(".bottom-nav").innerText().then(v => v.includes(x))), "Bottom navigation labels do not match the four approved menus.");
+  const navText = await page.locator(".bottom-nav").innerText();
+  assert(["Beranda", "Jelajahi", "Pesan", "Profil"].every(x => navText.includes(x)), "Bottom navigation labels do not match the four approved menus.");
   console.log("PASS Beranda loads the mixed OFFLINE, ONLINE and KEAHLIAN feed with four navigation labels.");
 
   for (const width of [320, 360, 390, 768, 1024, 1440]) {
