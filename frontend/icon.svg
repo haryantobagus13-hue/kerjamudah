@@ -1,5 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#5b35c9"/>
-  <path d="M118 354V158h53l85 113 85-113h53v196h-59V249l-79 103-79-103v105z" fill="#fff"/>
-  <path d="M118 390h276" stroke="#f2c45b" stroke-width="18" stroke-linecap="round"/>
+  <defs>
+    <linearGradient id="bg" x1="48" y1="24" x2="464" y2="488" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8D6AF0"/>
+      <stop offset="1" stop-color="#5130B8"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="300" y1="70" x2="430" y2="200" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFE18A"/>
+      <stop offset="1" stop-color="#FFB84D"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <path d="M112 112c0-13.255 10.745-24 24-24h30c13.255 0 24 10.745 24 24v288c0 13.255-10.745 24-24 24h-30c-13.255 0-24-10.745-24-24V112Z" fill="#fff"/>
+  <path d="m174 250 133-127c9.55-9.12 24.68-8.77 33.8.78l19.7 20.62c9.12 9.55 8.77 24.68-.78 33.8L260 272l111 102c9.76 8.97 10.4 24.1 1.43 33.86l-19.36 21.07c-8.97 9.76-24.1 10.4-33.86 1.43L174 300v-50Z" fill="#fff"/>
+  <path d="m324 91 18-34 18 34 34 18-34 18-18 34-18-34-34-18 34-18Z" fill="url(#gold)"/>
+  <circle cx="405" cy="218" r="17" fill="#FFE18A"/>
+  <path d="M112 426h288" stroke="#FFE18A" stroke-width="15" stroke-linecap="round"/>
 </svg>
