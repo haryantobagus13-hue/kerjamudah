@@ -206,11 +206,12 @@ async function handle(req,env){
   if(cvUrl&&!/^https:\/\//i.test(cvUrl))return fail("Alamat CV harus menggunakan HTTPS.");
   const cvPrefix="cvs/"+user.sub+"/",cvName=cvKey.startsWith(cvPrefix)?cvKey.slice(cvPrefix.length):"";
   if(cvKey&&!/^[0-9a-f-]{36}\.pdf$/i.test(cvName))return fail("File CV tidak valid atau bukan milik akun ini.");
-  const jobs=await sql`SELECT employer_id FROM jobs WHERE id=${jobId} AND status='open' AND (application_deadline IS NULL OR application_deadline>=CURRENT_DATE) LIMIT 1`;
+  const jobs=await sql`SELECT employer_id,title FROM jobs WHERE id=${jobId} AND status='open' AND (application_deadline IS NULL OR application_deadline>=CURRENT_DATE) LIMIT 1`;
   if(!jobs.length)return fail("Lowongan tidak ditemukan atau masa lamaran sudah berakhir.",404);
   if(jobs[0].employer_id===user.sub)return fail("Kamu tidak dapat melamar lowongan milik akun sendiri.");
   try{
    const rows=await sql`INSERT INTO job_applications(job_id,applicant_id,cover_letter,cv_url,cv_storage_key) VALUES(${jobId},${user.sub},${coverLetter||null},${cvUrl||null},${cvKey||null}) RETURNING id,job_id,status,applied_at`;
+   await sql`INSERT INTO notifications(user_id,type,title,body,reference_type,reference_id) VALUES(${jobs[0].employer_id},'application_status','Lamaran baru diterima',${"Ada pelamar baru untuk "+jobs[0].title},'application',${rows[0].id})`;
    return json({ok:true,message:"Lamaran berhasil dikirim.",data:rows[0]},201);
   }catch(err){if(String(err?.message||"").includes("job_applications_job_id_applicant_id_key"))return fail("Kamu sudah pernah melamar lowongan ini.",409);throw err}
  }
@@ -242,8 +243,9 @@ async function handle(req,env){
   if(!status)return fail("Status lamaran tidak valid.");
   const rows=await sql`UPDATE job_applications a SET status=${status},employer_note=${note||null},updated_at=now()
    FROM jobs j WHERE a.id=${applicationStatusMatch[1]} AND j.id=a.job_id AND j.employer_id=${user.sub}
-   RETURNING a.id,a.status,a.updated_at`;
+   RETURNING a.id,a.status,a.updated_at,a.applicant_id,j.title AS job_title`;
   if(!rows.length)return fail("Lamaran tidak ditemukan atau kamu bukan pemilik lowongan.",404);
+  await sql`INSERT INTO notifications(user_id,type,title,body,reference_type,reference_id) VALUES(${rows[0].applicant_id},'application_status','Status lamaran diperbarui',${"Status lamaran untuk "+rows[0].job_title+" berubah menjadi "+status},'application',${rows[0].id})`;
   return json({ok:true,message:"Status lamaran diperbarui.",data:rows[0]});
  }
 
