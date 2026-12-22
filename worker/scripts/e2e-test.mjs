@@ -248,6 +248,41 @@ await call("/api/post-notifications/" + postNotification.post_id + "/read", { me
 const readNotifications = await call("/api/post-notifications", { token: applicantToken });
 if (!readNotifications.data.data.find(x => x.post_id === jobFeedPost.data.data.id)?.read_at) throw new Error("Post notification read state did not persist.");
 pass("post owner chat opens without creating an order or formal application, messages are private to participants, and new-post notifications are separate");
+const discoveredUsers = await call("/api/users/search?q=QA%20Applicant", { token: employerToken });
+const discoveredApplicant = discoveredUsers.data.data.find(x => x.full_name === "QA Applicant");
+if (!discoveredApplicant) throw new Error("Jelajahi did not find the matching user.");
+const searchHistory = await call("/api/users/search-history", { token: employerToken });
+if (!searchHistory.data.data.some(x => x.query === "QA Applicant")) throw new Error("User search history was not saved.");
+const privatePublicProfile = await call("/api/users/" + discoveredApplicant.id + "/profile", { token: employerToken });
+if (privatePublicProfile.data.data.bio || privatePublicProfile.data.data.skills.length || privatePublicProfile.data.data.experience_summary) {
+  throw new Error("Profile details were public without the owner's opt-in.");
+}
+const chatSearch = await call("/api/conversations?q=QA%20Applicant", { token: employerToken });
+if (!chatSearch.data.data.some(x => x.id === conversationId)) throw new Error("Pesan conversation search did not find the correct chat.");
+const chatPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/x7sAAAAASUVORK5CYII=", "base64");
+const chatUploadResponse = await fetch(base + "/api/conversations/" + conversationId + "/media", {
+  method: "POST", headers: { authorization: "Bearer " + applicantToken, "content-type": "image/png" }, body: chatPng
+});
+const chatUpload = await chatUploadResponse.json().catch(() => null);
+if (chatUploadResponse.status !== 201 || !chatUpload?.data?.media_key) throw new Error("Direct chat image upload failed: " + (chatUpload?.message || chatUploadResponse.status));
+await call("/api/conversations/" + conversationId + "/messages", { method: "POST", token: applicantToken, expected: 201,
+  body: { message_type: "image", media_key: chatUpload.data.media_key, media_mime_type: chatUpload.data.media_mime_type, media_file_name: "qa.png" } });
+await call("/api/conversations/" + conversationId + "/messages", { method: "POST", token: employerToken, expected: 201,
+  body: { message_type: "location", location_latitude: -6.2, location_longitude: 106.8 } });
+const richMessages = await call("/api/conversations/" + conversationId + "/messages", { token: applicantToken });
+if (!richMessages.data.data.some(x => x.message_type === "image" && x.media_url) || !richMessages.data.data.some(x => x.message_type === "location" && x.location_latitude === -6.2)) {
+  throw new Error("Rich chat did not return secure media and one-time GPS message.");
+}
+await call("/api/conversations/" + conversationId, { method: "DELETE", token: applicantToken });
+const applicantChatListAfterDelete = await call("/api/conversations", { token: applicantToken });
+const employerChatListAfterDelete = await call("/api/conversations", { token: employerToken });
+if (applicantChatListAfterDelete.data.data.some(x => x.id === conversationId) || !employerChatListAfterDelete.data.data.some(x => x.id === conversationId)) {
+  throw new Error("Deleting a conversation did not hide it only for the requesting user.");
+}
+const reopenedConversation = await call("/api/users/" + discoveredApplicant.id + "/conversation", { method: "POST", token: employerToken, expected: 201, body: {} });
+if (reopenedConversation.data.data.id !== conversationId) throw new Error("Jelajahi and Beranda did not reuse the same direct conversation.");
+pass("Jelajahi search/history, public-profile privacy defaults, Pesan search, unread-capable rich chat media/GPS, and per-user chat deletion are verified");
+
 
 const feedPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/x7sAAAAASUVORK5CYII=", "base64");
 const feedMediaUpload = await fetch(base + "/api/feed/media", {
