@@ -143,7 +143,7 @@ async function handle(req,env){
   return json({ok:true,data:{token:await issueToken(user,env,session.id),refresh_token:session.refreshToken,user}});
  }
  if(path==="/api/me"&&req.method==="GET"){
-  let payload;try{const token=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");payload=await verifyToken(token,env)}catch{return fail("Silakan masuk kembali.",401)}
+  let payload;try{const token=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");payload=await verifyToken(token,env);if(!(await activeSession(sql,payload)))return fail("Sesi sudah dicabut. Silakan masuk kembali.",401)}catch{return fail("Silakan masuk kembali.",401)}
   const rows=await sql`SELECT id,email,full_name,phone,role,created_at FROM users WHERE id=${payload.sub} AND is_active=true LIMIT 1`;if(!rows.length)return fail("Akun tidak ditemukan.",404);return json({ok:true,data:rows[0]});
  }
  if(path==="/api/profile"&&req.method==="GET"){
