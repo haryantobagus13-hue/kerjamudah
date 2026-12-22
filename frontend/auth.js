@@ -1,8 +1,11 @@
 const API_BASE = window.KERJAMUDAH_API_BASE || (location.hostname === "feat-profile-ui-foundation.kerjamudah.pages.dev" ? "https://kerjamudah-api-test.haryantobagus13.workers.dev" : "https://kerjamudah-api.haryantobagus13.workers.dev");
-const pageName = location.pathname.split("/").pop().toLowerCase();
-const kind = pageName === "register.html" ? "register" : "login";
-const expectedFormId = kind === "register" ? "registerForm" : "loginForm";
-const form = document.getElementById(expectedFormId);
+const pageName = location.pathname.replace(/\\/+$/, "").split("/").pop().toLowerCase();
+const registerForm = document.getElementById("registerForm");
+const loginForm = document.getElementById("loginForm");
+// Utamakan formulir yang benar-benar ada di halaman. Ini tetap benar
+// untuk URL /register, /register.html, /login, maupun /login.html.
+const kind = registerForm ? "register" : loginForm ? "login" : (pageName === "register" || pageName === "register.html" ? "register" : "login");
+const form = registerForm || loginForm;
 const statusEl = document.querySelector("#status");
 
 // Simpan sementara nama/email/telepon pada tab ini agar tidak hilang
