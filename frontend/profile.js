@@ -179,7 +179,9 @@ function fillProfile(data) {
   for (const [key, value] of Object.entries(data || {})) {
     const field = form.elements.namedItem(key);
     if (!field) continue;
-    if (key === "skills") {
+    if (field.type === "checkbox") {
+      field.checked = value === true;
+    } else if (key === "skills") {
       field.value = Array.isArray(value) ? value.join(", ") : "";
     } else if (value !== null && value !== undefined) {
       field.value = value;
@@ -193,6 +195,9 @@ function fillProfile(data) {
   photoStatus.textContent = savedAvatar
     ? "Foto profil tersimpan. Foto ini terhubung ke akunmu."
     : "Belum ada foto profil.";
+  const cvStatus=$("#cvStatus"),openCv=$("#openCv");
+  if(cvStatus)cvStatus.textContent=data?.has_cv?"CV PDF tersimpan secara privat.":"Belum ada CV tersimpan.";
+  if(openCv)openCv.hidden=!data?.has_cv;
 }
 
 async function loadProfile() {
@@ -283,6 +288,7 @@ form.addEventListener("submit", async (event) => {
 
   const data = Object.fromEntries(new FormData(form));
   data.skills = String(data.skills || "").split(",").map((item) => item.trim()).filter(Boolean);
+  for (const key of ["public_city","public_bio","public_skills","public_experience","public_education","public_posts"]) data[key]=form.elements[key]?.checked===true;
   saveButton.disabled = true;
   showMessage("Menyimpan perubahan profil...");
 
@@ -325,6 +331,34 @@ removeButton.addEventListener("click", async () => {
 });
 
 loadProfile();
+loadMyPosts();
+
+const cvInput=$("#cvFile"),cvUpload=$("#uploadCv"),cvOpen=$("#openCv");
+cvUpload?.addEventListener("click",async()=>{
+  const file=cvInput?.files?.[0];if(!file)return $("#cvStatus").textContent="Pilih file CV PDF terlebih dahulu.";
+  if(file.type!=="application/pdf"||file.size>5*1024*1024)return $("#cvStatus").textContent="CV harus berupa PDF maksimal 5 MB.";
+  cvUpload.disabled=true;$("#cvStatus").textContent="Mengunggah CV...";
+  try{const response=await fetch(API_BASE+"/api/cv",{method:"POST",headers:{authorization:"Bearer "+token,"content-type":"application/pdf"},body:file});const result=await readResponse(response);$("#cvStatus").textContent=result.message||"CV tersimpan secara privat.";cvOpen.hidden=false;cvInput.value="";}
+  catch(error){$("#cvStatus").textContent=error.message||"CV belum berhasil diunggah."}
+  finally{cvUpload.disabled=false}
+});
+cvOpen?.addEventListener("click",async()=>{try{const result=await api("/api/cv");if(result.data?.cv_url)window.open(result.data.cv_url,"_blank","noopener")}catch(error){$("#cvStatus").textContent=error.message}});
+async function loadMyPosts(){
+  const target=$("#myPostsList");if(!target)return;
+  target.innerHTML='<p class="order-muted">Memuat postingan...</p>';
+  try{const result=await api("/api/profile/posts"),rows=result.data||[];
+    target.innerHTML=rows.length?rows.map(p=>'<article class="order-card"><b>'+escapeHtml(p.skill_name||p.category||p.post_type)+'</b><p>'+escapeHtml(p.body)+'</p><small>'+escapeHtml(new Date(p.created_at).toLocaleString("id-ID"))+' · '+escapeHtml(p.status)+'</small></article>').join(""):'<p class="order-muted">Kamu belum membuat postingan.</p>';
+  }catch(error){target.textContent=error.message}
+}
+$("#refreshMyPosts")?.addEventListener("click",loadMyPosts);
+$("#changePasswordForm")?.addEventListener("submit",async event=>{
+  event.preventDefault();const form=event.currentTarget,button=form.querySelector('[type="submit"]'),data=Object.fromEntries(new FormData(form));
+  button.disabled=true;$("#passwordStatus").textContent="Memproses perubahan kata sandi...";
+  try{const result=await api("/api/auth/change-password",{method:"POST",body:JSON.stringify(data)});$("#passwordStatus").textContent=result.message||"Kata sandi berhasil diubah.";form.reset()}
+  catch(error){$("#passwordStatus").textContent=error.message||"Kata sandi belum berhasil diubah."}
+  finally{button.disabled=false}
+});
+
 loadOrderHistory();
 loadNotifications();
 $("#refreshOrders")?.addEventListener("click", loadOrderHistory);
