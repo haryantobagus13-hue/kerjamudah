@@ -11,7 +11,10 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
     await sql`INSERT INTO user_search_history(user_id,query) VALUES(${user.sub},${q})`;
     const rows=await sql`SELECT u.id,u.username,u.full_name,p.avatar_url,
       CASE WHEN p.public_bio THEN p.bio ELSE NULL END AS bio,
-      CASE WHEN p.public_skills THEN p.skills ELSE ARRAY[]::text[] END AS skills
+      CASE WHEN p.public_skills THEN p.skills ELSE ARRAY[]::text[] END AS skills,
+      (SELECT COUNT(*)::int FROM user_follows f WHERE f.followed_id=u.id) AS followers_count,
+      (SELECT COUNT(*)::int FROM user_follows f WHERE f.follower_id=u.id) AS following_count,
+      EXISTS(SELECT 1 FROM user_follows f WHERE f.follower_id=${user.sub} AND f.followed_id=u.id) AS is_following
       FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id
       WHERE u.is_active=true AND u.id<>${user.sub}
         AND (u.full_name ILIKE ${"%"+q+"%"} OR u.username ILIKE ${"%"+q+"%"})
