@@ -34,6 +34,39 @@ try {
   if (!await page.locator('a[href="./login.html"]').count()) failures.push("Homepage is missing the login link.");
   if (!await page.locator('a[href="./register.html"]').count()) failures.push("Homepage is missing the registration link.");
 
+  // Exercise the provider GPS flow with deterministic browser geolocation and
+  // a mocked reverse-geocoding response; this does not use a real device GPS.
+  await page.evaluate(() => localStorage.setItem("km_token", "browser-preview-test-token"));
+  await page.route("https://nominatim.openstreetmap.org/reverse?**", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      name: "Jalan Contoh",
+      address: { road: "Jalan Contoh", house_number: "12", suburb: "Kebayoran", city: "Jakarta Selatan", state: "DKI Jakarta" }
+    })
+  }));
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "geolocation", {
+      configurable: true,
+      value: { getCurrentPosition: success => success({ coords: { latitude: -6.2441, longitude: 106.7997 } }) }
+    });
+  });
+  await page.locator("#providerCta").click();
+  await page.locator("#providerDialog").waitFor({ state: "visible" });
+  await page.locator("#serviceDeliveryType").selectOption("local");
+  await page.locator("#getServiceGps").click();
+  await page.waitForFunction(() => document.querySelector("#serviceLatitude")?.value === "-6.2441000" && document.querySelector("#serviceLongitude")?.value === "106.7997000");
+  await page.waitForFunction(() => document.querySelector("#serviceAddress")?.value.includes("Jalan Contoh"), null, { timeout: 10000 });
+  if (!await page.locator("#serviceCity").inputValue().then(value => value.includes("Jakarta Selatan"))) {
+    failures.push("GPS reverse geocoding did not fill the service city field.");
+  }
+  await page.locator("#serviceAddress").fill("Alamat koreksi manual");
+  if (await page.locator("#serviceAddress").inputValue() !== "Alamat koreksi manual") {
+    failures.push("Service address could not be manually corrected after GPS autofill.");
+  }
+  await page.locator("#providerDialog").evaluate(dialog => dialog.close());
+  console.log("PASS provider GPS coordinates, reverse geocoding and manual address correction (mocked browser location)");
+
   await checkResponsive("/jobs.html", ["#jobQuery", "#jobList"]);
   await page.waitForFunction(() => /lowongan ditemukan/.test(document.querySelector("#jobCount")?.textContent || ""), null, { timeout: 20000 });
   if (await page.locator("#jobList .job-card").count() === 0) failures.push("Job list loaded without any job cards on the TEST preview.");
