@@ -24,6 +24,16 @@ Konfigurasi yang diperlukan bergantung pada fitur yang diuji:
 
 Pastikan endpoint, database, dan kredensial Storage berasal dari lingkungan yang sama. Jangan pernah menyalin kredensial TEST ke produksi atau sebaliknya.
 
+## Database migrations
+
+File SQL pada branch ini memiliki urutan nama yang unik:
+1. `0001_job_marketplace.sql`
+2. `0002_order_messaging_notifications.sql`
+3. `0003_service_location.sql`
+4. `0004_private_cv_uploads.sql`
+
+Deployment Worker tidak menjalankan file SQL secara otomatis. Perubahan skema TEST yang sudah diterapkan tidak boleh dijalankan ulang secara manual tanpa memeriksa skema dan tujuan branch terlebih dahulu. Jangan menerapkan migrasi branch TEST ke database produksi.
+
 ## Model akun
 
 Registrasi pengguna biasa membuat akun dengan role `member`. Aktivitas sebagai pencari kerja, pemberi kerja, pelanggan, atau penyedia jasa ditangani melalui fitur dan profil terkait; jangan mengirim role `customer` atau `provider` pada proses registrasi umum.
