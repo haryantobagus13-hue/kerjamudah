@@ -129,6 +129,21 @@ try {
   if (!await page.locator('a[href="./login.html"]').count()) failures.push("Homepage is missing the login link.");
   if (!await page.locator('a[href="./register.html"]').count()) failures.push("Homepage is missing the registration link.");
 
+  // A valid persisted session must replace public Login/Daftar actions with Profil/Keluar.
+  await page.route("https://kerjamudah-api-test.haryantobagus13.workers.dev/api/me", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({ ok: true, data: { id: "session-qa-user", email: "session@example.com", full_name: "Session QA", role: "member" } })
+  }));
+  const sessionPayload = btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 80 * 24 * 60 * 60 }));
+  await page.evaluate(payload => localStorage.setItem("km_token", "header." + payload + ".signature"), sessionPayload);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("[data-profile-link]").waitFor({ state: "visible", timeout: 10000 });
+  if (await page.locator("[data-login-link]").isVisible() || await page.locator("[data-register-link]").isVisible() || !await page.locator("[data-session-logout]").isVisible()) {
+    failures.push("Homepage did not display the authenticated Profil/Keluar actions for a persisted session.");
+  } else {
+    console.log("PASS persisted session restores signed-in homepage actions after reload");
+  }
+
   // Exercise the provider GPS flow with deterministic browser geolocation and
   // a mocked reverse-geocoding response; this does not use a real device GPS.
   await page.evaluate(() => localStorage.setItem("km_token", "browser-preview-test-token"));
