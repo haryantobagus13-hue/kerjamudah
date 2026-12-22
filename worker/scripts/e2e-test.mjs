@@ -74,6 +74,46 @@ if (profile.data.data.education_level !== "Tidak sekolah" || profile.data.data.c
 }
 pass("profile update persists optional education and location");
 
+const unauthAvatar = await fetch(base + "/api/profile/avatar", {
+  method: "POST", headers: { "content-type": "image/png" },
+  body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/x7sAAAAASUVORK5CYII=", "base64")
+});
+if (unauthAvatar.status !== 401) throw new Error("Unauthenticated avatar upload was not rejected.");
+const invalidAvatar = await fetch(base + "/api/profile/avatar", {
+  method: "POST",
+  headers: { authorization: "Bearer " + applicantToken, "content-type": "text/plain" },
+  body: "not an image"
+});
+if (invalidAvatar.status !== 400) throw new Error("Unsupported avatar content type was not rejected.");
+const pngBytes = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/x7sAAAAASUVORK5CYII=", "base64");
+const avatarUploadResponse = await fetch(base + "/api/profile/avatar", {
+  method: "POST",
+  headers: { authorization: "Bearer " + applicantToken, "content-type": "image/png" },
+  body: pngBytes,
+  signal: AbortSignal.timeout(15000)
+});
+const avatarUpload = await avatarUploadResponse.json().catch(() => null);
+if (avatarUploadResponse.status !== 200 || avatarUpload?.ok !== true || !avatarUpload.data?.avatar_url) {
+  throw new Error("Valid avatar upload failed: " + (avatarUpload?.message || avatarUploadResponse.status));
+}
+const avatarUrl = avatarUpload.data.avatar_url;
+const avatarDownload = await fetch(avatarUrl, { signal: AbortSignal.timeout(15000) });
+if (!avatarDownload.ok || !(avatarDownload.headers.get("content-type") || "").includes("image/png")) {
+  throw new Error("Signed avatar URL did not return a PNG image.");
+}
+const downloadedAvatar = Buffer.from(await avatarDownload.arrayBuffer());
+if (downloadedAvatar.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") {
+  throw new Error("Downloaded avatar content is not a PNG.");
+}
+const profileWithAvatar = await call("/api/profile", { token: applicantToken });
+if (!profileWithAvatar.data.data.avatar_url) throw new Error("Profile did not return its saved avatar URL.");
+await call("/api/profile/avatar", { method: "DELETE", token: applicantToken });
+const profileWithoutAvatar = await call("/api/profile", { token: applicantToken });
+if (profileWithoutAvatar.data.data.avatar_url) throw new Error("Profile still references the avatar after deletion.");
+const deletedAvatarDownload = await fetch(avatarUrl, { signal: AbortSignal.timeout(15000) });
+if (deletedAvatarDownload.ok) throw new Error("Deleted avatar remains accessible through its previous signed URL.");
+pass("profile avatar validates authentication and image type, uploads privately, downloads, and deletes");
+
 const pdfBytes = Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Count 0/Kids[]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n");
 const unauthCv = await fetch(base + "/api/cv", {
   method: "POST", headers: { "content-type": "application/pdf" }, body: pdfBytes
