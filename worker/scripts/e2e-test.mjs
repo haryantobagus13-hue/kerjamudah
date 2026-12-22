@@ -343,6 +343,50 @@ if (publicPendingServices.data.data.some((item) => item.id === serviceId)) {
 pass("service moderation endpoints reject unauthenticated and non-admin access; pending services stay private");
 
 
+const adminEmail = process.env.ADMIN_TEST_EMAIL || "";
+const adminPassword = process.env.ADMIN_TEST_PASSWORD || "";
+if (adminEmail && adminPassword) {
+  const adminLogin = await call("/api/auth/login", {
+    method: "POST",
+    body: { email: adminEmail, password: adminPassword }
+  });
+  const adminToken = adminLogin.data.data.token;
+  if (adminLogin.data.data.user?.role !== "admin") throw new Error("ADMIN_TEST_EMAIL is not an admin account.");
+  const queue = await call("/api/admin/services", { token: adminToken });
+  if (!queue.data.data.some((item) => item.id === serviceId)) throw new Error("New QA service was not visible in the admin moderation queue.");
+  await call("/api/admin/services/" + serviceId + "/status", {
+    method: "PATCH", token: adminToken, body: { status: "published" }
+  });
+  const publicApprovedService = await call("/api/services?q=" + encodeURIComponent(serviceTitle));
+  if (!publicApprovedService.data.data.some((item) => item.id === serviceId && item.image_url)) {
+    throw new Error("Approved service with its signed portfolio image did not appear publicly.");
+  }
+  const createdOrder = await call("/api/orders", {
+    method: "POST", token: employerToken, expected: 201,
+    body: { service_id: serviceId, note: "QA end-to-end service order." }
+  });
+  const orderId = createdOrder.data.data.id;
+  if (!orderId || createdOrder.data.data.status !== "requested") throw new Error("New service order did not enter requested status.");
+  for (const status of ["accepted", "in_progress", "submitted"]) {
+    await call("/api/orders/" + orderId + "/status", {
+      method: "PATCH", token: applicantToken, body: { status }
+    });
+  }
+  await call("/api/orders/" + orderId + "/status", {
+    method: "PATCH", token: applicantToken, expected: 409, body: { status: "completed" }
+  });
+  await call("/api/orders/" + orderId + "/status", {
+    method: "PATCH", token: employerToken, body: { status: "completed" }
+  });
+  const completedOrders = await call("/api/orders", { token: employerToken });
+  if (completedOrders.data.data.find((item) => item.id === orderId)?.status !== "completed") {
+    throw new Error("Customer did not see the completed order in order history.");
+  }
+  pass("admin approves a service with its photo; customer/provider complete the full order lifecycle with role-based status rules");
+} else {
+  console.log("SKIP optional admin moderation and full order lifecycle: ADMIN_TEST_EMAIL / ADMIN_TEST_PASSWORD are not configured as repository secrets.");
+}
+
 const orderHistory = await call("/api/orders", { token: applicantToken });
 if (!Array.isArray(orderHistory.data.data)) throw new Error("Order history did not return an array.");
 await call("/api/orders", {
