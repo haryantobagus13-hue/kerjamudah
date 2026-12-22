@@ -1,0 +1,183 @@
+(() => {
+  "use strict";
+
+  const useTestApi = location.hostname === "feat-profile-ui-foundation.kerjamudah.pages.dev" ||
+    location.hostname === "localhost" || location.protocol === "capacitor:";
+  const API_BASE = window.KERJAMUDAH_API_BASE || (useTestApi
+    ? "https://kerjamudah-api-test.haryantobagus13.workers.dev"
+    : "https://kerjamudah-api.haryantobagus13.workers.dev");
+  const TOKEN_KEYS = ["km_token", "kerjamudah_token"];
+  const USER_KEY = "km_user";
+  const REFRESH_AFTER_SECONDS = 30 * 24 * 60 * 60;
+  let refreshInProgress = null;
+
+  const getToken = () => TOKEN_KEYS.map(key => localStorage.getItem(key)).find(Boolean) || "";
+  const setToken = value => TOKEN_KEYS.forEach(key => value ? localStorage.setItem(key, value) : localStorage.removeItem(key));
+  const getUser = () => {
+    try { return JSON.parse(localStorage.getItem(USER_KEY) || "null"); } catch { return null; }
+  };
+  const setUser = user => {
+    if (user) localStorage.setItem(USER_KEY, JSON.stringify(user));
+  };
+  const decodeExpiry = value => {
+    try {
+      const payload = value.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+      return Number(JSON.parse(atob(payload)).exp || 0);
+    } catch { return 0; }
+  };
+  const safeNext = value => {
+    if (!value || typeof value !== "string" || value.startsWith("//")) return "./index.html";
+    try {
+      const url = new URL(value, location.origin);
+      if (url.origin !== location.origin || /\/(login|register|admin)(\.html)?$/i.test(url.pathname)) return "./index.html";
+      return url.pathname + url.search + url.hash;
+    } catch { return "./index.html"; }
+  };
+
+  function renderActions() {
+    const loggedIn = Boolean(getToken());
+    document.querySelectorAll("[data-login-link]").forEach(el => { el.hidden = loggedIn; });
+    document.querySelectorAll("[data-register-link]").forEach(el => { el.hidden = loggedIn; });
+    document.querySelectorAll("[data-profile-link]").forEach(el => { el.hidden = !loggedIn; });
+    document.querySelectorAll("[data-session-logout]").forEach(el => { el.hidden = !loggedIn; });
+  }
+
+  function clearSession() {
+    setToken("");
+    localStorage.removeItem(USER_KEY);
+    renderActions();
+    window.dispatchEvent(new CustomEvent("km:session-cleared"));
+  }
+
+  async function refreshSession(force = false) {
+    if (refreshInProgress) return refreshInProgress;
+    const current = getToken();
+    if (!current) return false;
+    const expiry = decodeExpiry(current);
+    if (!expiry) {
+      clearSession();
+      return false;
+    }
+    const remaining = expiry - Math.floor(Date.now() / 1000);
+    if (remaining <= 0) {
+      clearSession();
+      return false;
+    }
+    if (!force && remaining > REFRESH_AFTER_SECONDS) return true;
+
+    refreshInProgress = (async () => {
+      try {
+        const response = await fetch(API_BASE + "/api/auth/refresh", {
+          method: "POST",
+          headers: { authorization: "Bearer " + current }
+        });
+        const result = await response.json().catch(() => null);
+        if (response.status === 401) {
+          clearSession();
+          return false;
+        }
+        if (!response.ok || !result?.ok || !result.data?.token) return true;
+        setToken(result.data.token);
+        setUser(result.data.user);
+        renderActions();
+        window.dispatchEvent(new CustomEvent("km:session-updated", { detail: result.data.user || null }));
+        return true;
+      } catch {
+        // Gangguan jaringan tidak boleh dianggap sebagai Logout.
+        return true;
+      } finally {
+        refreshInProgress = null;
+      }
+    })();
+    return refreshInProgress;
+  }
+
+  async function validateSession() {
+    const current = getToken();
+    if (!current) {
+      renderActions();
+      return false;
+    }
+    try {
+      const response = await fetch(API_BASE + "/api/me", {
+        headers: { authorization: "Bearer " + getToken() },
+        cache: "no-store"
+      });
+      const result = await response.json().catch(() => null);
+      if (response.status === 401 || response.status === 404) {
+        clearSession();
+        return false;
+      }
+      if (response.ok && result?.ok && result.data) {
+        setUser(result.data);
+        renderActions();
+        return true;
+      }
+      // Server/network errors are not proof that the user's session is invalid.
+      renderActions();
+      return true;
+    } catch {
+      renderActions();
+      return true;
+    }
+  }
+
+  function requireLogin(message = "Silakan Masuk atau Daftar terlebih dahulu.") {
+    const next = safeNext(location.pathname + location.search + location.hash);
+    try { localStorage.setItem("km_after_login", next); } catch {}
+    alert(message);
+    location.href = "./login.html?next=" + encodeURIComponent(next);
+  }
+
+  function logout() {
+    if (!confirm("Keluar dari akun KerjaMudah?\n\nKamu perlu Masuk kembali untuk menggunakan fitur akun.")) return;
+    clearSession();
+    try { localStorage.removeItem("km_after_login"); } catch {}
+    location.href = "./index.html?loggedOut=1";
+  }
+
+  document.querySelectorAll("[data-session-logout]").forEach(button => {
+    button.addEventListener("click", logout);
+  });
+
+  renderActions();
+  refreshSession().then(validateSession).then(renderActions);
+  window.addEventListener("km:session-updated", renderActions);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) refreshSession();
+  });
+  window.setInterval(() => refreshSession(), 12 * 60 * 60 * 1000);
+
+  // Capacitor's native back event lets the app navigate through page history
+  // and asks before leaving the home screen.
+  const appPlugin = window.Capacitor?.Plugins?.App;
+  if (appPlugin?.addListener) {
+    appPlugin.addListener("backButton", ({ canGoBack } = {}) => {
+      const page = location.pathname.replace(/\/+$/, "").split("/").pop().toLowerCase();
+      const isHome = page === "" || page === "index.html";
+      if (isHome && location.hash) {
+        history.back();
+        return;
+      }
+      if (isHome) {
+        if (confirm("Ingin keluar dari KerjaMudah?\n\nApakah kamu yakin ingin keluar dari aplikasi? Kamu bisa kembali kapan saja.")) {
+          appPlugin.exitApp();
+        }
+        return;
+      }
+      if (canGoBack) history.back();
+      else location.replace("./index.html");
+    });
+  }
+
+  window.KM_SESSION = {
+    getToken,
+    getUser,
+    requireLogin,
+    logout,
+    clear: clearSession,
+    refresh: refreshSession,
+    validate: validateSession,
+    safeNext
+  };
+})();
