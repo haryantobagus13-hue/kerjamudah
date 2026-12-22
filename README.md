@@ -24,9 +24,11 @@ Yang sudah memiliki implementasi dan bukti pengujian otomatis di Worker TEST:
 - Pengajuan layanan jasa, penyimpanan alamat dan koordinat, upload foto contoh jasa ke Neon Object Storage privat, tautan foto bertanda tangan, serta pembatasan akses moderasi.
 - Formulir layanan lokal kini memiliki peta OpenStreetMap dengan pin yang dapat dipindahkan atau dipilih melalui sentuhan/klik; koordinat GPS, alamat reverse geocoding, dan alamat yang diedit manual disimpan bersama layanan.
 - Riwayat pesanan dan penolakan akses terhadap perubahan status yang tidak sah.
+- Chat berbasis pesanan antara pelanggan dan penyedia, dengan pemeriksaan kepemilikan/partisipasi.
+- Notifikasi dalam aplikasi untuk pesan baru, permintaan/perubahan status pesanan, dan lamaran pekerjaan.
 - Ulasan pelanggan setelah pesanan selesai, satu ulasan per pesanan, validasi rating 1–5, dan ringkasan rating penyedia pada daftar jasa.
 
-Suite E2E dasar memuat 21 pemeriksaan dan semuanya lulus pada Worker TEST di commit `b558c93d` (22 Desember 2026). Setelah peta pin dan fitur ulasan ditambahkan, Worker TEST berhasil dideploy ulang pada commit `10579bba6fb0319b6ddfdd51dde5cf49cb3a66cc`; 22 pemeriksaan E2E lulus. Pemeriksaan terbaru mencakup validasi rating yang tidak sah dan penolakan ulasan untuk pesanan yang tidak ditemukan. Pengujian positif moderasi admin, siklus pesanan lengkap, dan ulasan pelanggan setelah pesanan selesai tetap opsional dan dilewati karena secret admin TEST belum dikonfigurasi. Pengujian visual peta pada perangkat nyata juga masih tertunda. Pengujian terbaru mencakup validasi isi file gambar yang sebenarnya dan perlindungan agar akun lain tidak dapat menghapus foto jasa. Smoke test API, `npm run check`, Wrangler dry-run, dan pemeriksaan sintaks seluruh JavaScript frontend juga lulus. Skenario positif moderasi admin dan siklus pesanan penuh tersedia secara opsional, tetapi dilewati karena secret `ADMIN_TEST_EMAIL` dan `ADMIN_TEST_PASSWORD` belum dikonfigurasi. Alur pesanan jasa yang berhasil sampai selesai, moderasi menggunakan akun admin TEST, GPS melalui perangkat nyata, upload foto profil melalui browser, dan pengujian lintas perangkat masih perlu diverifikasi.
+Suite E2E memuat 23 pemeriksaan dan semuanya lulus pada Worker TEST di commit `e824dc9eefb84ef5b2d7615187fb173da5e49941` (22 Desember 2026). Pengujian tersebut mencakup API chat/notifikasi dasar, validasi ulasan, dan penolakan akses yang tidak sah. Perubahan lanjutan untuk notifikasi lamaran pekerjaan dan status lamaran telah ditambahkan setelah commit tersebut dan sedang diuji ulang pada Worker TEST. Pengujian positif moderasi admin, siklus pesanan penuh, pertukaran chat, serta ulasan valid setelah pesanan selesai tetap opsional dan dilewati karena secret admin TEST belum dikonfigurasi. Pengujian visual peta pin/GPS pada perangkat nyata juga masih tertunda. Pengujian terbaru mencakup validasi isi file gambar yang sebenarnya dan perlindungan agar akun lain tidak dapat menghapus foto jasa. Smoke test API, `npm run check`, Wrangler dry-run, dan pemeriksaan sintaks seluruh JavaScript frontend juga lulus. Skenario positif moderasi admin dan siklus pesanan penuh tersedia secara opsional, tetapi dilewati karena secret `ADMIN_TEST_EMAIL` dan `ADMIN_TEST_PASSWORD` belum dikonfigurasi. Alur pesanan jasa yang berhasil sampai selesai, moderasi menggunakan akun admin TEST, GPS melalui perangkat nyata, upload foto profil melalui browser, dan pengujian lintas perangkat masih perlu diverifikasi.
 
 ## Lingkungan
 
@@ -44,7 +46,7 @@ Push perubahan backend pada branch pengembangan memicu workflow **KerjaMudah iso
 - Uji akun admin TEST untuk moderasi positif (publish/reject).
 - Uji siklus pesanan jasa valid dari permintaan sampai selesai.
 - Uji login admin TEST, moderasi publish/reject, serta siklus pesanan penuh. Tambahkan akun admin TEST khusus melalui GitHub Actions secrets `ADMIN_TEST_EMAIL` dan `ADMIN_TEST_PASSWORD` agar skenario positif otomatis dijalankan.
-- Implementasikan chat dan notifikasi.
+- Uji visual chat, notifikasi, dan akses percakapan pada dua akun berbeda.
 - Integrasikan pembayaran, refund, dan payout hanya setelah mitra pembayaran dan alur bisnis disetujui; fitur tersebut belum aktif.
 - Uji responsivitas, sinkronisasi lintas perangkat, keamanan, privasi, dan pemulihan akun.
 - Siapkan PWA rilis dan APK Android setelah pengujian selesai.
