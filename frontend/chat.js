@@ -37,6 +37,7 @@ function getUserId() {
   catch { return ""; }
 }
 function setRoomParticipant(conversation) {
+  $("roomProfileLink").href = "./public-profile.html?id=" + encodeURIComponent(conversation.other_user_id || "");
   $("roomName").textContent = conversation.other_user_name || "Percakapan";
   $("roomUsername").textContent = conversation.username ? "@" + conversation.username : "";
   const avatar = $("roomAvatar");
@@ -56,8 +57,7 @@ async function loadConversations(query = "") {
       (conversation.avatar_url
         ? '<img class="conversation-avatar" src="' + esc(conversation.avatar_url) + '" alt="">'
         : esc(initials(conversation.other_user_name))) +
-      '</div><div class="conversation-main"><b>' + esc(conversation.other_user_name) +
-      '</b><small>' + esc(conversation.last_message || "Belum ada pesan") +
+      '</div><div class="conversation-main"><b><a data-profile-link href="./public-profile.html?id=' + encodeURIComponent(conversation.other_user_id) + '">' + esc(conversation.other_user_name) + '</a></b><small>' + esc(conversation.last_message || "Belum ada pesan") +
       '</small></div><span class="conversation-time">' +
       esc(fmt(conversation.last_message_at || conversation.updated_at)) + '</span>' +
       (Number(conversation.unread_count) > 0
@@ -68,6 +68,7 @@ async function loadConversations(query = "") {
     const unread = rows.reduce((total, conversation) => total + Number(conversation.unread_count || 0), 0);
     $("chatBadge").hidden = !unread;
     $("chatBadge").textContent = unread > 99 ? "99+" : String(unread);
+    document.querySelectorAll("[data-profile-link]").forEach(link => link.addEventListener("click", event => event.stopPropagation()));
     document.querySelectorAll("[data-open-chat]").forEach(element => {
       element.onclick = () => openConversation(element.dataset.openChat);
     });
