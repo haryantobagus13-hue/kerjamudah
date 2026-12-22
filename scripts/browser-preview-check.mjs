@@ -57,14 +57,27 @@ try {
   // Verify that cache-busted JavaScript still loads from the service-worker
   // cache with the network disabled (the actual offline PWA path).
   try {
-    await page.evaluate(async () => { await navigator.serviceWorker.ready; });
-    await page.reload({ waitUntil: "domcontentloaded" });
-    const controlled = await page.evaluate(async () => {
-      await navigator.serviceWorker.ready;
-      return Boolean(navigator.serviceWorker.controller);
+    const installedCache = await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.ready;
+      await registration.update();
+      const deadline = Date.now() + 20000;
+      while (Date.now() < deadline) {
+        if ((await caches.keys()).includes("kerjamudah-preview-v13")) return true;
+        await new Promise(resolve => setTimeout(resolve, 200));
+      }
+      return false;
     });
-    if (!controlled) {
-      failures.push("Homepage was not controlled by the service worker after reload.");
+    if (!installedCache) {
+      failures.push("Updated PWA cache v13 was not installed.");
+    }
+    await page.reload({ waitUntil: "domcontentloaded" });
+    const cacheState = await page.evaluate(async () => ({
+      controlled: Boolean(navigator.serviceWorker.controller),
+      cacheKeys: await caches.keys(),
+      canonicalAssetCached: Boolean(await caches.match(new URL("./jobs.js", location.href).href, { ignoreSearch: true }))
+    }));
+    if (!cacheState.controlled || !cacheState.canonicalAssetCached) {
+      failures.push("Service worker or canonical jobs.js cache is unavailable: " + JSON.stringify(cacheState));
     } else {
       await page.context().setOffline(true);
       try {
