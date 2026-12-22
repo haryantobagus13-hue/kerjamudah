@@ -141,6 +141,9 @@
   });
 
   renderActions();
+  if (new URLSearchParams(location.search).get("loggedOut") === "1") {
+    window.setTimeout(() => alert("Kamu sudah keluar dari akun KerjaMudah. Pilih Masuk untuk menggunakan akun lama atau Daftar untuk membuat akun baru."), 150);
+  }
   refreshSession().then(validateSession).then(renderActions);
   window.addEventListener("km:session-updated", renderActions);
   document.addEventListener("visibilitychange", () => {
