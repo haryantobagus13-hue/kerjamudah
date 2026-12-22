@@ -158,7 +158,7 @@ await call("/api/profile", {
   method: "PUT", token: employerToken,
   body: {
     full_name: "QA Employer",
-    phone: "",
+    phone: "080000000001",
     bio: "Bio publik sementara untuk pengujian privasi.",
     city: "Jakarta",
     province: "DKI Jakarta",
@@ -189,7 +189,7 @@ await call("/api/profile", {
   method: "PUT", token: employerToken,
   body: {
     full_name: "QA Employer",
-    phone: "",
+    phone: "080000000001",
     bio: "Bio publik sementara untuk pengujian privasi.",
     city: "Jakarta",
     province: "DKI Jakarta",
@@ -220,7 +220,7 @@ await call("/api/profile", {
   method: "PUT", token: employerToken,
   body: {
     full_name: "QA Employer",
-    phone: "",
+    phone: "080000000001",
     bio: "",
     city: "",
     province: "",
