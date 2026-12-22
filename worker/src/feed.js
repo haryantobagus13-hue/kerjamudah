@@ -158,8 +158,9 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     const user=await me(); if(!user)return fail("Silakan masuk terlebih dahulu.",401);
     const rows=await sql`SELECT p.id AS post_id,p.created_at,r.read_at,u.full_name AS owner_name,p.post_type,p.body
       FROM feed_posts p JOIN users u ON u.id=p.owner_id
+      JOIN users recipient ON recipient.id=${user.sub}
       LEFT JOIN post_notification_reads r ON r.post_id=p.id AND r.user_id=${user.sub}
-      WHERE p.owner_id<>${user.sub} AND p.status='published'
+      WHERE p.owner_id<>${user.sub} AND p.status='published' AND p.created_at>=recipient.created_at
       ORDER BY p.created_at DESC LIMIT 50`;
     return json({ok:true,data:rows});
   }
