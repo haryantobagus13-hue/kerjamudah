@@ -217,6 +217,8 @@ await call("/api/feed/posts/" + jobFeedPost.data.data.id + "/comments", {
 });
 pass("feed likes toggle correctly and comments are stored, readable and validated");
 
+const ordersBeforeDirectChat = await call("/api/orders", { token: employerToken });
+const orderIdsBeforeDirectChat = new Set(ordersBeforeDirectChat.data.data.map(x => x.id));
 const conversation = await call("/api/feed/posts/" + jobFeedPost.data.data.id + "/conversation", {
   method: "POST", token: applicantToken, expected: 201, body: {}
 });
@@ -234,6 +236,8 @@ await call("/api/conversations/" + conversationId + "/messages", {
 const conversations = await call("/api/conversations", { token: applicantToken });
 if (!conversations.data.data.some(x => x.id === conversationId)) throw new Error("Direct conversation missing from message list.");
 await call("/api/conversations/" + conversationId + "/messages", { token: outsiderToken, expected: 404 });
+const ordersAfterDirectChat = await call("/api/orders", { token: employerToken });
+if (ordersAfterDirectChat.data.data.some(x => !orderIdsBeforeDirectChat.has(x.id))) throw new Error("Opening a Beranda post chat unexpectedly created a service order.");
 const postNotifications = await call("/api/post-notifications", { token: applicantToken });
 if (!postNotifications.data.data.some(x => x.post_id === jobFeedPost.data.data.id)) throw new Error("New post did not notify the other QA account.");
 const postNotification = postNotifications.data.data.find(x => x.post_id === jobFeedPost.data.data.id);
