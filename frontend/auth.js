@@ -125,8 +125,11 @@ form?.addEventListener("submit", async (event) => {
     }
     localStorage.setItem("km_token", result.data.token);
     if (result.data.user) localStorage.setItem("km_user", JSON.stringify(result.data.user));
-    if (statusEl) statusEl.textContent = "Berhasil. Membuka profil...";
-    location.href = "./profile.html";
+    if (statusEl) statusEl.textContent = "Berhasil. Membuka Beranda...";
+    const requested = new URLSearchParams(location.search).get("next") || localStorage.getItem("km_after_login") || "./index.html";
+    const destination = window.KM_SESSION?.safeNext(requested) || "./index.html";
+    localStorage.removeItem("km_after_login");
+    location.replace(destination);
   } catch (error) {
     if (statusEl) statusEl.textContent = error.message || "Terjadi kendala. Silakan coba lagi.";
   } finally {
