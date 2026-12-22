@@ -196,9 +196,6 @@ function fillProfile(data) {
   photoStatus.textContent = savedAvatar
     ? "Foto profil tersimpan. Foto ini terhubung ke akunmu."
     : "Belum ada foto profil.";
-  const cvStatus=$("#cvStatus"),openCv=$("#openCv");
-  if(cvStatus)cvStatus.textContent=data?.has_cv?"CV PDF tersimpan secara privat.":"Belum ada CV tersimpan.";
-  if(openCv)openCv.hidden=!data?.has_cv;
 }
 
 async function loadProfile() {
@@ -337,16 +334,6 @@ async function refreshChatBadge(){const badge=$("#chatBadge");if(!badge||!token)
 refreshChatBadge();setInterval(refreshChatBadge,15000);
 
 
-const cvInput=$("#cvFile"),cvUpload=$("#uploadCv"),cvOpen=$("#openCv");
-cvUpload?.addEventListener("click",async()=>{
-  const file=cvInput?.files?.[0];if(!file)return $("#cvStatus").textContent="Pilih file CV PDF terlebih dahulu.";
-  if(file.type!=="application/pdf"||file.size>5*1024*1024)return $("#cvStatus").textContent="CV harus berupa PDF maksimal 5 MB.";
-  cvUpload.disabled=true;$("#cvStatus").textContent="Mengunggah CV...";
-  try{const response=await fetch(API_BASE+"/api/cv",{method:"POST",headers:{authorization:"Bearer "+token,"content-type":"application/pdf"},body:file});const result=await readResponse(response);$("#cvStatus").textContent=result.message||"CV tersimpan secara privat.";cvOpen.hidden=false;cvInput.value="";}
-  catch(error){$("#cvStatus").textContent=error.message||"CV belum berhasil diunggah."}
-  finally{cvUpload.disabled=false}
-});
-cvOpen?.addEventListener("click",async()=>{try{const result=await api("/api/cv");if(result.data?.cv_url)window.open(result.data.cv_url,"_blank","noopener")}catch(error){$("#cvStatus").textContent=error.message}});
 async function loadMyPosts(){
   const target=$("#myPostsList");if(!target)return;
   target.innerHTML='<p class="order-muted">Memuat postingan...</p>';
