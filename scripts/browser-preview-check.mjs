@@ -74,7 +74,28 @@ await page.route(apiBase + "/**", async route => {
     public_bio: false, public_skills: false, public_experience: false, public_education: false, public_posts: false, has_cv: false
   }));
   if (path === "/api/profile/posts" && method === "GET") return route.fulfill(json([]));
+  if (path === "/api/categories" && method === "GET") return route.fulfill(json([
+    { id: 1, name: "Desain", slug: "desain" },
+    { id: 2, name: "Rumah Tangga", slug: "rumah-tangga" }
+  ]));
+  if (path === "/api/services" && method === "GET") return route.fulfill(json([{
+    id: "55555555-6666-4777-8888-999999999999", title: "Jasa desain logo QA",
+    description: "Layanan desain logo untuk pengujian halaman katalog jasa.",
+    price_idr: 75000, city: "Jakarta", address: "Jl. Contoh No. 5",
+    latitude: -6.2, longitude: 106.8, delivery_type: "local",
+    image_url: null, category: "Desain", category_id: 1,
+    provider: "Penyedia QA", average_rating: 5, review_count: 2
+  }]));
+  if (path === "/api/jobs" && method === "GET") return route.fulfill(json([{
+    id: jobId, title: "Lowongan QA browser", employer_name: "Pemberi Kerja QA",
+    city: "Jakarta", province: "DKI Jakarta", salary_period: "month",
+    salary_min: 4000000, salary_max: 5000000, category: "Administrasi"
+  }]));
   if (path === "/api/orders" && method === "GET") return route.fulfill(json([]));
+  if (path === "/api/orders" && method === "POST") {
+    orderCalls++;
+    return route.fulfill(json({ id: "66666666-7777-4888-8999-aaaaaaaaaaaa", status: "requested" }, 201));
+  }
   if (path === "/api/notifications" && method === "GET") return route.fulfill(json([]));
   if (path === "/api/users/search-history" && method === "GET") return route.fulfill(json([]));
   if (path === "/api/users/search-history" && method === "DELETE") return route.fulfill(json({ cleared: true }));
@@ -224,6 +245,29 @@ try {
   await page.locator("#startChat").waitFor({ state: "visible" });
   await page.goto(base + "/chat.html", { waitUntil: "domcontentloaded" });
   await page.locator("#conversationList .conversation-card").waitFor({ state: "visible" });
+  await page.goto(base + "/services.html", { waitUntil: "domcontentloaded" });
+  await page.locator("#services .service-card").waitFor({ state: "visible", timeout: 20000 });
+  assert(await page.locator("#services .service-card").count() === 1, "Service catalog did not render the published service.");
+  await page.locator('[data-order="55555555-6666-4777-8888-999999999999"]').click();
+  await page.locator("#orderDialog").waitFor({ state: "visible" });
+  await page.locator('[name="details"]').fill("Detail pesanan QA browser.");
+  await page.locator("#orderForm [type=submit]").click();
+  await page.locator("#orderDialog").waitFor({ state: "hidden" });
+  assert(orderCalls === 1, "Service catalog order button did not create exactly one order request.");
+  await page.locator("#providerCta").click();
+  await page.locator("#providerDialog").waitFor({ state: "visible" });
+  await page.locator("#serviceDeliveryType").selectOption("local");
+  assert(await page.locator("#serviceCity").getAttribute("required") !== null &&
+    await page.locator("#serviceAddress").getAttribute("required") !== null,
+    "Local service provider form must require city and address.");
+  await page.locator("#closeProvider").click();
+  for (const width of [320, 390, 768, 1024]) {
+    await page.setViewportSize({ width, height: 844 });
+    const size = await page.evaluate(() => ({ viewport: document.documentElement.clientWidth, content: document.documentElement.scrollWidth }));
+    assert(size.content <= size.viewport + 1, "Service catalog horizontal overflow at " + width + "px: " + JSON.stringify(size));
+  }
+  console.log("PASS service catalog loads published services, submits an order request, opens provider form and stays responsive.");
+
   await page.goto(base + "/profile.html", { waitUntil: "domcontentloaded" });
   await page.locator("#profileForm").waitFor({ state: "visible" });
   assert(await page.locator(".social-nav").innerText().then(t => ["Beranda","Jelajahi","Pesan","Profil"].every(x => t.includes(x))), "Profile navigation does not expose all four approved menus.");
