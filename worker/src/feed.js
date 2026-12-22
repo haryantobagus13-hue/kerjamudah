@@ -69,10 +69,10 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     if (postType==="skill" && !skill) return fail("Keahlian Anda wajib diisi.");
     if(mediaKey&&(!mediaKey.startsWith("feed-media/"+user.sub+"/")||mediaKey.includes("..")||!["image","video"].includes(mediaType)))return fail("Media postingan tidak valid atau bukan milik akunmu.");
     if(!mediaKey&&mediaType)return fail("Data media tidak lengkap.");
-    const rows = await sql`INSERT INTO feed_posts(owner_id,post_type,category,city,body,wage_amount_idr,wage_negotiable,skill_name)
+    const rows = await sql`INSERT INTO feed_posts(owner_id,post_type,category,city,body,wage_amount_idr,wage_negotiable,skill_name,media_url,media_type)
       VALUES(${user.sub},${postType},${postType==="skill"?null:category},${postType==="skill"?null:city},${body},
-      ${postType==="skill"||negotiable?null:wage},${postType==="skill"?false:negotiable},${postType==="skill"?skill:null})
-      RETURNING id,post_type,category,city,body,wage_amount_idr,wage_negotiable,skill_name,created_at`;
+      ${postType==="skill"||negotiable?null:wage},${postType==="skill"?false:negotiable},${postType==="skill"?skill:null},${mediaKey||null},${mediaKey?mediaType:null})
+      RETURNING id,post_type,category,city,body,wage_amount_idr,wage_negotiable,skill_name,media_url,media_type,created_at`;
     await sql`INSERT INTO post_notifications(user_id,post_id)
       SELECT id,${rows[0].id} FROM users WHERE id<>${user.sub} AND is_active=true
       ON CONFLICT(user_id,post_id) DO NOTHING`;
