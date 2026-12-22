@@ -80,9 +80,6 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
       VALUES(${user.sub},${postType},${postType==="skill"?null:category},${postType==="skill"?null:city},${postType==="skill"?null:address},${body},
       ${postType==="skill"||negotiable?null:wage},${postType==="skill"?false:negotiable},${postType==="skill"?skill:null},${mediaKey||null},${mediaKey?mediaType:null})
       RETURNING id,post_type,category,city,address,body,wage_amount_idr,wage_negotiable,skill_name,media_url,media_type,created_at`;
-    await sql`INSERT INTO post_notifications(user_id,post_id)
-      SELECT id,${rows[0].id} FROM users WHERE id<>${user.sub} AND is_active=true
-      ON CONFLICT(user_id,post_id) DO NOTHING`;
     return json({ok:true,data:rows[0]},201);
   }
   const postLikeMatch = path.match(/^\/api\/feed\/posts\/([0-9a-f-]{36})\/like$/i);
@@ -159,17 +156,23 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
   }
   if (path === "/api/post-notifications" && req.method === "GET") {
     const user=await me(); if(!user)return fail("Silakan masuk terlebih dahulu.",401);
-    const rows=await sql`SELECT n.id,n.post_id,n.created_at,n.read_at,u.full_name AS owner_name,p.post_type,p.body
-      FROM post_notifications n JOIN feed_posts p ON p.id=n.post_id JOIN users u ON u.id=p.owner_id
-      WHERE n.user_id=${user.sub} ORDER BY n.created_at DESC LIMIT 50`;
+    const rows=await sql`SELECT p.id AS post_id,p.created_at,r.read_at,u.full_name AS owner_name,p.post_type,p.body
+      FROM feed_posts p JOIN users u ON u.id=p.owner_id
+      LEFT JOIN post_notification_reads r ON r.post_id=p.id AND r.user_id=${user.sub}
+      WHERE p.owner_id<>${user.sub} AND p.status='published'
+      ORDER BY p.created_at DESC LIMIT 50`;
     return json({ok:true,data:rows});
   }
   const readPostNotification=path.match(/^\/api\/post-notifications\/([0-9a-f-]{36})\/read$/i);
   if(readPostNotification && req.method==="PATCH"){
     const user=await me(); if(!user)return fail("Silakan masuk terlebih dahulu.",401);
-    const rows=await sql`UPDATE post_notifications SET read_at=COALESCE(read_at,now()) WHERE id=${readPostNotification[1]} AND user_id=${user.sub} RETURNING id,read_at`;
+    const rows=await sql`INSERT INTO post_notification_reads(user_id,post_id)
+      SELECT ${user.sub},p.id FROM feed_posts p
+      WHERE p.id=${readPostNotification[1]} AND p.owner_id<>${user.sub} AND p.status='published'
+      ON CONFLICT(user_id,post_id) DO UPDATE SET read_at=now()
+      RETURNING post_id,read_at`;
     if(!rows.length)return fail("Notifikasi tidak ditemukan.",404);
-    return json({ok:true,data:rows[0]});
+    return json({ok:true,data:{id:rows[0].post_id,read_at:rows[0].read_at}});
   }
   return null;
 }
