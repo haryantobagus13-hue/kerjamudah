@@ -2,12 +2,6 @@ name: KerjaMudah isolated test Worker validation and deployment
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - feat/profile-ui-foundation
-    paths:
-      - "worker/**"
-      - ".github/workflows/deploy-kerjamudah-test.yml"
 
 permissions:
   contents: read
@@ -38,7 +32,7 @@ jobs:
 
   deploy-test-worker:
     needs: validate-test-config
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     defaults:
       run:
