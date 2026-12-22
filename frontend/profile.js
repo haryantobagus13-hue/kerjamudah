@@ -18,13 +18,25 @@ let savedAvatar = false;
 
 
 const orderStatusLabels = {
-  pending: "Menunggu konfirmasi",
+  requested: "Menunggu konfirmasi",
   accepted: "Diterima penyedia",
+  awaiting_payment: "Menunggu pembayaran",
+  paid: "Sudah dibayar",
   in_progress: "Sedang dikerjakan",
+  submitted: "Menunggu konfirmasi pelanggan",
   completed: "Selesai",
   cancelled: "Dibatalkan",
-  rejected: "Ditolak"
+  disputed: "Ada kendala",
+  refunded: "Dana dikembalikan"
 };
+function orderActions(order) {
+  const status = String(order.status || "");
+  const provider = order.view_as === "as_provider" || Boolean(order.customer_name);
+  const actions = provider
+    ? ({ requested: [["accepted", "Terima pesanan"], ["cancelled", "Tolak pesanan"]], accepted: [["in_progress", "Mulai kerjakan"], ["cancelled", "Batalkan"]], in_progress: [["submitted", "Tandai selesai dikerjakan"]] }[status] || [])
+    : ({ requested: [["cancelled", "Batalkan pesanan"]], submitted: [["completed", "Konfirmasi selesai"], ["disputed", "Laporkan kendala"]] }[status] || []);
+  return actions.map(([next, label]) => '<button type="button" class="order-action" data-order-id="' + escapeHtml(order.id) + '" data-order-status="' + next + '">' + label + '</button>').join("");
+}
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -46,7 +58,8 @@ async function loadOrderHistory() {
   }
   status.textContent = "Memuat riwayat pesanan...";
   try {
-    const orders = await api("/api/orders");
+    const result = await api("/api/orders");
+    const orders = result.data;
     if (!Array.isArray(orders)) throw new Error("Format riwayat pesanan tidak sesuai.");
     if (!orders.length) {
       status.textContent = "Belum ada pesanan. Pesanan layanan yang kamu buat atau terima akan muncul di sini.";
@@ -56,7 +69,7 @@ async function loadOrderHistory() {
     status.textContent = orders.length + " pesanan ditemukan.";
     list.innerHTML = orders.map((order) => {
       const statusKey = String(order.status || "pending").toLowerCase();
-      const direction = order.view_as === "as_provider" ? "Pesanan masuk" : "Pesanan saya";
+      const direction = order.view_as === "as_provider" || order.customer_name ? "Pesanan masuk" : "Pesanan saya";
       const other = order.other_party || order.provider_name || order.customer_name || "Pengguna KerjaMudah";
       return '<article class="order-item"><div class="order-item-top"><span class="order-direction">' +
         escapeHtml(direction) + '</span><span class="order-state">' +
@@ -64,8 +77,24 @@ async function loadOrderHistory() {
         '</span></div><h3>' + escapeHtml(order.title_snapshot || "Layanan") +
         '</h3><p>' + escapeHtml(other) + ' · ' + escapeHtml(formatOrderDate(order.created_at)) +
         '</p><strong>' + escapeHtml(new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(Number(order.amount_idr || 0))) +
-        '</strong></article>';
+        '</strong><div class="order-actions">' + orderActions(order) + '</div></article>';
     }).join("");
+    list.querySelectorAll("[data-order-status]").forEach((button) => {
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        status.textContent = "Memperbarui status pesanan...";
+        try {
+          await api("/api/orders/" + encodeURIComponent(button.dataset.orderId) + "/status", {
+            method: "PATCH",
+            body: JSON.stringify({ status: button.dataset.orderStatus })
+          });
+          await loadOrderHistory();
+        } catch (error) {
+          status.textContent = error.message || "Status pesanan belum dapat diperbarui.";
+          button.disabled = false;
+        }
+      });
+    });
   } catch (error) {
     status.textContent = error.message || "Riwayat pesanan belum dapat dimuat.";
     list.replaceChildren();
