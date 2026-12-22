@@ -63,12 +63,16 @@ async function startChat(postId){if(!requireAuth())return;try{const c=await api(
 async function loadMessages(){if(!activeConversation)return;try{const rows=await api("/api/conversations/"+activeConversation+"/messages");$("chatMessages").innerHTML=rows.map(m=>'<div class="chat-bubble '+(m.sender_id===getUserId()?"mine":"")+'">'+esc(m.body)+'</div>').join("")||'<p class="feed-empty">Belum ada pesan. Mulai percakapan di sini.</p>';$("chatMessages").scrollTop=$("chatMessages").scrollHeight}catch(e){$("chatMessages").textContent=e.message}}
 function getUserId(){try{const u=JSON.parse(localStorage.getItem("km_user")||"{}");return u.id||""}catch{return ""}}
 $("chatForm").addEventListener("submit",async e=>{e.preventDefault();if(!activeConversation)return;const input=$("chatText"),body=input.value.trim();if(!body)return;try{await api("/api/conversations/"+activeConversation+"/messages",{method:"POST",body:JSON.stringify({body})});input.value="";await loadMessages()}catch(e){toast(e.message)}});
+async function refreshNotificationDot(){
+ if(!token())return;
+ try{const rows=await api("/api/post-notifications");$("notificationDot").hidden=!rows.some(n=>!n.read_at)}catch{}
+}
 async function loadNotifications(){
  if(!requireAuth())return;
  try{
   const rows=await api("/api/post-notifications");
   $("notificationDot").hidden=!rows.some(n=>!n.read_at);
-  $("notificationList").innerHTML=rows.length?rows.map(n=>'<button type="button" class="notification-item" data-notification="'+n.id+'" data-post="'+n.post_id+'">'+esc(n.owner_name)+' membuat postingan baru: '+esc(n.body.slice(0,130))+'<small>'+timeAgo(n.created_at)+'</small></button>').join(""):'<p class="feed-empty">Belum ada notifikasi postingan baru.</p>';
+  $("notificationList").innerHTML=rows.length?rows.map(n=>'<button type="button" class="notification-item" data-notification="'+n.post_id+'" data-post="'+n.post_id+'">'+esc(n.owner_name)+' membuat postingan baru: '+esc(n.body.slice(0,130))+'<small>'+timeAgo(n.created_at)+'</small></button>').join(""):'<p class="feed-empty">Belum ada notifikasi postingan baru.</p>';
   document.querySelectorAll("[data-notification]").forEach(b=>b.onclick=async()=>{try{await api("/api/post-notifications/"+b.dataset.notification+"/read",{method:"PATCH",body:"{}"})}catch{}location.href="./index.html?post="+b.dataset.post});
   $("notificationDialog").showModal();
  }catch(e){toast(e.message)}
@@ -91,5 +95,5 @@ $("useGps").addEventListener("click",()=>{
 });
 document.querySelectorAll("[data-pending-page]").forEach(a=>a.addEventListener("click",e=>{e.preventDefault();toast("Menu "+a.dataset.pendingPage+" akan diaktifkan setelah tahap Beranda selesai.")}));
 $("notificationsBtn").onclick=loadNotifications;$("applyFeedFilter").onclick=loadFeed;$("feedType").onchange=loadFeed;document.querySelectorAll("[data-create]").forEach(b=>b.onclick=()=>openCreate(b.dataset.create));document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>$($(b.dataset.close)).close());$("findOffline").onclick=()=>{$("feedType").value="offline";loadFeed({postType:"job"})};$("findOnline").onclick=()=>{$("feedType").value="online";loadFeed({postType:"service"})};
-if(token()){$("headerLogin").hidden=true;$("headerProfile").hidden=false}
+if(token()){$("headerLogin").hidden=true;$("headerProfile").hidden=false;refreshNotificationDot()}
 loadFeed();
