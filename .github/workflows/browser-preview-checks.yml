@@ -6,6 +6,7 @@ on:
       - feat/profile-ui-foundation
     paths:
       - "frontend/**"
+      - "worker/**"
       - "scripts/browser-preview-check.mjs"
       - ".github/workflows/browser-preview-checks.yml"
 
