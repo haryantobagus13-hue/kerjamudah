@@ -3,6 +3,7 @@ const runId = crypto.randomUUID();
 const password = "KM-Test-" + crypto.randomUUID() + "-A9!";
 const employerEmail = `qa-employer-${runId}@example.com`;
 const applicantEmail = `qa-applicant-${runId}@example.com`;
+const outsiderEmail = `qa-outsider-${runId}@example.com`;
 const checks = [];
 
 async function call(path, { method = "GET", token, body, expected = 200 } = {}) {
@@ -46,6 +47,13 @@ const employerToken = employer.data.data.token;
 const applicantToken = applicant.data.data.token;
 if (!employerToken || !applicantToken) throw new Error("Registration did not return authentication tokens.");
 pass("two isolated QA accounts can register");
+const outsider = await call("/api/auth/register", {
+  method: "POST", expected: 201,
+  body: { full_name: "QA Outsider", email: outsiderEmail, password, phone: "080000000003" }
+});
+const outsiderToken = outsider.data.data.token;
+if (!outsiderToken) throw new Error("Third QA account did not receive an authentication token.");
+
 
 const passwordLogin = await call("/api/auth/login", {
   method: "POST",
@@ -96,7 +104,7 @@ await call("/api/auth/login", {
 });
 pass("password login creates a working session, rejects incorrect passwords, resets the account/IP pair counter after success, and rate-limits repeated failures");
 
-const allowedOrigin = "https://feat-profile-ui-foundation.kerjamudah.pages.dev";
+const allowedOrigin = "https://feat-beranda-final-rebuild.kerjamudah.pages.dev";
 const allowedPreflight = await fetch(base + "/api/profile/avatar", {
   method: "OPTIONS",
   headers: {
@@ -211,7 +219,7 @@ await call("/api/conversations/" + conversationId + "/messages", {
 });
 const conversations = await call("/api/conversations", { token: applicantToken });
 if (!conversations.data.data.some(x => x.id === conversationId)) throw new Error("Direct conversation missing from message list.");
-const otherConversationAccess = await call("/api/conversations/" + conversationId + "/messages", { expected: 401 });
+await call("/api/conversations/" + conversationId + "/messages", { token: outsiderToken, expected: 404 });
 const postNotifications = await call("/api/post-notifications", { token: applicantToken });
 if (!postNotifications.data.data.some(x => x.post_id === jobFeedPost.data.data.id)) throw new Error("New post did not notify the other QA account.");
 const postNotification = postNotifications.data.data.find(x => x.post_id === jobFeedPost.data.data.id);
@@ -663,4 +671,4 @@ pass("notifications require authentication; order chat rejects unauthenticated, 
 
 
 console.log(`KerjaMudah TEST end-to-end checks passed: ${checks.length}.`);
-console.log("QA cleanup identifiers (TEST database only):", JSON.stringify({ employerEmail, applicantEmail, jobId, applicationId }));
+console.log("QA identifiers (TEST database only; retained for audit):", JSON.stringify({ employerEmail, applicantEmail, outsiderEmail, jobId, applicationId }));
