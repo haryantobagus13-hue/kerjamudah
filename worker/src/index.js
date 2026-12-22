@@ -2,6 +2,7 @@ import { hashPassword, verifyPassword, issueToken, verifyToken } from "./auth.js
 import { neon } from "@neondatabase/serverless";
 import { AwsClient } from "aws4fetch";
 import { handleFeedRoutes } from "./feed.js";
+import { handleSocialRoutes } from "./social.js";
 
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer"}});
 const MAX_BODY_BYTES=16*1024;
@@ -151,7 +152,7 @@ async function handle(req,env){
  }
  if(path==="/api/profile"&&req.method==="GET"){
   let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
-  const rows=await sql`SELECT u.id,u.full_name,u.email,u.phone,p.bio,p.city,p.province,p.education_level,p.education_detail,p.skills,p.experience_summary,p.avatar_url,p.preferred_language FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id WHERE u.id=${user.sub} AND u.is_active=true LIMIT 1`;
+  const rows=await sql`SELECT u.id,u.full_name,u.email,u.phone,p.bio,p.city,p.province,p.education_level,p.education_detail,p.skills,p.experience_summary,p.avatar_url,p.preferred_language,p.public_bio,p.public_skills,p.public_experience,p.public_education,p.public_posts,(p.cv_storage_key IS NOT NULL) AS has_cv FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id WHERE u.id=${user.sub} AND u.is_active=true LIMIT 1`;
   if(!rows.length)return fail("Profil tidak ditemukan.",404);const data={...rows[0],avatar_url:await avatarReadUrl(env,rows[0].avatar_url)};return json({ok:true,data});
  }
  if(path==="/api/profile/avatar"&&req.method==="POST"){
@@ -184,13 +185,20 @@ async function handle(req,env){
   if(bytes.length<5||new TextDecoder().decode(bytes.slice(0,5))!=="%PDF-")return fail("Isi file bukan dokumen PDF yang valid.");
   const key="cvs/"+user.sub+"/"+crypto.randomUUID()+".pdf";
   await storagePut(env,key,bytes,"application/pdf");
-  return json({ok:true,message:"CV PDF berhasil diunggah.",data:{cv_key:key,cv_url:await cvReadUrl(env,key)}},201);
+  const previous=await sql`SELECT cv_storage_key FROM user_profiles WHERE user_id=${user.sub} LIMIT 1`;
+  await sql`INSERT INTO user_profiles(user_id,cv_storage_key,updated_at) VALUES(${user.sub},${key},now())
+    ON CONFLICT(user_id) DO UPDATE SET cv_storage_key=EXCLUDED.cv_storage_key,updated_at=now()`;
+  if(previous[0]?.cv_storage_key){try{await storageDelete(env,previous[0].cv_storage_key)}catch(err){console.error("Old CV cleanup failed",err?.message||"unknown")}}
+  return json({ok:true,message:"CV PDF berhasil diunggah.",data:{has_cv:true,cv_url:await cvReadUrl(env,key)}},201);
  }
  if(path==="/api/profile"&&req.method==="PUT"){
   let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
   let body;try{body=await readJson(req)}catch{return fail("Format data tidak valid.")}
   const fullName=String(body.full_name||"").trim().slice(0,100),phone=String(body.phone||"").trim().slice(0,24);
+  const currentUser=await sql`SELECT phone FROM users WHERE id=${user.sub} LIMIT 1`;
+  if((phone||"")!==(currentUser[0]?.phone||""))return fail("Perubahan nomor HP memerlukan verifikasi OTP. Nomor belum diubah.",409);
   const bio=String(body.bio||"").trim().slice(0,500),city=String(body.city||"").trim().slice(0,100),province=String(body.province||"").trim().slice(0,100);
+  const publicBio=body.public_bio===true,publicSkills=body.public_skills===true,publicExperience=body.public_experience===true,publicEducation=body.public_education===true,publicPosts=body.public_posts===true;
   const education=String(body.education_level||"").trim(),educationDetail=String(body.education_detail||"").trim().slice(0,160);
   const allowedEducation=["","Tidak sekolah","SD / Sederajat","SMP / Sederajat","SMA / Sederajat","SMK / Sederajat","Paket A","Paket B","Paket C","Diploma (D1/D2/D3)","Sarjana (S1)","Magister (S2)","Doktor (S3)","Lainnya"];
   const skills=Array.isArray(body.skills)?body.skills.map(x=>String(x).trim().slice(0,60)).filter(Boolean).slice(0,30):[];
@@ -198,9 +206,9 @@ async function handle(req,env){
   if(fullName.length<2)return fail("Nama lengkap minimal 2 karakter.");
   if(!allowedEducation.includes(education))return fail("Pilihan pendidikan tidak valid.");
   await sql`UPDATE users SET full_name=${fullName},phone=${phone||null},updated_at=now() WHERE id=${user.sub}`;
-  await sql`INSERT INTO user_profiles(user_id,bio,city,province,education_level,education_detail,skills,experience_summary,preferred_language,updated_at)
-   VALUES(${user.sub},${bio||null},${city||null},${province||null},${education||null},${educationDetail||null},${skills},${experience||null},${language},now())
-   ON CONFLICT(user_id) DO UPDATE SET bio=EXCLUDED.bio,city=EXCLUDED.city,province=EXCLUDED.province,education_level=EXCLUDED.education_level,education_detail=EXCLUDED.education_detail,skills=EXCLUDED.skills,experience_summary=EXCLUDED.experience_summary,preferred_language=EXCLUDED.preferred_language,updated_at=now()`;
+  await sql`INSERT INTO user_profiles(user_id,bio,city,province,education_level,education_detail,skills,experience_summary,preferred_language,public_bio,public_skills,public_experience,public_education,public_posts,updated_at)
+   VALUES(${user.sub},${bio||null},${city||null},${province||null},${education||null},${educationDetail||null},${skills},${experience||null},${language},${publicBio},${publicSkills},${publicExperience},${publicEducation},${publicPosts},now())
+   ON CONFLICT(user_id) DO UPDATE SET bio=EXCLUDED.bio,city=EXCLUDED.city,province=EXCLUDED.province,education_level=EXCLUDED.education_level,education_detail=EXCLUDED.education_detail,skills=EXCLUDED.skills,experience_summary=EXCLUDED.experience_summary,preferred_language=EXCLUDED.preferred_language,public_bio=EXCLUDED.public_bio,public_skills=EXCLUDED.public_skills,public_experience=EXCLUDED.public_experience,public_education=EXCLUDED.public_education,public_posts=EXCLUDED.public_posts,updated_at=now()`;
   return json({ok:true,message:"Profil berhasil diperbarui."});
  }
 
