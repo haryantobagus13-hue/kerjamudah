@@ -258,7 +258,7 @@ try {
   const qaOrderId = "11111111-2222-4333-8444-555555555555";
   let chatFetches = 0;
   await page.evaluate(() => {
-    localStorage.setItem("km_token", "browser-profile-test-token");
+    localStorage.setItem("km_token", "header." + btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 80 * 24 * 60 * 60 })) + ".signature");
     localStorage.setItem("km_user", JSON.stringify({ id: "qa-user", full_name: "QA User" }));
   });
   await page.route("https://kerjamudah-api-test.haryantobagus13.workers.dev/api/profile", route => route.fulfill({
