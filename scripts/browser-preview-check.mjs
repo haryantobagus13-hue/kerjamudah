@@ -199,7 +199,7 @@ try {
   console.log("PASS feed like and comment controls.");
 
   await page.locator('[data-chat="' + jobId + '"]').click();
-  await page.waitForURL(url => url.pathname.endsWith("/chat.html") && url.searchParams.get("conversation") === conversationId, { timeout: 15000 });
+  await page.waitForURL(url => (url.pathname.endsWith("/chat") || url.pathname.endsWith("/chat.html")) && url.searchParams.get("conversation") === conversationId, { timeout: 15000 });
   await page.locator("#room").waitFor({ state: "visible" });
   await page.locator("#messageText").fill("Pesan QA browser.");
   await page.locator('#messageForm [type="submit"]').click();
@@ -219,7 +219,7 @@ try {
   await page.locator("#userSearchForm button").click();
   await page.locator(".user-card").waitFor({ state: "visible" });
   await page.locator(".user-card .user-main a").click();
-  await page.waitForURL(url => url.pathname.endsWith("/public-profile.html") && url.searchParams.get("id") === "qa-browser-other");
+  await page.waitForURL(url => (url.pathname.endsWith("/public-profile") || url.pathname.endsWith("/public-profile.html")) && url.searchParams.get("id") === "qa-browser-other");
   await page.locator("#startChat").waitFor({ state: "visible" });
   await page.goto(base + "/chat.html", { waitUntil: "domcontentloaded" });
   await page.locator("#conversationList .conversation-card").waitFor({ state: "visible" });
