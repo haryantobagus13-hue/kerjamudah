@@ -61,8 +61,12 @@ if (restoredIdentity.data.data.email !== applicantEmail) {
 }
 const refreshedSession = await call("/api/auth/refresh", { method: "POST", token: loginToken });
 const refreshedToken = refreshedSession.data.data.token;
-if (!refreshedToken || refreshedToken === loginToken) {
-  throw new Error("Session refresh did not issue a replacement token.");
+if (!refreshedToken) {
+  throw new Error("Session refresh did not return a token.");
+}
+const refreshedPayload = JSON.parse(Buffer.from(refreshedToken.split(".")[1], "base64url").toString("utf8"));
+if (refreshedPayload.exp < Math.floor(Date.now() / 1000) + 89 * 24 * 60 * 60) {
+  throw new Error("Refreshed session does not have the expected rolling lifetime.");
 }
 const refreshedIdentity = await call("/api/me", { token: refreshedToken });
 if (refreshedIdentity.data.data.email !== applicantEmail) {
