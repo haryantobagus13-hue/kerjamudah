@@ -63,7 +63,21 @@ await call("/api/auth/login", {
   method: "POST", expected: 401,
   body: { email: applicantEmail, password: password + "-wrong" }
 });
-pass("password login creates a working session and rejects an incorrect password");
+await call("/api/auth/login", {
+  method: "POST",
+  body: { email: applicantEmail, password }
+});
+for (let attempt = 0; attempt < 7; attempt++) {
+  await call("/api/auth/login", {
+    method: "POST", expected: 401,
+    body: { email: applicantEmail, password: password + "-wrong-" + attempt }
+  });
+}
+await call("/api/auth/login", {
+  method: "POST", expected: 429,
+  body: { email: applicantEmail, password }
+});
+pass("password login creates a working session, rejects incorrect passwords, resets the account/IP pair counter after success, and rate-limits repeated failures");
 
 const allowedOrigin = "https://feat-profile-ui-foundation.kerjamudah.pages.dev";
 const allowedPreflight = await fetch(base + "/api/profile/avatar", {
