@@ -7,6 +7,7 @@ on:
       - feat/profile-ui-foundation
     paths:
       - "worker/**"
+      - "frontend/app.js"
       - ".github/workflows/deploy-kerjamudah-test.yml"
 
 permissions:
