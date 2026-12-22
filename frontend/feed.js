@@ -1,4 +1,4 @@
-const API_BASE=window.KERJAMUDAH_API_BASE||(location.hostname.includes("feat-beranda-final-rebuild")||location.hostname.includes("feat-profile-ui-foundation")||location.hostname==="localhost"||location.protocol==="capacitor:"?"https://kerjamudah-api-test.haryantobagus13.workers.dev":"https://kerjamudah-api.haryantobagus13.workers.dev");
+const API_BASE=window.KERJAMUDAH_API_BASE||(location.hostname.includes("feat-social-purple-redesign")||location.hostname.includes("feat-beranda-final-rebuild")||location.hostname.includes("feat-profile-ui-foundation")||location.hostname==="localhost"||location.protocol==="capacitor:"?"https://kerjamudah-api-test.haryantobagus13.workers.dev":"https://kerjamudah-api.haryantobagus13.workers.dev");
 const $=id=>document.getElementById(id),token=()=>localStorage.getItem("km_token")||localStorage.getItem("kerjamudah_token")||"";
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=n=>new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(Number(n||0));
