@@ -5,6 +5,8 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     const type = url.searchParams.get("type") || "";
     const city = String(url.searchParams.get("city") || "").trim().slice(0,100);
     const postType = String(url.searchParams.get("post_type") || "");
+    const sharedPost = String(url.searchParams.get("post") || "");
+    const validPostId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sharedPost) ? sharedPost : "";
     const validType = ["offline","online","skill"].includes(type) ? type : "";
     const validPostType = ["job","service","skill"].includes(postType) ? postType : "";
     const rows = await sql`
@@ -19,10 +21,11 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
         AND (${validType}='' OR p.category=${validType} OR (${validType}='skill' AND p.post_type='skill'))
         AND (${city}='' OR p.city ILIKE ${"%"+city+"%"})
         AND (${validPostType}='' OR p.post_type=${validPostType})
+        AND (${validPostId}='' OR p.id=${validPostId}::uuid)
       ORDER BY p.created_at DESC`;
     const data = await Promise.all(rows.map(async r => ({
       ...r, avatar_url: await avatarReadUrl(env,r.avatar_url), media_url: r.media_url ? await avatarReadUrl(env,r.media_url) : null,
-      post_type: r.post_type === "job" ? "OFFLINE" : r.post_type === "service" ? "ONLINE" : "KEAHLIAN"
+      post_kind: r.post_type, post_type: r.post_type === "skill" ? "KEAHLIAN" : String(r.category||"").toUpperCase()
     })));
     return json({ok:true,data});
   }
