@@ -1,16 +1,19 @@
 import { hashPassword, verifyPassword, issueToken, verifyToken } from "./auth.js";
 import { neon } from "@neondatabase/serverless";
-import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { AwsClient } from "aws4fetch";
 
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer"}});
 const MAX_BODY_BYTES=16*1024;
 const MAX_AVATAR_BYTES=5*1024*1024;
 const MAX_CV_BYTES=5*1024*1024;
 const AVATAR_BUCKET="user-uploads";
-function storage(env){if(!env.AWS_ACCESS_KEY_ID||!env.AWS_SECRET_ACCESS_KEY||!env.AWS_ENDPOINT_URL_S3||!env.AWS_REGION)throw new Error("STORAGE_NOT_CONFIGURED");return new S3Client({region:env.AWS_REGION,endpoint:env.AWS_ENDPOINT_URL_S3,forcePathStyle:true,credentials:{accessKeyId:env.AWS_ACCESS_KEY_ID,secretAccessKey:env.AWS_SECRET_ACCESS_KEY}})}
-async function avatarReadUrl(env,key){if(!key)return null;return await getSignedUrl(storage(env),new GetObjectCommand({Bucket:AVATAR_BUCKET,Key:key}),{expiresIn:900})}
-async function cvReadUrl(env,key){if(!key)return null;return await getSignedUrl(storage(env),new GetObjectCommand({Bucket:AVATAR_BUCKET,Key:key}),{expiresIn:900})}
+function storage(env){if(!env.AWS_ACCESS_KEY_ID||!env.AWS_SECRET_ACCESS_KEY||!env.AWS_ENDPOINT_URL_S3||!env.AWS_REGION)throw new Error("STORAGE_NOT_CONFIGURED");return new AwsClient({service:"s3",region:env.AWS_REGION,accessKeyId:env.AWS_ACCESS_KEY_ID,secretAccessKey:env.AWS_SECRET_ACCESS_KEY,retries:0})}
+function storageObjectUrl(env,key){const base=env.AWS_ENDPOINT_URL_S3.replace(/\\/+$/,"");const encodedKey=key.split("/").map(encodeURIComponent).join("/");return `${base}/${AVATAR_BUCKET}/${encodedKey}`}
+async function storagePut(env,key,bytes,type){const response=await storage(env).fetch(storageObjectUrl(env,key),{method:"PUT",headers:{"content-type":type,"cache-control":"private, max-age=300"},body:bytes});if(!response.ok)throw new Error(`STORAGE_PUT_FAILED_${response.status}`)}
+async function storageDelete(env,key){const response=await storage(env).fetch(storageObjectUrl(env,key),{method:"DELETE"});if(!response.ok)throw new Error(`STORAGE_DELETE_FAILED_${response.status}`)}
+async function storageReadUrl(env,key){if(!key)return null;const request=new Request(`${storageObjectUrl(env,key)}?X-Amz-Expires=900`);const signed=await storage(env).sign(request,{aws:{signQuery:true}});return signed.url.toString()}
+async function avatarReadUrl(env,key){return storageReadUrl(env,key)}
+async function cvReadUrl(env,key){return storageReadUrl(env,key)}
 async function readLimitedBody(req,max){const reader=req.body?.getReader();if(!reader)throw new Error("EMPTY_BODY");const chunks=[];let total=0;while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>max){await reader.cancel();throw new Error("BODY_TOO_LARGE")}chunks.push(value)}const out=new Uint8Array(total);let offset=0;for(const chunk of chunks){out.set(chunk,offset);offset+=chunk.byteLength}return out}
 function imageExtension(bytes,type){if(type==="image/jpeg"&&bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff)return "jpg";if(type==="image/png"&&bytes.slice(0,8).join(",")==="137,80,78,71,13,10,26,10")return "png";if(type==="image/webp"&&String.fromCharCode(...bytes.slice(0,4))==="RIFF"&&String.fromCharCode(...bytes.slice(8,12))==="WEBP")return "webp";return null}
 async function readJson(req){if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get("content-type")||""))throw new Error("INVALID_CONTENT_TYPE");const length=Number(req.headers.get("content-length")||0);if(length>MAX_BODY_BYTES)throw new Error("BODY_TOO_LARGE");const raw=await req.text();if(new TextEncoder().encode(raw).byteLength>MAX_BODY_BYTES)throw new Error("BODY_TOO_LARGE");return JSON.parse(raw)}
@@ -67,17 +70,17 @@ async function handle(req,env){
   let bytes;try{bytes=await readLimitedBody(req,MAX_AVATAR_BYTES)}catch(err){return fail(err.message==="BODY_TOO_LARGE"?"Ukuran foto maksimal 5 MB.":"File foto tidak dapat dibaca.",413)}if(!bytes.length)return fail("File foto kosong.");
   const ext=imageExtension(bytes,type);if(!ext)return fail("Isi file tidak cocok dengan format gambar yang dipilih.");
   const key="avatars/"+user.sub+"/"+crypto.randomUUID()+"."+ext;
-  const s3=storage(env);await s3.send(new PutObjectCommand({Bucket:AVATAR_BUCKET,Key:key,Body:bytes,ContentType:type,CacheControl:"private, max-age=300"}));
+  await storagePut(env,key,bytes,type);
   const previous=await sql`SELECT avatar_url FROM user_profiles WHERE user_id=${user.sub} LIMIT 1`;
   await sql`INSERT INTO user_profiles(user_id,avatar_url,updated_at) VALUES(${user.sub},${key},now()) ON CONFLICT(user_id) DO UPDATE SET avatar_url=EXCLUDED.avatar_url,updated_at=now()`;
-  if(previous[0]?.avatar_url){try{await s3.send(new DeleteObjectCommand({Bucket:AVATAR_BUCKET,Key:previous[0].avatar_url}))}catch(err){console.error("Old avatar cleanup failed",err?.message||"unknown")}}
+  if(previous[0]?.avatar_url){try{await storageDelete(env,previous[0].avatar_url)}catch(err){console.error("Old avatar cleanup failed",err?.message||"unknown")}}
   return json({ok:true,message:"Foto profil berhasil disimpan.",data:{avatar_url:await avatarReadUrl(env,key)}});
  }
  if(path==="/api/profile/avatar"&&req.method==="DELETE"){
   let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
   const rows=await sql`SELECT avatar_url FROM user_profiles WHERE user_id=${user.sub} LIMIT 1`;
   await sql`UPDATE user_profiles SET avatar_url=NULL,updated_at=now() WHERE user_id=${user.sub}`;
-  if(rows[0]?.avatar_url){try{await storage(env).send(new DeleteObjectCommand({Bucket:AVATAR_BUCKET,Key:rows[0].avatar_url}))}catch(err){console.error("Avatar delete failed",err?.message||"unknown")}}
+  if(rows[0]?.avatar_url){try{await storageDelete(env,rows[0].avatar_url)}catch(err){console.error("Avatar delete failed",err?.message||"unknown")}}
   return json({ok:true,message:"Foto profil dihapus."});
  }
  if(path==="/api/cv"&&req.method==="POST"){
@@ -88,7 +91,7 @@ async function handle(req,env){
   let bytes;try{bytes=await readLimitedBody(req,MAX_CV_BYTES)}catch(err){return fail(err.message==="BODY_TOO_LARGE"?"Ukuran CV maksimal 5 MB.":"File CV tidak dapat dibaca.",413)}
   if(bytes.length<5||new TextDecoder().decode(bytes.slice(0,5))!=="%PDF-")return fail("Isi file bukan dokumen PDF yang valid.");
   const key="cvs/"+user.sub+"/"+crypto.randomUUID()+".pdf";
-  await storage(env).send(new PutObjectCommand({Bucket:AVATAR_BUCKET,Key:key,Body:bytes,ContentType:"application/pdf",CacheControl:"private, max-age=300"}));
+  await storagePut(env,key,bytes,"application/pdf");
   return json({ok:true,message:"CV PDF berhasil diunggah.",data:{cv_key:key,cv_url:await cvReadUrl(env,key)}},201);
  }
  if(path==="/api/profile"&&req.method==="PUT"){
