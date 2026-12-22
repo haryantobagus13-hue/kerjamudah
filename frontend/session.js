@@ -150,9 +150,8 @@
 
   // Capacitor's native back event lets the app navigate through page history
   // and asks before leaving the home screen.
-  const appPlugin = window.Capacitor?.Plugins?.App;
-  if (appPlugin?.addListener) {
-    appPlugin.addListener("backButton", ({ canGoBack } = {}) => {
+  const appPlugin = window.Capacitor?.Plugins?.App || window.Capacitor?.App;
+  const handleBackButton = ({ canGoBack } = {}) => {
       const page = location.pathname.replace(/\/+$/, "").split("/").pop().toLowerCase();
       const isHome = page === "" || page === "index.html";
       if (isHome && location.hash) {
@@ -167,8 +166,9 @@
       }
       if (canGoBack) history.back();
       else location.replace("./index.html");
-    });
-  }
+  };
+  if (appPlugin?.addListener) appPlugin.addListener("backButton", handleBackButton);
+  document.addEventListener("backbutton", handleBackButton, false);
 
   window.KM_SESSION = {
     getToken,
