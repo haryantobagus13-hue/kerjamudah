@@ -1,4 +1,5 @@
 const API_BASE = window.KERJAMUDAH_API_BASE || (
+  location.hostname.includes("feat-social-purple-redesign") ||
   location.hostname.includes("feat-beranda-final-rebuild") ||
   location.hostname.includes("feat-profile-ui-foundation") ||
   location.hostname === "localhost" || location.protocol === "capacitor:"
