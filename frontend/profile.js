@@ -339,8 +339,10 @@ async function loadOrderChat(quiet=false){
   chatRefreshBusy=true;
   const keepAtBottom=list.scrollHeight-list.scrollTop-list.clientHeight<48;
   if(!quiet&&!list.children.length)list.innerHTML='<p class="chat-muted">Memuat percakapan...</p>';
+  const requestedOrder=activeChatOrder;
   try{
-    const result=await api("/api/orders/"+encodeURIComponent(activeChatOrder)+"/messages");
+    const result=await api("/api/orders/"+encodeURIComponent(requestedOrder)+"/messages");
+    if(requestedOrder!==activeChatOrder)return;
     const messages=result.data;
     list.innerHTML=messages.length?messages.map(message=>{
       const own=message.sender_id===JSON.parse(localStorage.getItem("km_user")||"{}").id;
