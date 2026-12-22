@@ -16,6 +16,62 @@ let previewUrl = null;
 let savedAvatarUrl = null;
 let savedAvatar = false;
 
+
+const orderStatusLabels = {
+  pending: "Menunggu konfirmasi",
+  accepted: "Diterima penyedia",
+  in_progress: "Sedang dikerjakan",
+  completed: "Selesai",
+  cancelled: "Dibatalkan",
+  rejected: "Ditolak"
+};
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[char]));
+}
+function formatOrderDate(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Tanggal tidak tersedia" :
+    new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short" }).format(date);
+}
+async function loadOrderHistory() {
+  const status = $("#orderHistoryStatus");
+  const list = $("#orderHistoryList");
+  if (!status || !list) return;
+  if (!token) {
+    status.textContent = "Masuk untuk melihat riwayat pesanan.";
+    list.replaceChildren();
+    return;
+  }
+  status.textContent = "Memuat riwayat pesanan...";
+  try {
+    const result = await api("/api/orders");
+    const orders = Array.isArray(result.data) ? result.data : [];
+    if (!orders.length) {
+      status.textContent = "Belum ada pesanan. Pesanan layanan yang kamu buat atau terima akan muncul di sini.";
+      list.replaceChildren();
+      return;
+    }
+    status.textContent = orders.length + " pesanan ditemukan.";
+    list.innerHTML = orders.map((order) => {
+      const statusKey = String(order.status || "pending").toLowerCase();
+      const direction = order.view_as === "as_provider" ? "Pesanan masuk" : "Pesanan saya";
+      const other = order.other_party || order.provider_name || order.customer_name || "Pengguna KerjaMudah";
+      return '<article class="order-item"><div class="order-item-top"><span class="order-direction">' +
+        escapeHtml(direction) + '</span><span class="order-state">' +
+        escapeHtml(orderStatusLabels[statusKey] || statusKey.replaceAll("_", " ")) +
+        '</span></div><h3>' + escapeHtml(order.title_snapshot || "Layanan") +
+        '</h3><p>' + escapeHtml(other) + ' · ' + escapeHtml(formatOrderDate(order.created_at)) +
+        '</p><strong>' + escapeHtml(new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(Number(order.amount_idr || 0))) +
+        '</strong></article>';
+    }).join("");
+  } catch (error) {
+    status.textContent = error.message || "Riwayat pesanan belum dapat dimuat.";
+    list.replaceChildren();
+  }
+}
+
 function showMessage(message) {
   if (statusEl) statusEl.textContent = message;
 }
@@ -214,3 +270,5 @@ removeButton.addEventListener("click", async () => {
 });
 
 loadProfile();
+loadOrderHistory();
+$("#refreshOrders")?.addEventListener("click", loadOrderHistory);
