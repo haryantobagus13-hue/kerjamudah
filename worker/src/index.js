@@ -1,6 +1,7 @@
 import { hashPassword, verifyPassword, issueToken, verifyToken } from "./auth.js";
 import { neon } from "@neondatabase/serverless";
 import { AwsClient } from "aws4fetch";
+import { handleFeedRoutes } from "./feed.js";
 
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer"}});
 const MAX_BODY_BYTES=16*1024;
@@ -65,6 +66,8 @@ async function consumeLoginAttempt(sql,keyHash,limit){
 async function handle(req,env){
  if(req.method==="OPTIONS")return new Response(null,{status:204});
  const url=new URL(req.url),path=url.pathname,sql=sqlFor(env);
+ const feedResponse=await handleFeedRoutes({req,env,url,path,sql,auth,json,fail,readJson,avatarReadUrl});
+ if(feedResponse)return feedResponse;
  if(path==="/api/health"&&req.method==="GET"){await sql`SELECT 1 AS database_ok`;return json({ok:true,app:"KerjaMudah API",database:"connected",environment:env.APP_ENV||"unknown"});}
  if(path==="/api/auth/register"&&req.method==="POST"){
   let body;try{body=await readJson(req)}catch{return fail("Format data tidak valid.")}
