@@ -209,7 +209,7 @@ async function handle(req,env){
   await sql`INSERT INTO user_profiles(user_id,cv_storage_key,updated_at) VALUES(${user.sub},${key},now())
     ON CONFLICT(user_id) DO UPDATE SET cv_storage_key=EXCLUDED.cv_storage_key,updated_at=now()`;
   if(previous[0]?.cv_storage_key){try{await storageDelete(env,previous[0].cv_storage_key)}catch(err){console.error("Old CV cleanup failed",err?.message||"unknown")}}
-  return json({ok:true,message:"CV PDF berhasil diunggah.",data:{has_cv:true,cv_url:await cvReadUrl(env,key)}},201);
+  return json({ok:true,message:"CV PDF berhasil diunggah.",data:{has_cv:true,cv_key:key,cv_url:await cvReadUrl(env,key)}},201);
  }
  if(path==="/api/profile"&&req.method==="PUT"){
   let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
