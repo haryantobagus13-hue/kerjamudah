@@ -332,6 +332,9 @@ removeButton.addEventListener("click", async () => {
 
 loadProfile();
 loadMyPosts();
+async function refreshChatBadge(){const badge=$("#chatBadge");if(!badge||!token)return;try{const result=await api("/api/conversations"),rows=result.data||[],n=rows.reduce((a,x)=>a+Number(x.unread_count||0),0);badge.hidden=!n;badge.textContent=n>99?"99+":String(n)}catch{}}
+refreshChatBadge();setInterval(refreshChatBadge,15000);
+
 
 const cvInput=$("#cvFile"),cvUpload=$("#uploadCv"),cvOpen=$("#openCv");
 cvUpload?.addEventListener("click",async()=>{
