@@ -115,6 +115,15 @@ try {
   const navText = await page.locator(".bottom-nav").innerText();
   assert(["Beranda", "Jelajahi", "Pesan", "Profil"].every(x => navText.includes(x)), "Bottom navigation labels do not match the four approved menus.");
   console.log("PASS Beranda loads the mixed OFFLINE, ONLINE and KEAHLIAN feed with four navigation labels.");
+  const offlineAssetsCached = await page.evaluate(async () => {
+    if (!("serviceWorker" in navigator)) return false;
+    await navigator.serviceWorker.ready;
+    const cache = await caches.open("kerjamudah-preview-v20");
+    return Boolean(await cache.match("./feed.js") && await cache.match("./feed.css"));
+  });
+  assert(offlineAssetsCached, "Beranda feed assets were not cached by the PWA service worker.");
+  console.log("PASS PWA service worker caches Beranda feed JavaScript and CSS.");
+
 
   for (const width of [320, 360, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 844 });
