@@ -375,6 +375,23 @@ if (adminEmail && adminPassword) {
   });
   const orderId = createdOrder.data.data.id;
   if (!orderId || createdOrder.data.data.status !== "requested") throw new Error("New service order did not enter requested status.");
+  const firstMessage = await call("/api/orders/" + orderId + "/messages", {
+    method: "POST", token: employerToken, expected: 201, body: { message: "QA customer message." }
+  });
+  if (firstMessage.data.data.body !== "QA customer message.") throw new Error("Customer message was not stored.");
+  const providerMessages = await call("/api/orders/" + orderId + "/messages", { token: applicantToken });
+  if (!providerMessages.data.data.some((message) => message.body === "QA customer message.")) {
+    throw new Error("Provider could not read the customer's order message.");
+  }
+  const providerNotifications = await call("/api/notifications", { token: applicantToken });
+  if (!providerNotifications.data.data.some((item) => item.type === "order_message" && item.reference_id === orderId)) {
+    throw new Error("New order message did not create a notification for the provider.");
+  }
+  await call("/api/orders/" + orderId + "/messages", {
+    method: "POST", token: applicantToken, expected: 201, body: { message: "QA provider reply." }
+  });
+  const customerMessages = await call("/api/orders/" + orderId + "/messages", { token: employerToken });
+  if (customerMessages.data.data.length !== 2) throw new Error("Customer did not receive the provider's chat reply.");
   for (const status of ["accepted", "in_progress", "submitted"]) {
     await call("/api/orders/" + orderId + "/status", {
       method: "PATCH", token: applicantToken, body: { status }
@@ -420,7 +437,7 @@ if (adminEmail && adminPassword) {
   if (completedOrders.data.data.find((item) => item.id === orderId)?.status !== "completed") {
     throw new Error("Customer did not see the completed order in order history.");
   }
-  pass("admin approves a service with its photo; customer/provider complete the order lifecycle and customer reviews are validated, saved once, and reflected in provider ratings");
+  pass("admin approves a service with its photo; customer/provider exchange order chat, receive notifications, complete the order lifecycle, and customer reviews are validated, saved once, and reflected in provider ratings");
 } else {
   console.log("SKIP optional admin moderation and full order lifecycle: ADMIN_TEST_EMAIL / ADMIN_TEST_PASSWORD are not configured as repository secrets.");
 }
@@ -450,6 +467,16 @@ await call("/api/orders/" + crypto.randomUUID() + "/review", {
   body: { rating: 5, comment: "Unknown order must not accept a review." }
 });
 pass("review endpoint rejects invalid ratings and unknown orders");
+const unauthNotifications = await call("/api/notifications", { expected: 401 });
+const userNotifications = await call("/api/notifications", { token: applicantToken });
+if (!Array.isArray(userNotifications.data.data)) throw new Error("Authenticated notifications did not return an array.");
+await call("/api/orders/" + crypto.randomUUID() + "/messages", { expected: 401 });
+await call("/api/orders/" + crypto.randomUUID() + "/messages", { token: applicantToken, expected: 404 });
+await call("/api/orders/" + crypto.randomUUID() + "/messages", {
+  method: "POST", token: applicantToken, expected: 400, body: { message: "" }
+});
+pass("notifications require authentication; order chat rejects unauthenticated, unknown-order and empty-message requests");
+
 
 
 console.log(`KerjaMudah TEST end-to-end checks passed: ${checks.length}.`);
