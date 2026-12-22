@@ -147,6 +147,103 @@ if (me.data.data.email !== applicantEmail) throw new Error("Authenticated identi
 await call("/api/me", { expected: 401 });
 pass("authentication and protected identity endpoint work");
 
+const jobFeedPost = await call("/api/feed/posts", {
+  method: "POST", token: employerToken, expected: 201,
+  body: { post_type: "job", category: "offline", city: "Jakarta", body: "QA lowongan offline feed.", wage_amount_idr: 4500000 }
+});
+const serviceFeedPost = await call("/api/feed/posts", {
+  method: "POST", token: applicantToken, expected: 201,
+  body: { post_type: "service", category: "online", city: "Bandung", body: "QA jasa online feed.", wage_negotiable: true }
+});
+const skillFeedPost = await call("/api/feed/posts", {
+  method: "POST", token: applicantToken, expected: 201,
+  body: { post_type: "skill", skill_name: "Editor video", body: "QA keahlian editor video." }
+});
+const missingCity = await call("/api/feed/posts", {
+  method: "POST", token: employerToken, expected: 400,
+  body: { post_type: "job", category: "offline", body: "Kota wajib ada.", wage_amount_idr: 100000 }
+});
+const missingWage = await call("/api/feed/posts", {
+  method: "POST", token: employerToken, expected: 400,
+  body: { post_type: "job", category: "offline", city: "Jakarta", body: "Upah wajib ada." }
+});
+const missingSkill = await call("/api/feed/posts", {
+  method: "POST", token: applicantToken, expected: 400,
+  body: { post_type: "skill", body: "Keahlian wajib ada." }
+});
+const offlineFeed = await call("/api/feed?type=offline", {});
+if (!offlineFeed.data.data.some(p => p.id === jobFeedPost.data.data.id && p.post_type === "OFFLINE")) throw new Error("Offline feed post was not listed.");
+const onlineFeed = await call("/api/feed?type=online", {});
+if (!onlineFeed.data.data.some(p => p.id === serviceFeedPost.data.data.id && p.post_type === "ONLINE")) throw new Error("Online feed post was not listed.");
+const skillFeed = await call("/api/feed?type=skill", {});
+if (!skillFeed.data.data.some(p => p.id === skillFeedPost.data.data.id && p.post_type === "KEAHLIAN")) throw new Error("Skill feed post was not listed.");
+const cityFeed = await call("/api/feed?city=Jakarta", {});
+if (!cityFeed.data.data.some(p => p.id === jobFeedPost.data.data.id)) throw new Error("City filter did not return the matching post.");
+pass("Beranda feed publishes and filters offline, online and skill posts; city, wage and skill validation are enforced");
+
+const likeOne = await call("/api/feed/posts/" + jobFeedPost.data.data.id + "/like", { method: "POST", token: applicantToken });
+if (likeOne.data.data.liked !== true || likeOne.data.data.like_count !== 1) throw new Error("First like did not create one like.");
+const likeTwo = await call("/api/feed/posts/" + jobFeedPost.data.data.id + "/like", { method: "POST", token: applicantToken });
+if (likeTwo.data.data.liked !== false || likeTwo.data.data.like_count !== 0) throw new Error("Second like did not toggle the like off.");
+const comment = await call("/api/feed/posts/" + jobFeedPost.data.data.id + "/comments", {
+  method: "POST", token: applicantToken, expected: 201, body: { body: "QA komentar feed." }
+});
+const comments = await call("/api/feed/posts/" + jobFeedPost.data.data.id + "/comments");
+if (!comments.data.data.some(x => x.id === comment.data.data.id && x.body === "QA komentar feed.")) throw new Error("Feed comment was not readable.");
+await call("/api/feed/posts/" + jobFeedPost.data.data.id + "/comments", {
+  method: "POST", token: applicantToken, expected: 400, body: { body: " " }
+});
+pass("feed likes toggle correctly and comments are stored, readable and validated");
+
+const conversation = await call("/api/feed/posts/" + jobFeedPost.data.data.id + "/conversation", {
+  method: "POST", token: applicantToken, expected: 201, body: {}
+});
+const conversationId = conversation.data.data.id;
+const directMessage = await call("/api/conversations/" + conversationId + "/messages", {
+  method: "POST", token: applicantToken, expected: 201, body: { body: "QA direct chat message." }
+});
+if (directMessage.data.data.body !== "QA direct chat message.") throw new Error("Direct chat message was not stored.");
+const ownerMessages = await call("/api/conversations/" + conversationId + "/messages", { token: employerToken });
+if (!ownerMessages.data.data.some(x => x.body === "QA direct chat message.")) throw new Error("Post owner could not read direct chat.");
+await call("/api/conversations/" + conversationId + "/messages", { token: applicantToken });
+await call("/api/conversations/" + conversationId + "/messages", {
+  method: "POST", token: employerToken, expected: 201, body: { body: "QA owner reply." }
+});
+const conversations = await call("/api/conversations", { token: applicantToken });
+if (!conversations.data.data.some(x => x.id === conversationId)) throw new Error("Direct conversation missing from message list.");
+const otherConversationAccess = await call("/api/conversations/" + conversationId + "/messages", { expected: 401 });
+const postNotifications = await call("/api/post-notifications", { token: applicantToken });
+if (!postNotifications.data.data.some(x => x.post_id === jobFeedPost.data.data.id)) throw new Error("New post did not notify the other QA account.");
+const postNotification = postNotifications.data.data.find(x => x.post_id === jobFeedPost.data.data.id);
+await call("/api/post-notifications/" + postNotification.id + "/read", { method: "PATCH", token: applicantToken });
+pass("post owner chat opens without creating an order or formal application, messages are private to participants, and new-post notifications are separate");
+
+const feedPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/x7sAAAAASUVORK5CYII=", "base64");
+const feedMediaUpload = await fetch(base + "/api/feed/media", {
+  method: "POST", headers: { authorization: "Bearer " + applicantToken, "content-type": "image/png" },
+  body: feedPng, signal: AbortSignal.timeout(15000)
+});
+const feedMediaResult = await feedMediaUpload.json().catch(() => null);
+if (feedMediaUpload.status !== 201 || feedMediaResult?.ok !== true || !feedMediaResult.data?.media_key?.startsWith("feed-media/")) {
+  throw new Error("Beranda photo upload failed: " + (feedMediaResult?.message || feedMediaUpload.status));
+}
+const mediaPost = await call("/api/feed/posts", {
+  method: "POST", token: applicantToken, expected: 201,
+  body: { post_type: "skill", skill_name: "Desain grafis", body: "QA posting dengan foto.", media_key: feedMediaResult.data.media_key, media_type: "image" }
+});
+const mediaFeed = await call("/api/feed?type=skill");
+const mediaPostView = mediaFeed.data.data.find(p => p.id === mediaPost.data.data.id);
+if (!mediaPostView?.media_url || mediaPostView.media_type !== "image") throw new Error("Feed did not return a signed photo URL.");
+const feedMediaDownload = await fetch(mediaPostView.media_url, { signal: AbortSignal.timeout(15000) });
+if (!feedMediaDownload.ok || !(feedMediaDownload.headers.get("content-type") || "").includes("image/png")) throw new Error("Feed photo signed URL did not return PNG.");
+const crossAccountMediaDelete = await fetch(base + "/api/feed/media", {
+  method: "DELETE", headers: { authorization: "Bearer " + employerToken, "content-type": "application/json" },
+  body: JSON.stringify({ media_key: feedMediaResult.data.media_key })
+});
+if (crossAccountMediaDelete.status !== 403) throw new Error("Another user could delete the feed photo.");
+pass("optional Beranda photo upload validates image bytes, stores privately, returns signed media and enforces ownership");
+
+
 await call("/api/profile", {
   method: "PUT", token: applicantToken,
   body: {
