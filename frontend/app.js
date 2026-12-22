@@ -28,10 +28,67 @@ async function uploadServicePhoto(file){
  return result.data.image_key;
 }
 async function deleteServicePhoto(key){if(!key)return;try{await api('/api/provider/services/image',{method:'DELETE',body:JSON.stringify({image_key:key})})}catch{}}
-function syncServiceLocationRequirements(){const local=$("serviceDeliveryType").value!=="online";$("serviceCity").required=local;$("serviceAddress").required=local;}
+let serviceMap=null,serviceMarker=null;
+async function reverseGeocodeServicePoint(lat,lon){
+ const status=$("gpsStatus");
+ status.textContent="Mencari alamat dari titik peta...";
+ try{
+  const response=await fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&lat="+encodeURIComponent(lat)+"&lon="+encodeURIComponent(lon),{headers:{"Accept-Language":"id"}});
+  if(!response.ok)throw new Error("Layanan alamat tidak tersedia.");
+  const result=await response.json(),a=result.address||{};
+  const city=a.city||a.town||a.village||a.municipality||a.county||"";
+  const province=a.state||"";
+  const detail=[result.name,a.road,a.house_number,a.neighbourhood,a.suburb,a.village,a.town,a.city,a.county,a.state].filter((v,i,arr)=>v&&arr.indexOf(v)===i).join(", ");
+  if(detail)$("serviceAddress").value=detail;
+  if(city)$("serviceCity").value=city+(province?", "+province:"");
+  status.textContent=detail?"Alamat terisi dari peta. Periksa dan koreksi jika perlu.":"Koordinat tersimpan; alamat tidak ditemukan. Isi alamat secara manual.";
+ }catch{
+  status.textContent="Koordinat tersimpan, tetapi alamat otomatis gagal. Silakan isi alamat secara manual.";
+ }
+}
+function setServiceMapPoint(lat,lon,reverse=true){
+ if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat< -90||lat>90||lon< -180||lon>180)return;
+ $("serviceLatitude").value=lat.toFixed(7);$("serviceLongitude").value=lon.toFixed(7);
+ if(serviceMap){
+  const point=[lat,lon];
+  if(serviceMarker)serviceMarker.setLatLng(point);
+  else serviceMarker=window.L.marker(point,{draggable:true}).addTo(serviceMap);
+  serviceMarker.off("dragend").on("dragend",event=>{const p=event.target.getLatLng();setServiceMapPoint(p.lat,p.lng,true)});
+  serviceMap.setView(point,16);
+ }
+ if(reverse)reverseGeocodeServicePoint(lat,lon);
+ else $("gpsStatus").textContent="Titik lokasi diperbarui. Alamat bisa kamu koreksi manual.";
+}
+function initializeServiceMap(){
+ if(serviceMap||!window.L)return;
+ serviceMap=window.L.map("serviceMap").setView([-2.5,118],4);
+ window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(serviceMap);
+ serviceMap.on("click",event=>setServiceMapPoint(event.latlng.lat,event.latlng.lng,true));
+ const lat=Number($("serviceLatitude").value),lon=Number($("serviceLongitude").value);
+ if($("serviceLatitude").value&&$("serviceLongitude").value)setServiceMapPoint(lat,lon,false);
+ setTimeout(()=>serviceMap?.invalidateSize(),150);
+}
+function syncServiceLocationRequirements(){
+ const local=$("serviceDeliveryType").value!=="online";
+ $("serviceCity").required=local;$("serviceAddress").required=local;
+ $("serviceMapWrap").hidden=!local;
+ if(local&&$("providerDialog").open)setTimeout(initializeServiceMap,80);
+}
 $("serviceDeliveryType").addEventListener("change",syncServiceLocationRequirements);
 syncServiceLocationRequirements();
-$("getServiceGps").addEventListener("click",()=>{const status=$("gpsStatus");if(!navigator.geolocation){status.textContent="Perangkat/browser tidak mendukung GPS. Isi alamat secara manual.";return;}status.textContent="Meminta izin lokasi perangkat...";$("getServiceGps").disabled=true;navigator.geolocation.getCurrentPosition(async position=>{const lat=position.coords.latitude,lon=position.coords.longitude;$("serviceLatitude").value=lat.toFixed(7);$("serviceLongitude").value=lon.toFixed(7);status.textContent="Koordinat GPS didapat. Mencari alamat...";try{const response=await fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&lat="+encodeURIComponent(lat)+"&lon="+encodeURIComponent(lon),{headers:{"Accept-Language":"id"}});if(!response.ok)throw new Error("Layanan alamat tidak tersedia.");const result=await response.json(),a=result.address||{};const city=a.city||a.town||a.village||a.municipality||a.county||"";const province=a.state||"";const detail=[result.name,a.road,a.house_number,a.neighbourhood,a.suburb,a.village,a.town,a.city,a.county,a.state].filter((v,i,arr)=>v&&arr.indexOf(v)===i).join(", ");if(detail)$("serviceAddress").value=detail;if(city)$("serviceCity").value=city+(province?", "+province:"");status.textContent=detail?"Alamat otomatis terisi. Silakan periksa dan koreksi bila perlu.":"Koordinat didapat; alamat tidak ditemukan. Isi alamat secara manual."}catch(error){status.textContent="Koordinat GPS didapat, tetapi alamat otomatis gagal. Isi alamat secara manual."}finally{$("getServiceGps").disabled=false}},error=>{status.textContent=error.code===1?"Izin lokasi ditolak. Aktifkan izin lokasi atau isi alamat manual.":error.code===2?"Lokasi tidak tersedia. Coba lagi atau isi alamat manual.":"Waktu mendapatkan lokasi habis. Coba lagi."; $("getServiceGps").disabled=false;},{enableHighAccuracy:true,timeout:15000,maximumAge:60000});});
+$("getServiceGps").addEventListener("click",()=>{
+ const status=$("gpsStatus");
+ if(!navigator.geolocation){status.textContent="Perangkat/browser tidak mendukung GPS. Isi alamat dan pilih titik peta secara manual.";return;}
+ status.textContent="Meminta izin lokasi perangkat...";$("getServiceGps").disabled=true;
+ navigator.geolocation.getCurrentPosition(position=>{
+  const lat=position.coords.latitude,lon=position.coords.longitude;
+  initializeServiceMap();setServiceMapPoint(lat,lon,true);
+  $("getServiceGps").disabled=false;
+ },error=>{
+  status.textContent=error.code===1?"Izin lokasi ditolak. Aktifkan izin lokasi atau pilih titik peta manual.":error.code===2?"Lokasi tidak tersedia. Coba lagi atau pilih titik peta manual.":"Waktu mendapatkan lokasi habis. Coba lagi.";
+  $("getServiceGps").disabled=false;
+ },{enableHighAccuracy:true,timeout:15000,maximumAge:60000});
+});
 $("providerForm").addEventListener("submit",async e=>{e.preventDefault();const button=e.currentTarget.querySelector('[type="submit"]');button.disabled=true;let uploadedKey=null;$("providerStatus").textContent="Mengirim layanan untuk pemeriksaan...";try{const d=new FormData(e.currentTarget),photo=d.get("service_photo");if(photo&&photo.size){$("servicePhotoStatus").textContent="Mengunggah foto...";uploadedKey=await uploadServicePhoto(photo)}const body={title:d.get("title"),description:d.get("description"),category_id:d.get("category_id")||null,delivery_type:d.get("type"),city:d.get("city"),address:d.get("address"),latitude:d.get("latitude")||null,longitude:d.get("longitude")||null,price_idr:Number(d.get("price")),image_key:uploadedKey};const created=await api("/api/provider/services",{method:"POST",body:JSON.stringify(body)});$("providerStatus").textContent="Layanan berhasil dikirim. Status: menunggu persetujuan admin. ID layanan: "+created.id;$("servicePhotoStatus").textContent="Foto tersimpan dan akan tampil setelah layanan disetujui.";e.currentTarget.reset();syncServiceLocationRequirements();$("gpsStatus").textContent="Alamat bisa diubah manual setelah terisi.";}catch(error){if(uploadedKey)await deleteServicePhoto(uploadedKey);$("providerStatus").textContent=error.message;$("servicePhotoStatus").textContent="Foto belum tersimpan. Silakan coba lagi."}finally{button.disabled=false}});
 async function loadProviderCategories(){try{const cats=categories.length?categories:await api("/api/categories");$("serviceCategory").innerHTML='<option value="">Pilih kategori</option>'+cats.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join("")}catch(error){$("providerStatus").textContent=error.message}}
 $("providerCta").addEventListener("click",loadProviderCategories);$("providerCtaBottom").addEventListener("click",loadProviderCategories);
