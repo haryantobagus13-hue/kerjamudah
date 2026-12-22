@@ -17,21 +17,27 @@ if [ -z "$COMPONENT" ]; then
 fi
 
 echo "Launching $COMPONENT"
-adb shell am start -W -n "$COMPONENT"
+timeout 30s adb shell am start -W -n "$COMPONENT"
 sleep 12
 
 # Verify the native Android Back button shows a cancelable exit dialog on Beranda.
-adb shell input keyevent 4
+timeout 15s adb shell input keyevent 4
 sleep 1
-adb shell uiautomator dump /sdcard/kerjamudah-window.xml >/dev/null 2>&1
-adb pull /sdcard/kerjamudah-window.xml "$RESULTS/back-dialog.xml" >/dev/null 2>&1
+if ! timeout 20s adb shell uiautomator dump /sdcard/kerjamudah-window.xml >/dev/null 2>&1; then
+  echo "Unable to capture Android UI hierarchy after pressing Back."
+  exit 1
+fi
+if ! timeout 10s adb pull /sdcard/kerjamudah-window.xml "$RESULTS/back-dialog.xml" >/dev/null 2>&1; then
+  echo "Unable to retrieve Android Back confirmation dialog details."
+  exit 1
+fi
 if ! grep -q "Ingin keluar dari KerjaMudah" "$RESULTS/back-dialog.xml"; then
   echo "Android Back did not show the KerjaMudah exit confirmation on Beranda."
   exit 1
 fi
-adb shell input keyevent 4
+timeout 15s adb shell input keyevent 4
 sleep 1
-if [ -z "$(adb shell pidof "$PACKAGE" | tr -d '\r')" ]; then
+if [ -z "$(timeout 10s adb shell pidof "$PACKAGE" | tr -d '\r')" ]; then
   echo "KerjaMudah exited after the exit confirmation was cancelled."
   exit 1
 fi
