@@ -1,6 +1,7 @@
-const CACHE = "kerjamudah-preview-v21";
+const CACHE = "kerjamudah-preview-v22";
 const CORE_FILES = [
   "./index.html",
+  "./services.html",
   "./feed.css",
   "./feed.js",
   "./styles.css",
