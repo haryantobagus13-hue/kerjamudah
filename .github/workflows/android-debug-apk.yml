@@ -81,6 +81,22 @@ jobs:
       - name: Sync web assets and native plugins
         run: npx cap sync android
 
+      - name: Route Maven Central dependencies through a mirror
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          mirror = 'maven { url "https://maven-central.storage-download.googleapis.com/maven2" }'
+          changed = 0
+          for path in Path("android").rglob("*.gradle"):
+              content = path.read_text()
+              if "mavenCentral()" in content:
+                  path.write_text(content.replace("mavenCentral()", mirror))
+                  changed += 1
+          if changed == 0:
+              raise SystemExit("No Gradle mavenCentral() repository entries were found to mirror")
+          print(f"Updated {changed} Gradle repository declarations.")
+          PY
+
       - name: Install Android SDK platform
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
