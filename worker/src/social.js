@@ -1,0 +1,154 @@
+// User discovery, public profiles and rich direct messaging.
+// All routes are authenticated where personal data or conversations are involved.
+export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,readJson,avatarReadUrl,storageReadUrl,storagePut,readLimitedBody,imageExtension}) {
+  const me=async()=>{try{return await auth(req,env)}catch{return null}};
+  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const userSearch=path==="/api/users/search"&&req.method==="GET";
+  if(userSearch){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    const q=String(url.searchParams.get("q")||"").trim().replace(/\s+/g," ").slice(0,80);
+    if(q.length<2)return json({ok:true,data:[]});
+    await sql`INSERT INTO user_search_history(user_id,query) VALUES(${user.sub},${q})`;
+    const rows=await sql`SELECT u.id,u.username,u.full_name,p.avatar_url,
+      CASE WHEN p.public_bio THEN p.bio ELSE NULL END AS bio,
+      CASE WHEN p.public_skills THEN p.skills ELSE ARRAY[]::text[] END AS skills
+      FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id
+      WHERE u.is_active=true AND u.id<>${user.sub}
+        AND (u.full_name ILIKE ${"%"+q+"%"} OR u.username ILIKE ${"%"+q+"%"})
+      ORDER BY CASE WHEN lower(u.username)=lower(${q}) THEN 0 WHEN lower(u.full_name)=lower(${q}) THEN 1 ELSE 2 END,u.full_name
+      LIMIT 40`;
+    const data=await Promise.all(rows.map(async r=>({...r,avatar_url:await avatarReadUrl(env,r.avatar_url)})));
+    return json({ok:true,data});
+  }
+  if(path==="/api/users/search-history"&&req.method==="GET"){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    const rows=await sql`SELECT id,query,searched_at FROM user_search_history WHERE user_id=${user.sub} ORDER BY searched_at DESC LIMIT 20`;
+    return json({ok:true,data:rows});
+  }
+  if(path==="/api/users/search-history"&&req.method==="DELETE"){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    await sql`DELETE FROM user_search_history WHERE user_id=${user.sub}`;
+    return json({ok:true,data:{cleared:true}});
+  }
+  const publicProfile=path.match(/^\/api\/users\/([0-9a-f-]{36})\/profile$/i);
+  if(publicProfile&&req.method==="GET"){
+    const target=publicProfile[1];if(!uuid.test(target))return fail("Profil tidak ditemukan.",404);
+    const rows=await sql`SELECT u.id,u.username,u.full_name,p.avatar_url,
+      CASE WHEN p.public_bio THEN p.bio ELSE NULL END AS bio,
+      p.city,p.province,
+      CASE WHEN p.public_skills THEN p.skills ELSE ARRAY[]::text[] END AS skills,
+      CASE WHEN p.public_experience THEN p.experience_summary ELSE NULL END AS experience_summary,
+      CASE WHEN p.public_education THEN p.education_level ELSE NULL END AS education_level,
+      CASE WHEN p.public_education THEN p.education_detail ELSE NULL END AS education_detail,
+      COALESCE(p.public_posts,false) AS public_posts
+      FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id
+      WHERE u.id=${target} AND u.is_active=true LIMIT 1`;
+    if(!rows.length)return fail("Profil tidak ditemukan.",404);
+    const profile=rows[0];
+    const posts=profile.public_posts?await sql`SELECT id,post_type,category,city,body,wage_amount_idr,wage_negotiable,skill_name,media_url,media_type,created_at
+      FROM feed_posts WHERE owner_id=${target} AND status='published' ORDER BY created_at DESC LIMIT 30`:[];
+    return json({ok:true,data:{...profile,avatar_url:await avatarReadUrl(env,profile.avatar_url),posts:await Promise.all(posts.map(async p=>({...p,media_url:p.media_url?await storageReadUrl(env,p.media_url):null}))) }});
+  }
+  const userConversation=path.match(/^\/api\/users\/([0-9a-f-]{36})\/conversation$/i);
+  const postConversation=path.match(/^\/api\/feed\/posts\/([0-9a-f-]{36})\/conversation$/i);
+  if((userConversation||postConversation)&&req.method==="POST"){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    let target;
+    if(userConversation)target=userConversation[1];
+    else{
+      const posts=await sql`SELECT owner_id FROM feed_posts WHERE id=${postConversation[1]} AND status='published' LIMIT 1`;
+      if(!posts.length)return fail("Postingan tidak ditemukan.",404);
+      target=posts[0].owner_id;
+    }
+    if(!uuid.test(target))return fail("Pengguna tidak ditemukan.",404);
+    if(target===user.sub)return fail("Kamu tidak dapat memulai chat dengan akun sendiri.",409);
+    const exists=await sql`SELECT id FROM users WHERE id=${target} AND is_active=true LIMIT 1`;
+    if(!exists.length)return fail("Pengguna tidak ditemukan.",404);
+    const low=target<user.sub?target:user.sub,high=target<user.sub?user.sub:target;
+    const rows=await sql`INSERT INTO direct_conversations(user_low_id,user_high_id) VALUES(${low},${high})
+      ON CONFLICT(user_low_id,user_high_id) DO UPDATE SET updated_at=now()
+      RETURNING id,user_low_id,user_high_id`;
+    await sql`INSERT INTO direct_conversation_user_state(conversation_id,user_id,hidden_at)
+      VALUES(${rows[0].id},${user.sub},NULL)
+      ON CONFLICT(conversation_id,user_id) DO UPDATE SET hidden_at=NULL`;
+    return json({ok:true,data:{...rows[0],other_user_id:target}},201);
+  }
+  if(path==="/api/conversations"&&req.method==="GET"){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    const q=String(url.searchParams.get("q")||"").trim().slice(0,80);
+    const rows=await sql`SELECT c.id,c.updated_at,u.id AS other_user_id,u.full_name AS other_user_name,u.username,
+      p.avatar_url,
+      (SELECT CASE WHEN m.message_type='location' THEN 'Lokasi' WHEN m.message_type='image' THEN 'Foto' WHEN m.message_type='video' THEN 'Video' WHEN m.message_type='file' THEN COALESCE(m.media_file_name,'File') ELSE m.body END
+       FROM direct_messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS last_message,
+      (SELECT created_at FROM direct_messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS last_message_at,
+      (SELECT COUNT(*)::int FROM direct_messages m WHERE m.conversation_id=c.id AND m.sender_id<> ${user.sub} AND m.read_at IS NULL) AS unread_count
+      FROM direct_conversations c
+      JOIN users u ON u.id=CASE WHEN c.user_low_id=${user.sub} THEN c.user_high_id ELSE c.user_low_id END
+      LEFT JOIN user_profiles p ON p.user_id=u.id
+      LEFT JOIN direct_conversation_user_state s ON s.conversation_id=c.id AND s.user_id=${user.sub}
+      WHERE (c.user_low_id=${user.sub} OR c.user_high_id=${user.sub}) AND s.hidden_at IS NULL
+        AND (${q}='' OR u.full_name ILIKE ${"%"+q+"%"} OR u.username ILIKE ${"%"+q+"%"})
+      ORDER BY COALESCE((SELECT MAX(m.created_at) FROM direct_messages m WHERE m.conversation_id=c.id),c.updated_at) DESC LIMIT 100`;
+    return json({ok:true,data:await Promise.all(rows.map(async r=>({...r,avatar_url:await avatarReadUrl(env,r.avatar_url)})))});
+  }
+  const conversation=path.match(/^\/api\/conversations\/([0-9a-f-]{36})$/i);
+  if(conversation&&req.method==="DELETE"){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    const c=await sql`SELECT id FROM direct_conversations WHERE id=${conversation[1]} AND (user_low_id=${user.sub} OR user_high_id=${user.sub}) LIMIT 1`;
+    if(!c.length)return fail("Percakapan tidak ditemukan.",404);
+    await sql`INSERT INTO direct_conversation_user_state(conversation_id,user_id,hidden_at)
+      VALUES(${c[0].id},${user.sub},now()) ON CONFLICT(conversation_id,user_id) DO UPDATE SET hidden_at=now()`;
+    return json({ok:true,data:{hidden:true}});
+  }
+  const mediaUpload=path.match(/^\/api\/conversations\/([0-9a-f-]{36})\/media$/i);
+  if(mediaUpload&&req.method==="POST"){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    const c=await sql`SELECT id FROM direct_conversations WHERE id=${mediaUpload[1]} AND (user_low_id=${user.sub} OR user_high_id=${user.sub}) LIMIT 1`;
+    if(!c.length)return fail("Percakapan tidak ditemukan.",404);
+    const mime=(req.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
+    const image=["image/jpeg","image/png","image/webp"].includes(mime);
+    const video=["video/mp4","video/webm","video/quicktime"].includes(mime);
+    const file=["application/pdf","text/plain","application/vnd.openxmlformats-officedocument.wordprocessingml.document"].includes(mime);
+    if(!image&&!video&&!file)return fail("Format file tidak didukung.");
+    const max=image?5*1024*1024:video?20*1024*1024:10*1024*1024;
+    let bytes;try{bytes=await readLimitedBody(req,max)}catch{return fail("Ukuran file terlalu besar atau file tidak dapat dibaca.",413)}
+    if(!bytes.length)return fail("File kosong.");
+    let ext=image?imageExtension(bytes,mime):video?(mime==="video/webm"&&bytes[0]===0x1a&&bytes[1]===0x45&&bytes[2]===0xdf&&bytes[3]===0xa3?"webm":(["video/mp4","video/quicktime"].includes(mime)&&String.fromCharCode(...bytes.slice(4,8))==="ftyp"?(mime==="video/mp4"?"mp4":"mov"):null)):mime==="application/pdf"?(new TextDecoder().decode(bytes.slice(0,5))==="%PDF-"?"pdf":null):mime==="text/plain"?"txt":(mime==="application/vnd.openxmlformats-officedocument.wordprocessingml.document"&&bytes[0]===0x50&&bytes[1]===0x4b?"docx":null);
+    if(!ext)return fail("Isi file tidak cocok dengan format yang dipilih.");
+    const key="chat-media/"+user.sub+"/"+crypto.randomUUID()+"."+ext;
+    await storagePut(env,key,bytes,mime);
+    return json({ok:true,data:{media_key:key,media_mime_type:mime,media_type:image?"image":video?"video":"file"}},201);
+  }
+  const messages=path.match(/^\/api\/conversations\/([0-9a-f-]{36})\/messages$/i);
+  if(messages&&(req.method==="GET"||req.method==="POST")){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    const c=await sql`SELECT id,user_low_id,user_high_id FROM direct_conversations WHERE id=${messages[1]} AND (user_low_id=${user.sub} OR user_high_id=${user.sub}) LIMIT 1`;
+    if(!c.length)return fail("Percakapan tidak ditemukan.",404);
+    if(req.method==="GET"){
+      await sql`UPDATE direct_messages SET read_at=now() WHERE conversation_id=${c[0].id} AND sender_id<>${user.sub} AND read_at IS NULL`;
+      const rows=await sql`SELECT m.id,m.sender_id,m.body,m.message_type,m.media_mime_type,m.media_file_name,m.location_latitude,m.location_longitude,m.created_at,m.read_at,u.full_name AS sender_name
+        ,m.media_key FROM direct_messages m JOIN users u ON u.id=m.sender_id
+        WHERE m.conversation_id=${c[0].id} ORDER BY m.created_at ASC LIMIT 300`;
+      return json({ok:true,data:await Promise.all(rows.map(async m=>({...m,media_url:m.media_key?await storageReadUrl(env,m.media_key):null,media_key:undefined})))});
+    }
+    let b;try{b=await readJson(req)}catch{return fail("Format pesan tidak valid.");}
+    const type=["text","image","video","file","location"].includes(b.message_type)?b.message_type:"text";
+    const body=String(b.body||"").trim().slice(0,4000);
+    const mediaKey=String(b.media_key||"").trim(),mime=String(b.media_mime_type||"").slice(0,120),fileName=String(b.media_file_name||"").replace(/[\\/\r\n]/g,"").slice(0,160);
+    const lat=b.location_latitude==null?null:Number(b.location_latitude),lon=b.location_longitude==null?null:Number(b.location_longitude);
+    if(type==="text"&&!body)return fail("Pesan tidak boleh kosong.");
+    if(["image","video","file"].includes(type)&&(!mediaKey.startsWith("chat-media/"+user.sub+"/")||mediaKey.includes("..")||!mime))return fail("Lampiran tidak valid atau bukan milik akunmu.",403);
+    if(type==="location"&&(!Number.isFinite(lat)||lat< -90||lat>90||!Number.isFinite(lon)||lon< -180||lon>180))return fail("Titik lokasi tidak valid.");
+    if(type==="text"&&(mediaKey||lat!==null||lon!==null))return fail("Isi pesan tidak konsisten.");
+    const rows=await sql`INSERT INTO direct_messages(conversation_id,sender_id,body,message_type,media_key,media_mime_type,media_file_name,location_latitude,location_longitude)
+      VALUES(${c[0].id},${user.sub},${type==="text"?body:null},${type},${["image","video","file"].includes(type)?mediaKey:null},${["image","video","file"].includes(type)?mime:null},${["image","video","file"].includes(type)?(fileName||"Lampiran"):null},${type==="location"?lat:null},${type==="location"?lon:null})
+      RETURNING id,sender_id,body,message_type,media_mime_type,media_file_name,location_latitude,location_longitude,created_at,read_at,media_key`;
+    await sql`UPDATE direct_conversations SET updated_at=now() WHERE id=${c[0].id}`;
+    const other=c[0].user_low_id===user.sub?c[0].user_high_id:c[0].user_low_id;
+    await sql`INSERT INTO direct_conversation_user_state(conversation_id,user_id,hidden_at) VALUES(${c[0].id},${user.sub},NULL),(${c[0].id},${other},NULL)
+      ON CONFLICT(conversation_id,user_id) DO UPDATE SET hidden_at=NULL`;
+    const created=rows[0];
+    return json({ok:true,data:{...created,media_url:created.media_key?await storageReadUrl(env,created.media_key):null,media_key:undefined}},201);
+  }
+  return null;
+}
