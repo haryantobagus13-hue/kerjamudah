@@ -95,6 +95,7 @@ try{
  await page.goto(base+"/friend-requests.html?type=outgoing",{waitUntil:"domcontentloaded"});
  await page.locator("[data-cancel]").waitFor({state:"visible"});
  await page.locator("[data-cancel]").click();
+ await page.waitForTimeout(150);
  assert(calls.some(x=>x.path==="/api/friend-requests/req-qa"&&x.method==="DELETE"),"Pembatalan permintaan teman tidak terpanggil.");
  await page.goto(base+"/friend-requests.html?type=incoming",{waitUntil:"domcontentloaded"});
  await page.locator("[data-accept]").waitFor({state:"visible"});
