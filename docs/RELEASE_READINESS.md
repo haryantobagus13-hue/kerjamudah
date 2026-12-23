@@ -37,13 +37,13 @@ Status audit: pengerjaan pada branch `feat/social-purple-redesign` dan Neon TEST
 - Preferensi notifikasi mengendalikan notifikasi dalam aplikasi pada beberapa alur yang sudah dihubungkan; seluruh tipe notifikasi harus diaudit sebelum dianggap konsisten. Push saat aplikasi tertutup tetap memerlukan FCM.
 - Statistik tayangan menghitung pengguna yang masuk dan unik per hari; bukan jumlah impression mentah, bukan analitik anonim, dan belum menyediakan grafik periode.
 - Rekomendasi pengguna memakai sinyal komunitas yang tersedia; personalisasi keterampilan/kota masih perlu evaluasi kualitas dan kontrol privasi.
-- Chat tetap memakai polling berkala, bukan WebSocket/push real-time. Lampiran yang gagal unggah perlu dipilih ulang; tombol coba ulang saat ini untuk pesan teks.
+- Chat kini memakai WebSocket terautentikasi melalui Cloudflare Durable Objects; polling 30 detik hanya menjadi fallback saat WebSocket tidak tersambung. Pemeriksaan otomatis terbaru membuktikan handshake WebSocket, belum membuktikan pengiriman lintas dua akun secara end-to-end. Status online/terakhir aktif belum tersedia. Push native saat aplikasi tertutup tetap memerlukan FCM. Lampiran yang gagal unggah perlu dipilih ulang; tombol coba ulang saat ini untuk pesan teks.
 
 ## Belum boleh dinyatakan selesai
 
 1. **Push notification ketika aplikasi tertutup:** pusat notifikasi dalam aplikasi sudah ada, tetapi push native belum aktif. Memerlukan proyek Firebase/FCM, `google-services.json`, kredensial pengiriman server, dan pengaturan secret pada GitHub/Cloudflare.
 2. **Penghapusan data akun sepenuhnya:** saat ini tersedia permintaan, masa tunggu, pembatalan, dan review admin. Pipeline penghapusan/anonymisasi final belum dijalankan; perlu kebijakan retensi transaksi, chat, ulasan, dan media sebelum implementasi final. Tidak ada data QA yang dihapus.
-3. **Chat real-time:** chat masih melakukan polling berkala; belum memakai WebSocket/push real-time.
+3. **Verifikasi chat lintas akun:** handshake WebSocket terautentikasi sudah lulus pada API TEST. Pengiriman dan penerimaan pesan real-time oleh dua akun QA yang benar-benar login masih perlu diuji manual; browser mock tidak membuktikan pengiriman lintas akun. Status online dan push saat aplikasi tertutup belum tersedia.
 4. **Uji izin kamera/GPS di HP fisik:** manifest dan alur input sudah disiapkan, tetapi izin dan perilaku kamera/GPS tetap perlu diuji pada perangkat nyata dan beberapa versi Android.
 5. **Uji dua akun QA nyata:** alur pertemanan, follow, chat, file, notifikasi, laporan, dan privasi harus diuji lintas dua akun; browser mock tidak menggantikan pengujian backend dua akun.
 6. **Rilis publik:** workflow saat ini menghasilkan APK debug TEST. APK rilis memerlukan keystore/signing, versi rilis, kebijakan privasi/ketentuan yang final, serta pemeriksaan Play Store.
