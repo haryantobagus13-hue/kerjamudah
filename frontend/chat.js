@@ -118,7 +118,7 @@ async function loadMessages(quiet = false) {
       if (message.message_type === "image") {
         content = '<img src="' + esc(message.media_url) + '" alt="Foto lampiran">';
       } else if (message.message_type === "video") {
-        content = '<video controls preload="metadata" src="' + esc(message.media_url) + '"></video>';
+        content = '<video controls preload="none" data-video-src="' + esc(message.media_url) + '" aria-label="Video lampiran"></video>';
       } else if (message.message_type === "file") {
         content = '<a href="' + esc(message.media_url) + '" target="_blank" rel="noopener">📎 ' +
           esc(message.media_file_name || "Buka file") + '</a>';
@@ -132,6 +132,7 @@ async function loadMessages(quiet = false) {
       return '<div class="message-bubble ' + (message.sender_id === getUserId() ? "mine" : "") +
         '">' + (message.reply_to_body?'<small class="reply-preview">Balasan untuk: '+esc(message.reply_to_body)+'</small>':"") + content + '<time>' + esc(fmt(message.created_at)) + '</time>' + (message.sender_id===getUserId()?'<small class="message-read-status">'+(message.read_at?"✓ Dibaca":"✓ Terkirim")+'</small>':"") + '<button type="button" data-reply-message="' + esc(message.id) + '">Balas</button><button type="button" data-pin-message="' + esc(message.id) + '">☆ Penting</button></div>';
     }).join("") || '<div class="social-empty">Belum ada pesan. Mulai percakapan sekarang.</div>';
+    $("messageList").querySelectorAll("video[data-video-src]").forEach(video=>{if(video.dataset.lazyBound)return;video.dataset.lazyBound="true";const load=()=>{if(video.dataset.loaded)return;video.src=video.dataset.videoSrc;video.dataset.loaded="true";video.load()};if("IntersectionObserver" in window){const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){load();observer.disconnect()}},{rootMargin:"250px 0px"});observer.observe(video)}else load()});
     if (!quiet) $("messageList").scrollTop = $("messageList").scrollHeight;
   } catch (error) {
     if (active === conversationId) $("messageStatus").textContent = error.message;
@@ -175,7 +176,7 @@ async function openConversation(id) {
       refreshCycle += 1;
       if (refreshCycle % 3 === 0) await loadConversations($("conversationSearch").value.trim());
     }
-  }, 12000);
+  }, 20000);
 }
 
 async function sendPendingTextMessage() {
