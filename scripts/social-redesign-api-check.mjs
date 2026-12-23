@@ -37,6 +37,39 @@ if(email&&password){
  const publicProfile=await request("/api/users/"+id+"/profile",{headers:auth});
  const savedPosts=await request("/api/feed/saved",{headers:auth});
  const drafts=await request("/api/feed/drafts",{headers:auth});
+ const collections=await request("/api/saved-collections",{headers:auth});
+ const notificationPreferences=await request("/api/notification-preferences",{headers:auth});
+ const sessions=await request("/api/account/sessions",{headers:auth});
+ const securityEvents=await request("/api/account/security-events",{headers:auth});
+ const recommendations=await request("/api/recommendations",{headers:auth});
+ const warnings=await request("/api/account/warnings",{headers:auth});
+ assert(collections.r.ok&&collections.data?.ok&&Array.isArray(collections.data.data),"Saved collections endpoint failed.");
+ assert(notificationPreferences.r.ok&&notificationPreferences.data?.ok&&typeof notificationPreferences.data.data?.messages==="boolean","Notification preferences endpoint failed.");
+ assert(sessions.r.ok&&sessions.data?.ok&&Array.isArray(sessions.data.data),"Device sessions endpoint failed.");
+ assert(securityEvents.r.ok&&securityEvents.data?.ok&&Array.isArray(securityEvents.data.data),"Security event history endpoint failed.");
+ assert(recommendations.r.ok&&recommendations.data?.ok&&Array.isArray(recommendations.data.data),"Personalized recommendations endpoint failed.");
+ assert(warnings.r.ok&&warnings.data?.ok&&Array.isArray(warnings.data.data),"Account warnings endpoint failed.");
+ const preferenceValues=notificationPreferences.data.data;
+ const savedPreferences=await request("/api/notification-preferences",{method:"PUT",headers:{...auth,"content-type":"application/json"},body:JSON.stringify({likes:preferenceValues.likes,comments:preferenceValues.comments,messages:preferenceValues.messages,friend_requests:preferenceValues.friend_requests,follows:preferenceValues.follows,system_updates:preferenceValues.system_updates})});
+ assert(savedPreferences.r.ok&&savedPreferences.data?.ok,"Saving existing notification preferences failed.");
+ const collectionName="qa-check-"+Date.now();
+ const createdCollection=await request("/api/saved-collections",{method:"POST",headers:{...auth,"content-type":"application/json"},body:JSON.stringify({name:collectionName})});
+ assert(createdCollection.r.status===201&&createdCollection.data?.ok&&createdCollection.data.data?.id,"Creating a saved-post collection failed.");
+ const removedCollection=await request("/api/saved-collections/"+createdCollection.data.data.id,{method:"DELETE",headers:auth});
+ assert(removedCollection.r.ok&&removedCollection.data?.ok,"Removing the temporary QA collection failed.");
+ const fakeConversation="00000000-0000-4000-8000-000000000001",fakePost="00000000-0000-4000-8000-000000000002";
+ const pinned=await request("/api/conversations/"+fakeConversation+"/pinned",{headers:auth});
+ const messageSearch=await request("/api/conversations/"+fakeConversation+"/search?q=halo",{headers:auth});
+ const postAnalytics=await request("/api/posts/"+fakePost+"/analytics",{headers:auth});
+ const postView=await request("/api/posts/"+fakePost+"/view",{method:"POST",headers:{...auth,"content-type":"application/json"},body:"{}"});
+ const hideMissingPost=await request("/api/admin/posts/"+fakePost+"/hide",{method:"POST",headers:{...auth,"content-type":"application/json"},body:"{}"});
+ const warnMissingUser=await request("/api/admin/users/"+fakePost+"/warn",{method:"POST",headers:{...auth,"content-type":"application/json"},body:JSON.stringify({reason:"Uji endpoint tanpa target nyata"})});
+ assert(pinned.r.ok&&pinned.data?.ok&&Array.isArray(pinned.data.data),"Pinned messages endpoint failed.");
+ assert(messageSearch.r.status===404,"Searching a missing conversation must return 404.");
+ assert(postAnalytics.r.status===404,"Analytics must not expose a post that does not belong to this account.");
+ assert(postView.r.ok&&postView.data?.ok&&postView.data.data?.counted===false,"Missing post view must not be counted.");
+ assert(hideMissingPost.r.status===404,"Moderation hide endpoint must reject a missing post.");
+ assert(warnMissingUser.r.status===404,"Moderation warning endpoint must reject a missing user.");
  const accountExport=await request("/api/account/export",{headers:auth});
  const deletionRequest=await request("/api/account/deletion-request",{headers:auth});
  const deletionQueue=await request("/api/admin/account-deletions?status=pending",{headers:auth});
@@ -67,7 +100,7 @@ if(email&&password){
  assert(missingPostReport.r.status===404,"Reporting a missing post must not create a report.");
  const oldCv=await request("/api/cv",{headers:auth});
  assert(oldCv.r.status===404,"Dedicated CV endpoint must be removed.");
- console.log("PASS authenticated profile, friends, followers/following, requests, blocks/reports, verification, saved posts, drafts, account export/deletion status, admin queues, self-action guards and removed CV API.");
+ console.log("PASS authenticated profile, friends, followers/following, requests, blocks/reports, verification, saved posts and collections, notification preferences, device sessions/security events, recommendations, warnings, chat search/pins, post analytics, moderation guards, drafts, account export/deletion status, admin queues, self-action guards and removed CV API.");
 }else{
  console.log("SKIP authenticated API checks: ADMIN_TEST_EMAIL/ADMIN_TEST_PASSWORD secrets are not configured.");
 }
