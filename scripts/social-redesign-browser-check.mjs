@@ -18,7 +18,8 @@ const posts=[
 function assert(ok,msg){if(!ok)throw new Error(msg)}
 assert(profileResponse.ok&&profileHtml.includes('id="verificationForm"'),"Formulir verifikasi akun tidak tampil di Profil.");
 assert(adminResponse.ok&&adminHtml.includes('id="adminVerifications"'),"Antrean verifikasi akun tidak tampil di panel admin.");
-function json(data,status=200){return {status,contentType:"application/json",headers:{"access-control-allow-origin":base,"access-control-allow-headers":"authorization,content-type","access-control-allow-methods":"GET,POST,PUT,PATCH,DELETE,OPTIONS"},body:JSON.stringify({ok:true,data})}}
+assert(adminHtml.includes('id="adminDeletions"'),"Antrean penghapusan akun tidak tampil di panel admin.");
+let draftRows=[];\nfunction json(data,status=200){return {status,contentType:"application/json",headers:{"access-control-allow-origin":base,"access-control-allow-headers":"authorization,content-type","access-control-allow-methods":"GET,POST,PUT,PATCH,DELETE,OPTIONS"},body:JSON.stringify({ok:true,data})}}
 function feedRows(url){const p=new URL(url).searchParams;let rows=[...posts];if(p.get("post_type"))rows=rows.filter(x=>x.post_kind===p.get("post_type"));if(p.get("type"))rows=rows.filter(x=>x.category===p.get("type")||(p.get("type")==="skill"&&x.post_kind==="skill"));if(p.get("city"))rows=rows.filter(x=>(x.city||"").toLowerCase().includes(p.get("city").toLowerCase()));return rows}
 page.on("pageerror",e=>errors.push(e.message));
 await page.addInitScript(()=>{window.alert=()=>{};window.confirm=()=>true;window.prompt=(message)=>{const m=String(message||"").toLowerCase();if(m.includes("angka")||m.includes("alasan"))return "1";if(m.includes("posting"))return "Isi postingan diperbarui";return "Keterangan uji otomatis";};});
@@ -29,6 +30,14 @@ await page.route(apiBase+"/**",async route=>{
  if(method==="OPTIONS")return route.fulfill({status:204,headers:{"access-control-allow-origin":base,"access-control-allow-headers":"authorization,content-type","access-control-allow-methods":"GET,POST,PUT,PATCH,DELETE,OPTIONS"}});
  calls.push({path,method,body:req.postData()});
  if(path==="/api/feed"&&method==="GET")return route.fulfill(json(feedRows(url)));
+ if(path==="/api/feed/saved"&&method==="GET")return route.fulfill(json([]));
+ if(path==="/api/feed/drafts"&&method==="GET")return route.fulfill(json(draftRows));
+ if(path==="/api/feed/drafts"&&method==="POST"){const body=JSON.parse(req.postData()||"{}");const row={...body,id:body.id||"draft-qa",updated_at:new Date().toISOString()};draftRows=[row,...draftRows.filter(x=>x.id!==row.id)];return route.fulfill(json({id:row.id,updated_at:row.updated_at},201));}
+ if(path.startsWith("/api/feed/drafts/")&&method==="DELETE"){draftRows=draftRows.filter(x=>!path.endsWith(x.id));return route.fulfill(json({deleted:true}));}
+ if(path.startsWith("/api/feed/posts/")&&path.endsWith("/save")&&(method==="POST"||method==="DELETE"))return route.fulfill(json({saved:method==="POST"}));
+ if(path==="/api/account/deletion-request"&&method==="GET")return route.fulfill(json(null));
+ if(path==="/api/account/export"&&method==="GET")return route.fulfill(json({account:me,profile:{},posts:[],drafts:[],saved_posts:[],notifications:[],conversations:[],messages:[]}));
+ if(path==="/api/admin/account-deletions?status=pending"&&method==="GET")return route.fulfill(json([]));
  if(path==="/api/feed/posts"&&method==="POST")return route.fulfill(json({id:"55555555-5555-4555-8555-555555555555",...JSON.parse(req.postData()||"{}")},201));
  if(path==="/api/post-notifications"&&method==="GET")return route.fulfill(json([]));
  if(path==="/api/conversations"&&method==="GET")return route.fulfill(json([{id:conversationId,other_user_id:ownerId,other_user_name:"Pemilik Lowongan",username:"pemilik-lowongan",avatar_url:null,last_message:"Halo",last_message_at:new Date().toISOString(),unread_count:0}]));
@@ -68,6 +77,8 @@ try{
  assert(await page.locator("#feedList .post-card").count()===4,"Feed tidak menampilkan empat jenis postingan.");
  await page.locator("#feedList [data-follow-owner]").first().click();
  assert(calls.some(x=>x.path==="/api/users/"+ownerId+"/follow"&&x.method==="POST"),"Follow dari feed tidak terpanggil.");
+ await page.locator("#feedList [data-save-post]").first().click();
+ assert(calls.some(x=>x.path.startsWith("/api/feed/posts/")&&x.path.endsWith("/save")&&x.method==="POST"),"Simpan postingan dari feed tidak terpanggil.");
  const nav=await page.locator(".bottom-nav").innerText();assert(["Beranda","Jelajahi","Pesan","Profil"].every(x=>nav.includes(x)),"Navigasi utama tidak sesuai.");
  for(const item of [{v:"job",n:1},{v:"service",n:1},{v:"skill",n:1},{v:"",n:4}]){await page.locator('[data-feed-filter="'+item.v+'"]').click();await page.waitForFunction(n=>document.querySelectorAll("#feedList .post-card").length===n,item.n)}
  console.log("PASS feed: Semua, Lowongan, Jasa, Keahlian dan empat jenis postingan.");
@@ -75,6 +86,10 @@ try{
  assert(await page.locator("#cityLabel").isHidden(),"Post informasi tidak boleh meminta kota.");
  assert(await page.locator("#wageLabel").isHidden(),"Post informasi tidak boleh meminta upah.");
  await page.locator("#postBody").fill("Berbagi tips mencari pekerjaan.");
+ await page.locator("#saveDraftButton").click();
+ await page.waitForFunction(()=>document.querySelector("#postDraftSelect option[value=\"draft-qa\"]"));
+ assert(calls.some(x=>x.path==="/api/feed/drafts"&&x.method==="POST"),"Simpan draf tidak terpanggil.");
+ await page.locator("#loadDraftButton").click();
  await page.locator("#createForm [type=submit]").click();
  await page.waitForFunction(()=>document.querySelector("#createDialog")&&!document.querySelector("#createDialog").open);
  const infoCall=calls.find(x=>x.path==="/api/feed/posts"&&x.method==="POST");
@@ -140,6 +155,9 @@ try{
  console.log("PASS profil lawan bicara dapat dibuka dari ruang chat.");
  const profileNavigation=await page.goto(base+"/profile.html",{waitUntil:"domcontentloaded"});
  await page.locator("#profileSocialStats").waitFor({state:"visible"});
+ await page.locator("#accountDataPanel").waitFor({state:"visible"});
+ await page.locator("#deletionRequestStatus").waitFor({state:"visible"});
+ assert(await page.locator("#exportAccountData").count()===1&&await page.locator("#deleteAccountForm").count()===1,"Kontrol ekspor data/penghapusan akun tidak tampil.");
  await page.locator("#verificationForm").waitFor({state:"visible"});
  await page.locator('#verificationForm input[name="legal_name"]').fill("QA Pengguna KerjaMudah");
  await page.locator('#verificationForm textarea[name="note"]').fill("Uji permohonan verifikasi otomatis.");
@@ -157,6 +175,10 @@ try{
  await page.locator("[data-delete-post]").click();
  assert(calls.some(x=>x.path==="/api/feed/posts/66666666-6666-4666-8666-666666666666"&&x.method==="DELETE"),"Hapus postingan sendiri tidak terpanggil.");
  console.log("PASS profil sendiri menampilkan jaringan, tanpa unggah CV khusus, serta edit/hapus postingan.");
+ await page.goto(base+"/saved-posts.html",{waitUntil:"domcontentloaded"});
+ await page.locator("#savedPosts").waitFor({state:"visible"});
+ assert(calls.some(x=>x.path==="/api/feed/saved"&&x.method==="GET"),"Halaman postingan tersimpan tidak memuat API simpanan.");
+ console.log("PASS postingan tersimpan, draf akun, ekspor data dan kontrol penghapusan akun.");
  for(const width of [320,360,390,768,1024,1440]){await page.setViewportSize({width,height:844});await page.waitForTimeout(80);const size=await page.evaluate(()=>{const w=document.documentElement.clientWidth;return {viewport:w,content:document.documentElement.scrollWidth,offenders:[...document.querySelectorAll("body *")].map(el=>({tag:el.tagName,id:el.id,className:typeof el.className==="string"?el.className:"",left:Math.round(el.getBoundingClientRect().left),right:Math.round(el.getBoundingClientRect().right),width:Math.round(el.getBoundingClientRect().width)})).filter(x=>x.right>w+1||x.left< -1).slice(0,20)}});assert(size.content<=size.viewport+1,"Horizontal overflow at "+width+"px: "+JSON.stringify(size))}
  console.log("PASS responsif 320, 360, 390, 768, 1024, 1440px.");
  assert(errors.length===0,"Browser errors: "+errors.join(" | "));console.log("PASS tanpa browser error.");
