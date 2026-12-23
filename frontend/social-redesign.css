@@ -459,3 +459,14 @@ body.social-page:has(.messenger-layout){background:#f5f3f9!important}
  .messenger-layout #messageText{height:78px!important;min-height:78px!important;font-size:16px!important;border-radius:18px!important}
  .messenger-layout .compose-tools .send-button{width:50px!important;height:44px!important;min-width:50px!important}
 }
+
+/* Always-visible people search in Messenger sidebar */
+.messenger-layout .new-conversation-panel{display:block!important;margin:0 0 12px!important;padding:0 0 12px!important;border:0!important;border-bottom:1px solid #eeeaf4!important;background:transparent!important}
+.messenger-layout #newConversationForm{display:flex!important;gap:7px!important;margin:0!important}
+.messenger-layout #newConversationSearch{flex:1!important;min-width:0!important;height:42px!important;padding:0 14px!important;border:1px solid #e9e4f0!important;border-radius:22px!important;background:#f7f6fa!important;font-size:13px!important}
+.messenger-layout #newConversationForm button{height:42px!important;padding:0 14px!important;border:0!important;border-radius:22px!important;background:#6842c7!important;color:#fff!important;font-size:12px!important;font-weight:750!important}
+.messenger-layout #newConversationResults:not(:empty){max-height:220px!important;overflow:auto!important;margin-top:8px!important}
+.messenger-layout .new-chat-person{display:flex!important;align-items:center!important;gap:9px!important;padding:8px!important;border-radius:12px!important}
+.messenger-layout .new-chat-person .conversation-main b{font-size:13px!important}
+.messenger-layout .new-chat-person>button{flex:0 0 auto!important;border:0!important;border-radius:18px!important;background:#eee9f8!important;color:#6842c7!important;padding:8px 11px!important;font-size:11px!important;font-weight:750!important}
+@media(max-width:760px){.messenger-layout .new-conversation-panel{margin-bottom:10px!important}.messenger-layout #newConversationResults:not(:empty){max-height:190px!important}}
