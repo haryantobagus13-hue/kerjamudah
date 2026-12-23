@@ -510,6 +510,8 @@ $("newConversationSearch").addEventListener("input", () => {
 
 document.getElementById("backToChats")?.addEventListener("click", () => {
   document.querySelector(".messenger-layout")?.classList.remove("chat-open");
+  if (presenceTimer) clearInterval(presenceTimer);
+  presenceTimer = null;
 });
 loadConversations();
 loadChatNotifications();
