@@ -155,37 +155,24 @@ $("messageForm").addEventListener("submit", async event => {
   }
 });
 
-$("messageFile").addEventListener("change", async () => {
-  const file = $("messageFile").files?.[0];
-  const conversationId = active;
-  if (!file || !conversationId) return;
-  try {
-    $("messageStatus").textContent = "Mengunggah lampiran...";
-    const uploadOptions = {method:"POST",headers:{"content-type":file.type,"x-upload-id":crypto.randomUUID()},body:file};
-    const uploadResponse = await (window.KM_UPLOAD ? window.KM_UPLOAD(API_BASE+"/api/conversations/"+encodeURIComponent(conversationId)+"/media",{...uploadOptions,headers:{...uploadOptions.headers,authorization:"Bearer "+token()}}) : fetch(API_BASE+"/api/conversations/"+encodeURIComponent(conversationId)+"/media",{...uploadOptions,headers:{...uploadOptions.headers,authorization:"Bearer "+token()}}));
+async function sendChatAttachment(input){
+  const file=input.files?.[0],conversationId=active;
+  if(!file||!conversationId)return;
+  try{
+    $("messageStatus").textContent="Mengunggah lampiran...";
+    const uploadOptions={method:"POST",headers:{"content-type":file.type,"x-upload-id":crypto.randomUUID(),"authorization":"Bearer "+token()},body:file};
+    const uploadResponse=await (window.KM_UPLOAD?window.KM_UPLOAD(API_BASE+"/api/conversations/"+encodeURIComponent(conversationId)+"/media",uploadOptions):fetch(API_BASE+"/api/conversations/"+encodeURIComponent(conversationId)+"/media",uploadOptions));
     const uploadPayload=await uploadResponse.json().catch(()=>null);
     if(!uploadResponse.ok||!uploadPayload?.ok)throw new Error(uploadPayload?.message||"Lampiran gagal diunggah.");
     const upload=uploadPayload.data;
-    await api("/api/conversations/" + encodeURIComponent(conversationId) + "/messages", {
-      method: "POST",
-      body: JSON.stringify({
-        message_type: upload.media_type,
-        media_key: upload.media_key,
-        media_mime_type: upload.media_mime_type,
-        media_file_name: file.name
-      })
-    });
-    if (active === conversationId) {
-      $("messageStatus").textContent = "Lampiran terkirim.";
-      await loadMessages();
-      await loadConversations($("conversationSearch").value.trim());
-    }
-  } catch (error) {
-    $("messageStatus").textContent = error.message;
-  } finally {
-    $("messageFile").value = "";
-  }
-});
+    await api("/api/conversations/"+encodeURIComponent(conversationId)+"/messages",{method:"POST",body:JSON.stringify({message_type:upload.media_type,media_key:upload.media_key,media_mime_type:upload.media_mime_type,media_file_name:file.name||"Foto dari kamera"})});
+    if(active===conversationId){$("messageStatus").textContent="Lampiran terkirim.";await loadMessages();await loadConversations($("conversationSearch").value.trim());}
+  }catch(error){$("messageStatus").textContent=error.message||"Lampiran belum berhasil dikirim. Pilih file dan coba lagi."}
+  finally{input.value="";}
+}
+$("messageFile").addEventListener("change",()=>sendChatAttachment($("messageFile")));
+$("cameraFile")?.addEventListener("change",()=>sendChatAttachment($("cameraFile")));
+$("takePhoto")?.addEventListener("click",()=>{if(!active){$("messageStatus").textContent="Pilih percakapan terlebih dahulu.";return}$("cameraFile").click()});
 
 $("shareLocation").onclick = () => {
   const conversationId = active;
