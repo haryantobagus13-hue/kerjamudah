@@ -43,7 +43,7 @@ async function createPersistentSession(sql,user,req){
  const ipHash=ip?await hashRateLimitKey("session-ip:"+ip):null;
  const rows=await sql`INSERT INTO user_sessions(user_id,refresh_token_hash,device_label,user_agent,ip_hash) VALUES(${user.id},${tokenHash},${userAgent.slice(0,120)||null},${userAgent||null},${ipHash}) RETURNING id`;
  const priorSessions=await sql`SELECT id FROM user_sessions WHERE user_id=${user.id} AND revoked_at IS NULL LIMIT 1`;
- const sameDevice=await sql`SELECT id FROM user_sessions WHERE user_id=${user.id} AND revoked_at IS NULL AND user_agent=${userAgent||null} LIMIT 1`;
+ const sameDevice=await sql`SELECT id FROM user_sessions WHERE user_id=${user.id} AND revoked_at IS NULL AND (user_agent=${userAgent||null} OR user_agent IS NULL) LIMIT 1`;
  const newDevice=priorSessions.length>0&&!sameDevice.length;
  const eventType=newDevice?"new_device_login":"login";
  const eventRows=await sql`INSERT INTO user_security_events(user_id,event_type,device_label,ip_hash) VALUES(${user.id},${eventType},${userAgent.slice(0,120)||null},${ipHash}) RETURNING id`;
