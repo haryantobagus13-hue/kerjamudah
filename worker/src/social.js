@@ -349,12 +349,18 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
     const mime=(req.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
     const image=["image/jpeg","image/png","image/webp"].includes(mime);
     const video=["video/mp4","video/webm","video/quicktime"].includes(mime);
-    const file=["application/pdf","text/plain","application/vnd.openxmlformats-officedocument.wordprocessingml.document"].includes(mime);
+    const officeTypes=["application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/vnd.openxmlformats-officedocument.presentationml.presentation"];
+    const legacyOffice=["application/msword","application/vnd.ms-excel","application/vnd.ms-powerpoint"];
+    const file=["application/pdf","text/plain","text/csv","application/rtf","text/rtf",...officeTypes,...legacyOffice].includes(mime);
     if(!image&&!video&&!file)return fail("Format file tidak didukung.");
     const max=image?5*1024*1024:video?20*1024*1024:10*1024*1024;
     let bytes;try{bytes=await readLimitedBody(req,max)}catch{return fail("Ukuran file terlalu besar atau file tidak dapat dibaca.",413)}
     if(!bytes.length)return fail("File kosong.");
-    let ext=image?imageExtension(bytes,mime):video?(mime==="video/webm"&&bytes[0]===0x1a&&bytes[1]===0x45&&bytes[2]===0xdf&&bytes[3]===0xa3?"webm":(["video/mp4","video/quicktime"].includes(mime)&&String.fromCharCode(...bytes.slice(4,8))==="ftyp"?(mime==="video/mp4"?"mp4":"mov"):null)):mime==="application/pdf"?(new TextDecoder().decode(bytes.slice(0,5))==="%PDF-"?"pdf":null):mime==="text/plain"?"txt":(mime==="application/vnd.openxmlformats-officedocument.wordprocessingml.document"&&bytes[0]===0x50&&bytes[1]===0x4b?"docx":null);
+    const zip=bytes[0]===0x50&&bytes[1]===0x4b&&bytes[2]===0x03&&bytes[3]===0x04;
+    const ole=bytes.slice(0,8).join(",")==="208,207,17,224,161,177,26,225";
+    const csvValid=()=>{try{return !new TextDecoder("utf-8",{fatal:true}).decode(bytes).includes("\\0")}catch{return false}};
+    const rtfValid=()=>new TextDecoder().decode(bytes.slice(0,6)).startsWith("{\\\\rtf");
+    let ext=image?imageExtension(bytes,mime):video?(mime==="video/webm"&&bytes[0]===0x1a&&bytes[1]===0x45&&bytes[2]===0xdf&&bytes[3]===0xa3?"webm":(["video/mp4","video/quicktime"].includes(mime)&&String.fromCharCode(...bytes.slice(4,8))==="ftyp"?(mime==="video/mp4"?"mp4":"mov"):null)):mime==="application/pdf"?(new TextDecoder().decode(bytes.slice(0,5))==="%PDF-"?"pdf":null):mime==="text/plain"?"txt":mime==="text/csv"?(csvValid()?"csv":null):(["application/rtf","text/rtf"].includes(mime)?(rtfValid()?"rtf":null):officeTypes.includes(mime)&&zip?({"application/vnd.openxmlformats-officedocument.wordprocessingml.document":"docx","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":"xlsx","application/vnd.openxmlformats-officedocument.presentationml.presentation":"pptx"}[mime]):legacyOffice.includes(mime)&&ole?({"application/msword":"doc","application/vnd.ms-excel":"xls","application/vnd.ms-powerpoint":"ppt"}[mime]):null);
     if(!ext)return fail("Isi file tidak cocok dengan format yang dipilih.");
     const uploadId=req.headers.get("x-upload-id")||"";const stableId=/^[0-9a-f-]{36}$/i.test(uploadId)?uploadId:crypto.randomUUID();const key="chat-media/"+user.sub+"/"+stableId+"."+ext;
     await storagePut(env,key,bytes,mime);
