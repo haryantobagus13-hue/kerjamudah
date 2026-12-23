@@ -28,6 +28,15 @@ function feedRows(url){const p=new URL(url).searchParams;let rows=[...posts];if(
 page.on("pageerror",e=>errors.push(e.message));
 page.on("dialog",dialog=>dialog.type()==="prompt"?dialog.accept("Isi postingan diperbarui"):dialog.accept());
 await page.addInitScript(()=>{window.alert=()=>{};window.confirm=()=>true;window.prompt=(message)=>{const m=String(message||"").toLowerCase();if(m.includes("angka")||m.includes("alasan"))return "1";if(m.includes("posting"))return "Isi postingan diperbarui";return "Keterangan uji otomatis";};});
+await page.addInitScript(()=>{
+ class MockWebSocket extends EventTarget {
+  static CONNECTING=0;static OPEN=1;static CLOSING=2;static CLOSED=3;
+  constructor(url,protocols){super();this.url=url;this.protocol=Array.isArray(protocols)?protocols[0]:String(protocols||"");this.readyState=0;queueMicrotask(()=>{this.readyState=1;this.dispatchEvent(new Event("open"))})}
+  send(){}
+  close(code=1000,reason=""){this.readyState=3;this.dispatchEvent(new CloseEvent("close",{code,reason,wasClean:true}))}
+ }
+ window.WebSocket=MockWebSocket;
+});
 page.on("console",m=>{if(m.type()==="error")errors.push(m.text())});
 await page.addInitScript(user=>{const payload=btoa(JSON.stringify({exp:Math.floor(Date.now()/1000)+86400}));localStorage.setItem("km_token","header."+payload+".signature");localStorage.setItem("km_user",JSON.stringify(user))},me);
 await page.route(apiBase+"/**",async route=>{
