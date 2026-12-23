@@ -177,6 +177,25 @@ async function handle(req,env){
    return json({ok:true,data:{token,refresh_token:session.refreshToken,user}},201);
   }catch(err){if(String(err?.message||"").toLowerCase().includes("duplicate")||String(err?.message||"").includes("users_email_key"))return fail("Email sudah digunakan.",409);throw err}
  }
+ if(path==="/api/auth/google"&&req.method==="POST"){
+  let body;try{body=await readJson(req)}catch{return fail("Format data Google tidak valid.")}
+  let identity;try{identity=await verifyFirebaseIdToken(body.firebase_id_token)}catch{return fail("Sesi Google tidak valid. Silakan coba masuk kembali.",403)}
+  if(identity.signInProvider!=="google.com"||identity.emailVerified!==true)return fail("Gunakan akun Google dengan email terverifikasi.",403);
+  const email=identity.email;
+  const randomPassword=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,"0")).join("");
+  const passwordHash=await hashPassword(randomPassword);
+  const displayName=identity.name||email.split("@")[0];
+  const rows=await sql`INSERT INTO users(email,password_hash,full_name,role)
+    VALUES(${email},${passwordHash},${displayName},'member')
+    ON CONFLICT(email) DO UPDATE SET email=users.email
+    RETURNING id,email,full_name,role,is_active`;
+  const userRow=rows[0];
+  if(!userRow?.is_active)return fail("Akun KerjaMudah ini sedang tidak aktif.",403);
+  await sql`INSERT INTO user_profiles(user_id) VALUES(${userRow.id}) ON CONFLICT(user_id) DO NOTHING`;
+  const user={id:userRow.id,email:userRow.email,full_name:userRow.full_name,role:userRow.role};
+  const session=await createPersistentSession(sql,user,req);
+  return json({ok:true,data:{token:await issueToken(user,env,session.id),refresh_token:session.refreshToken,user}});
+ }
  if(path==="/api/auth/login"&&req.method==="POST"){
   let body;try{body=await readJson(req)}catch{return fail("Format data tidak valid.")}
   const email=String(body.email||"").trim().toLowerCase(),password=String(body.password||"");if(!email||email.length>254||password.length<1||password.length>128)return fail("Email atau kata sandi belum valid.");
