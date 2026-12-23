@@ -4,6 +4,8 @@ import { AwsClient } from "aws4fetch";
 import { handleFeedRoutes } from "./feed.js";
 import { handleSocialRoutes } from "./social.js";
 import { handleAdvancedRoutes } from "./advanced.js";
+import { ChatInbox } from "./chat-inbox.js";
+export { ChatInbox };
 
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer"}});
 const MAX_BODY_BYTES=16*1024;
@@ -109,6 +111,25 @@ async function consumeLoginAttempt(sql,keyHash,limit){
 async function handle(req,env){
  if(req.method==="OPTIONS")return new Response(null,{status:204});
  const url=new URL(req.url),path=url.pathname,sql=sqlFor(env);
+ if(path==="/api/chat/realtime"&&req.method==="GET"){
+  if((req.headers.get("upgrade")||"").toLowerCase()!=="websocket")return fail("Koneksi realtime memerlukan WebSocket.",426);
+  const protocols=(req.headers.get("sec-websocket-protocol")||"").split(",").map(value=>value.trim()).filter(Boolean);
+  if(!protocols.includes("km-chat-v1"))return fail("Protokol chat realtime tidak valid.",400);
+  const bearer=protocols.find(value=>value.startsWith("bearer."));
+  if(!bearer||bearer.length<16)return fail("Sesi chat realtime tidak tersedia.",401);
+  const authHeaders=new Headers(req.headers);
+  authHeaders.set("authorization","Bearer "+bearer.slice(7));
+  let user;
+  try{user=await auth(new Request(req,{headers:authHeaders}),env)}catch{return fail("Sesi tidak valid. Silakan masuk kembali.",401)}
+  if(!env.CHAT_INBOX)return fail("Layanan chat realtime belum dikonfigurasi.",503);
+  const internalHeaders=new Headers();
+  internalHeaders.set("upgrade","websocket");
+  internalHeaders.set("x-km-user-id",user.sub);
+  internalHeaders.set("sec-websocket-protocol","km-chat-v1");
+  const origin=req.headers.get("origin");
+  if(origin)internalHeaders.set("origin",origin);
+  return env.CHAT_INBOX.getByName(user.sub).fetch(new Request("https://chat-inbox/connect",{method:"GET",headers:internalHeaders}));
+ }
  const advancedResponse=await handleAdvancedRoutes({req,env,url,path,sql,auth,json,fail,readJson});
  if(advancedResponse)return advancedResponse;
  const socialResponse=await handleSocialRoutes({req,env,url,path,sql,auth,json,fail,readJson,avatarReadUrl,storageReadUrl,storagePut,readLimitedBody,imageExtension});
@@ -589,4 +610,4 @@ async function handle(req,env){
  if(path==="/api/orders"&&req.method==="POST"){let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}if(!["member","customer"].includes(user.role))return fail("Akun ini tidak dapat membuat pesanan.",403);let body;try{body=await readJson(req)}catch{return fail("Format permintaan tidak valid.")}const serviceId=String(body.service_id||"");const note=String(body.note||"").trim().slice(0,1000);if(!serviceId)return fail("Pilih layanan terlebih dahulu.");const rows=await sql`SELECT id,provider_id,title,price_idr FROM services WHERE id=${serviceId} AND status='published' LIMIT 1`;if(!rows.length)return fail("Layanan tidak ditemukan.",404);if(rows[0].provider_id===user.sub)return fail("Kamu tidak dapat memesan layanan milik sendiri.");const o=rows[0];const created=await sql`INSERT INTO orders(customer_id,provider_id,service_id,title_snapshot,amount_idr,commission_idr,customer_note) VALUES(${user.sub},${o.provider_id},${o.id},${o.title},${o.price_idr},ROUND(${o.price_idr}*0.10),${note}) RETURNING id,status,amount_idr,created_at`;await sql`INSERT INTO notifications(user_id,type,title,body,reference_type,reference_id) VALUES(${o.provider_id},'order_status','Permintaan pesanan baru',${"Ada permintaan untuk layanan "+o.title},'order',${created[0].id})`;return json({ok:true,data:created[0]},201)}
  return fail("Halaman API tidak ditemukan.",404)
 }
-export default {async fetch(req,env){const origin=req.headers.get("origin");const allowed=(env.CORS_ORIGINS||"").split(",").map(x=>x.trim()).filter(Boolean);if(origin&&!allowed.includes(origin))return fail("Asal permintaan tidak diizinkan.",403);try{const response=await handle(req,env);const headers=new Headers(response.headers);if(origin&&allowed.includes(origin)){headers.set("access-control-allow-origin",origin);headers.set("access-control-allow-headers","content-type,authorization,x-upload-id");headers.set("access-control-allow-methods","GET,POST,PUT,PATCH,DELETE,OPTIONS");headers.append("vary","Origin");}return new Response(response.body,{status:response.status,statusText:response.statusText,headers});}catch(err){console.error(JSON.stringify({message:"api request failed",method:req.method,path:new URL(req.url).pathname,error:err?.message||"unknown"}));return fail("Terjadi kendala. Silakan coba lagi.",500)}}};
+export default {async fetch(req,env){const origin=req.headers.get("origin");const allowed=(env.CORS_ORIGINS||"").split(",").map(x=>x.trim()).filter(Boolean);if(origin&&!allowed.includes(origin))return fail("Asal permintaan tidak diizinkan.",403);try{const response=await handle(req,env);if(response.status===101)return response;const headers=new Headers(response.headers);if(origin&&allowed.includes(origin)){headers.set("access-control-allow-origin",origin);headers.set("access-control-allow-headers","content-type,authorization,x-upload-id");headers.set("access-control-allow-methods","GET,POST,PUT,PATCH,DELETE,OPTIONS");headers.append("vary","Origin");}return new Response(response.body,{status:response.status,statusText:response.statusText,headers});}catch(err){console.error(JSON.stringify({message:"api request failed",method:req.method,path:new URL(req.url).pathname,error:err?.message||"unknown"}));return fail("Terjadi kendala. Silakan coba lagi.",500)}}};
