@@ -1,4 +1,6 @@
 // User discovery, public profiles and rich direct messaging.
+async function notificationEnabled(sql,userId,key){let rows;if(key==="messages")rows=await sql`SELECT messages AS enabled FROM user_notification_preferences WHERE user_id=${userId} LIMIT 1`;else if(key==="friend_requests")rows=await sql`SELECT friend_requests AS enabled FROM user_notification_preferences WHERE user_id=${userId} LIMIT 1`;else if(key==="system_updates")rows=await sql`SELECT system_updates AS enabled FROM user_notification_preferences WHERE user_id=${userId} LIMIT 1`;else return true;return rows.length?rows[0].enabled!==false:true;}
+
 // All routes are authenticated where personal data or conversations are involved.
 export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,readJson,avatarReadUrl,storageReadUrl,storagePut,readLimitedBody,imageExtension}) {
   const me=async()=>{try{return await auth(req,env)}catch{return null}};
@@ -107,7 +109,7 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
     if(!rows.length)return fail("Permohonan tidak ditemukan atau sudah diproses.",404);
     const title=status==="approved"?"Akun berhasil diverifikasi":"Permohonan verifikasi belum disetujui";
     const message=status==="approved"?"Akunmu sekarang memiliki tanda terverifikasi.":(note||"Permohonan verifikasi belum disetujui. Kamu dapat memperbaiki informasi lalu mengajukan kembali.");
-    await sql`INSERT INTO notifications(user_id,type,title,body,reference_type,reference_id) VALUES(${rows[0].user_id},'verification_status',${title},${message},'verification_request',${adminVerification[1]})`;
+    if(await notificationEnabled(sql,rows[0].user_id,"system_updates"))await sql`INSERT INTO notifications(user_id,type,title,body,reference_type,reference_id) VALUES(${rows[0].user_id},'verification_status',${title},${message},'verification_request',${adminVerification[1]})`;
     return json({ok:true,data:rows[0]});
   }
   const userSearch=path==="/api/users/search"&&req.method==="GET";
@@ -174,7 +176,7 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
       if(prior[0].requester_id===target&&prior[0].recipient_id===user.sub){
         await sql`INSERT INTO user_friendships(user_low_id,user_high_id) VALUES(${low},${high}) ON CONFLICT DO NOTHING`;
         await sql`UPDATE friend_requests SET status='accepted',updated_at=now() WHERE id=${prior[0].id}`;
-        await sql`INSERT INTO notifications(user_id,type,title,body,reference_type,reference_id) VALUES(${target},'friend_accepted','Permintaan teman diterima',${"Permintaan pertemanan dari "+(user.full_name||"pengguna")+" diterima."},'friend_request',${prior[0].id})`;
+        if(await notificationEnabled(sql,target,"friend_requests"))await sql`INSERT INTO notifications(user_id,type,title,body,reference_type,reference_id) VALUES(${target},'friend_accepted','Permintaan teman diterima',${"Permintaan pertemanan dari "+(user.full_name||"pengguna")+" diterima."},'friend_request',${prior[0].id})`;
         return json({ok:true,data:{status:"friends"}});
       }
       return json({ok:true,data:{status:"outgoing_pending",request_id:prior[0].id}});
@@ -184,7 +186,7 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
       : await sql`INSERT INTO friend_requests(user_low_id,user_high_id,requester_id,recipient_id) VALUES(${low},${high},${user.sub},${target}) ON CONFLICT(user_low_id,user_high_id) DO NOTHING RETURNING id`;
     if(!request.length)return fail("Permintaan pertemanan sedang diproses. Muat ulang profil.",409);
     const actor=await sql`SELECT full_name FROM users WHERE id=${user.sub} LIMIT 1`;
-    await sql`INSERT INTO notifications(user_id,type,title,body,reference_type,reference_id) VALUES(${target},'friend_request','Permintaan pertemanan baru',${(actor[0]?.full_name||"Seseorang")+" ingin berteman denganmu."},'friend_request',${request[0].id})`;
+    if(await notificationEnabled(sql,target,"friend_requests"))await sql`INSERT INTO notifications(user_id,type,title,body,reference_type,reference_id) VALUES(${target},'friend_request','Permintaan pertemanan baru',${(actor[0]?.full_name||"Seseorang")+" ingin berteman denganmu."},'friend_request',${request[0].id})`;
     return json({ok:true,data:{status:"outgoing_pending",request_id:request[0].id}},201);
   }
   if(path==="/api/friend-requests"&&req.method==="GET"){
@@ -206,7 +208,7 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
       await sql`INSERT INTO user_friendships(user_low_id,user_high_id) VALUES(${r.user_low_id},${r.user_high_id}) ON CONFLICT DO NOTHING`;
       await sql`UPDATE friend_requests SET status='accepted',updated_at=now() WHERE id=${r.id} AND status='pending'`;
       const actor=await sql`SELECT full_name FROM users WHERE id=${user.sub} LIMIT 1`;
-      await sql`INSERT INTO notifications(user_id,type,title,body,reference_type,reference_id) VALUES(${r.requester_id},'friend_accepted','Permintaan teman diterima',${(actor[0]?.full_name||"Pengguna")+" menerima permintaan pertemananmu."},'friend_request',${r.id})`;
+      if(await notificationEnabled(sql,r.requester_id,"friend_requests"))await sql`INSERT INTO notifications(user_id,type,title,body,reference_type,reference_id) VALUES(${r.requester_id},'friend_accepted','Permintaan teman diterima',${(actor[0]?.full_name||"Pengguna")+" menerima permintaan pertemananmu."},'friend_request',${r.id})`;
       return json({ok:true,data:{status:"friends"}});
     }
     if(r.recipient_id!==user.sub)return fail("Hanya penerima yang dapat menolak permintaan ini.",403);
@@ -394,7 +396,7 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
       RETURNING id,sender_id,body,message_type,media_mime_type,media_file_name,location_latitude,location_longitude,created_at,read_at,media_key`;
     await sql`UPDATE direct_conversations SET updated_at=now() WHERE id=${c[0].id}`;
     const other=c[0].user_low_id===user.sub?c[0].user_high_id:c[0].user_low_id;
-    await sql`INSERT INTO notifications(user_id,type,title,body,reference_type,reference_id) VALUES(${other},'message','Pesan baru','Kamu menerima pesan baru.','conversation',${c[0].id})`;
+    if(await notificationEnabled(sql,other,"messages"))await sql`INSERT INTO notifications(user_id,type,title,body,reference_type,reference_id) VALUES(${other},'message','Pesan baru','Kamu menerima pesan baru.','conversation',${c[0].id})`;
     await sql`INSERT INTO direct_conversation_user_state(conversation_id,user_id,hidden_at) VALUES(${c[0].id},${user.sub},NULL),(${c[0].id},${other},NULL)
       ON CONFLICT(conversation_id,user_id) DO UPDATE SET hidden_at=NULL`;
     const created=rows[0];
