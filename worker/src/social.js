@@ -89,7 +89,7 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
       WHERE r.status=${status} ORDER BY r.created_at ASC LIMIT 200`;
     return json({ok:true,data:rows});
   }
-  const adminVerification=path.match(/^\\/api\\/admin\\/verifications\\/([0-9a-f-]{36})$/i);
+  const adminVerification=path.match(/^\/api\/admin\/verifications\/([0-9a-f-]{36})$/i);
   if(adminVerification&&req.method==="PATCH"){
     const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
     if(user.role!=="admin")return fail("Akses admin diperlukan.",403);
