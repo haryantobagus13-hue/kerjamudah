@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id),token=()=>localStorage.getItem("km_token
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function api(path,options={}){const r=await fetch(API_BASE+path,{...options,headers:{...(options.body?{"content-type":"application/json"}:{}),authorization:"Bearer "+token()}}),j=await r.json().catch(()=>null);if(!r.ok||!j?.ok)throw new Error(j?.message||"Permintaan belum berhasil.");return j.data}
 function initials(n){return String(n||"KM").split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase()}
-const id=new URLSearchParams(location.search).get("id");
+const id=new URLSearchParams(location.search).get("id"),selfId=(()=>{try{return JSON.parse(localStorage.getItem("km_user")||"{}").id||""}catch{return ""}})();
 function friendAction(status,requestId){if(status==="friends")return '<button id="friendAction" data-status="friends" class="friend-secondary">Teman · Hapus</button>';if(status==="outgoing_pending")return '<button id="friendAction" data-status="outgoing_pending" data-request="'+esc(requestId||"")+'" class="friend-secondary">Permintaan terkirim · Batal</button>';if(status==="incoming_pending")return '<button id="friendAction" data-status="incoming_pending" data-request="'+esc(requestId||"")+'">Terima permintaan</button><button id="declineFriend" class="friend-secondary">Tolak</button>';return '<button id="friendAction" data-status="none">Tambah Teman</button>'}
 async function load(){
  if(!id){$("publicProfile").innerHTML='<div class="social-empty">Profil tidak ditemukan.</div>';return}
