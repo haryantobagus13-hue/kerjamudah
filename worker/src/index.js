@@ -12,6 +12,30 @@ const MAX_SERVICE_IMAGE_BYTES=5*1024*1024;
 const AVATAR_BUCKET="user-uploads";
 function storage(env){if(!env.AWS_ACCESS_KEY_ID||!env.AWS_SECRET_ACCESS_KEY||!env.AWS_ENDPOINT_URL_S3||!env.AWS_REGION)throw new Error("STORAGE_NOT_CONFIGURED");return new AwsClient({service:"s3",region:env.AWS_REGION,accessKeyId:env.AWS_ACCESS_KEY_ID,secretAccessKey:env.AWS_SECRET_ACCESS_KEY,retries:0})}
 function storageObjectUrl(env,key){let base=env.AWS_ENDPOINT_URL_S3;while(base.endsWith("/"))base=base.slice(0,-1);const encodedKey=key.split("/").map(encodeURIComponent).join("/");return `${base}/${AVATAR_BUCKET}/${encodedKey}`}
+async function storageCreateMultipart(env,key,type){
+ const client=storage(env),url=new URL(storageObjectUrl(env,key));url.searchParams.set("uploads","");
+ const response=await client.fetch(url.toString(),{method:"POST",headers:{"content-type":type}});
+ if(!response.ok)throw new Error("STORAGE_MULTIPART_CREATE_FAILED_"+response.status);
+ const xml=await response.text(),match=xml.match(/<UploadId>([^<]+)<\\/UploadId>/);
+ if(!match)throw new Error("STORAGE_MULTIPART_ID_MISSING");
+ return match[1];
+}
+async function storageSignPart(env,key,uploadId,partNumber){
+ const url=new URL(storageObjectUrl(env,key));url.searchParams.set("partNumber",String(partNumber));url.searchParams.set("uploadId",uploadId);
+ const signed=await storage(env).sign(new Request(url.toString(),{method:"PUT"}),{aws:{signQuery:true,expires:3600}});
+ return signed.url.toString();
+}
+async function storageCompleteMultipart(env,key,uploadId,parts){
+ const url=new URL(storageObjectUrl(env,key));url.searchParams.set("uploadId",uploadId);
+ const xml="<CompleteMultipartUpload>"+parts.map(p=>"<Part><PartNumber>"+p.part_number+"</PartNumber><ETag>"+String(p.etag).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")+"</ETag></Part>").join("")+"</CompleteMultipartUpload>";
+ const response=await storage(env).fetch(url.toString(),{method:"POST",headers:{"content-type":"application/xml"},body:xml});
+ if(!response.ok)throw new Error("STORAGE_MULTIPART_COMPLETE_FAILED_"+response.status);
+}
+async function storageAbortMultipart(env,key,uploadId){
+ const url=new URL(storageObjectUrl(env,key));url.searchParams.set("uploadId",uploadId);
+ const response=await storage(env).fetch(url.toString(),{method:"DELETE"});
+ if(!response.ok)throw new Error("STORAGE_MULTIPART_ABORT_FAILED_"+response.status);
+}
 async function storagePut(env,key,bytes,type){const response=await storage(env).fetch(storageObjectUrl(env,key),{method:"PUT",headers:{"content-type":type,"cache-control":"private, max-age=3600"},body:bytes});if(!response.ok)throw new Error(`STORAGE_PUT_FAILED_${response.status}`)}
 async function storageDelete(env,key){const response=await storage(env).fetch(storageObjectUrl(env,key),{method:"DELETE"});if(!response.ok)throw new Error(`STORAGE_DELETE_FAILED_${response.status}`)}
 async function storageReadUrl(env,key){if(!key)return null;const request=new Request(`${storageObjectUrl(env,key)}?X-Amz-Expires=3600`);const signed=await storage(env).sign(request,{aws:{signQuery:true}});return signed.url.toString()}
@@ -81,7 +105,7 @@ async function handle(req,env){
  if(advancedResponse)return advancedResponse;
  const socialResponse=await handleSocialRoutes({req,env,url,path,sql,auth,json,fail,readJson,avatarReadUrl,storageReadUrl,storagePut,readLimitedBody,imageExtension});
  if(socialResponse)return socialResponse;
- const feedResponse=await handleFeedRoutes({req,env,url,path,sql,auth,json,fail,readJson,avatarReadUrl,storagePut,storageDelete,readLimitedBody,imageExtension});
+ const feedResponse=await handleFeedRoutes({req,env,url,path,sql,auth,json,fail,readJson,avatarReadUrl,storagePut,storageDelete,storageCreateMultipart,storageSignPart,storageCompleteMultipart,storageAbortMultipart,readLimitedBody,imageExtension});
  if(feedResponse)return feedResponse;
  if(path==="/api/health"&&req.method==="GET"){await sql`SELECT 1 AS database_ok`;return json({ok:true,app:"KerjaMudah API",database:"connected",environment:env.APP_ENV||"unknown"});}
  if(path==="/api/auth/register"&&req.method==="POST"){
