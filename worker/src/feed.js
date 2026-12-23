@@ -25,7 +25,7 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
         AND (${city}='' OR p.city ILIKE ${"%"+city+"%"})
         AND (${validPostType}='' OR p.post_type=${validPostType})
         AND (${validPostId}='' OR p.id::text=${validPostId})
-        AND (${viewer?.sub||null} IS NULL OR NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_id=${viewer?.sub||null} AND b.blocked_id=p.owner_id) OR (b.blocker_id=p.owner_id AND b.blocked_id=${viewer?.sub||null})))
+        AND (${viewer?.sub||null}::uuid IS NULL OR NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_id=${viewer?.sub||null} AND b.blocked_id=p.owner_id) OR (b.blocker_id=p.owner_id AND b.blocked_id=${viewer?.sub||null})))
       ORDER BY p.created_at DESC`;
     const data = await Promise.all(rows.map(async r => ({
       ...r, avatar_url: await avatarReadUrl(env,r.avatar_url), media_url: r.media_url ? await avatarReadUrl(env,r.media_url) : null,
