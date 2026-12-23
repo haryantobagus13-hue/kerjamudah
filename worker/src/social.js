@@ -388,6 +388,7 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
       RETURNING id,sender_id,body,message_type,media_mime_type,media_file_name,location_latitude,location_longitude,created_at,read_at,media_key`;
     await sql`UPDATE direct_conversations SET updated_at=now() WHERE id=${c[0].id}`;
     const other=c[0].user_low_id===user.sub?c[0].user_high_id:c[0].user_low_id;
+    await sql`INSERT INTO notifications(user_id,type,title,body,reference_type,reference_id) VALUES(${other},'message','Pesan baru','Kamu menerima pesan baru.','conversation',${c[0].id})`;
     await sql`INSERT INTO direct_conversation_user_state(conversation_id,user_id,hidden_at) VALUES(${c[0].id},${user.sub},NULL),(${c[0].id},${other},NULL)
       ON CONFLICT(conversation_id,user_id) DO UPDATE SET hidden_at=NULL`;
     const created=rows[0];
