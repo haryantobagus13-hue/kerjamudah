@@ -7,7 +7,13 @@ Status audit: pengerjaan pada branch `feat/social-purple-redesign` dan Neon TEST
 - Feed empat jenis postingan, filter jenis/lokasi/kota, pencarian pengguna dan keterampilan.
 - Relasi pertemanan terpisah dari follow; profil publik dan pengaturan visibilitas data.
 - Blokir dan laporan pengguna; laporan postingan dengan referensi konten untuk moderasi admin.
-- Simpan postingan dan halaman Postingan Disimpan.
+- Simpan postingan, koleksi simpanan khusus per akun, dan halaman Postingan Disimpan.
+- Pengaturan preferensi notifikasi dalam aplikasi untuk suka, komentar, pesan, pertemanan, pengikut, dan pembaruan sistem; beberapa jenis notifikasi kini mengikuti preferensi penerima.
+- Pusat keamanan sesi: daftar perangkat/sesi, metadata user-agent dan hash IP, cabut satu sesi, atau cabut semua sesi lain.
+- Chat: pencarian isi pesan, penandaan pesan penting per pengguna, dan daftar pesan penting.
+- Statistik postingan pemilik: tayangan unik per pengguna per hari, suka, dan komentar.
+- Rekomendasi pengguna berbasis aktivitas, koneksi bersama, status verifikasi, dan postingan keahlian.
+- Moderasi admin: sembunyikan postingan yang dilaporkan dan kirim peringatan akun; riwayat peringatan dapat dilihat pemilik akun.
 - Draf postingan tersimpan di akun dan dapat dimuat kembali.
 - Ekspor data akun dalam JSON dengan batas jumlah data yang dinyatakan di respons.
 - Permintaan penghapusan akun dengan konfirmasi kata sandi, masa tunggu 30 hari, pembatalan saat masih pending, dan antrean pemeriksaan admin.
@@ -25,6 +31,13 @@ Status audit: pengerjaan pada branch `feat/social-purple-redesign` dan Neon TEST
 - Notifikasi dalam aplikasi, notifikasi pertemanan, suka, komentar, dan pesan.
 - Verifikasi akun manual dan antrean moderasi admin.
 - Alur lowongan/jasa lama yang masih relevan dengan spesifikasi final.
+
+## Batasan fitur tambahan yang masih harus diuji
+
+- Preferensi notifikasi mengendalikan notifikasi dalam aplikasi pada beberapa alur yang sudah dihubungkan; seluruh tipe notifikasi harus diaudit sebelum dianggap konsisten. Push saat aplikasi tertutup tetap memerlukan FCM.
+- Statistik tayangan menghitung pengguna yang masuk dan unik per hari; bukan jumlah impression mentah, bukan analitik anonim, dan belum menyediakan grafik periode.
+- Rekomendasi pengguna memakai sinyal komunitas yang tersedia; personalisasi keterampilan/kota masih perlu evaluasi kualitas dan kontrol privasi.
+- Chat mendukung pencarian dan pesan penting; balas pesan berantai dan indikator status terkirim/dibaca yang lebih kaya masih perlu penyelesaian UI/API.
 
 ## Belum boleh dinyatakan selesai
 
