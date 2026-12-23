@@ -1,4 +1,5 @@
-import { hashPassword, verifyPassword, issueToken, verifyToken } from "./auth.js";\nimport { verifyFirebaseEmailToken } from "./firebase-auth.js";
+import { hashPassword, verifyPassword, issueToken, verifyToken } from "./auth.js";
+import { verifyFirebaseEmailToken } from "./firebase-auth.js";
 import { neon } from "@neondatabase/serverless";
 import { AwsClient } from "aws4fetch";
 import { handleFeedRoutes } from "./feed.js";
