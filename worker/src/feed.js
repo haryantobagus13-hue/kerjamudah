@@ -48,7 +48,7 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     else if(type==="video/webm"&&bytes[0]===0x1a&&bytes[1]===0x45&&bytes[2]===0xdf&&bytes[3]===0xa3)ext="webm";
     else if(type==="video/quicktime"&&String.fromCharCode(...bytes.slice(4,8))==="ftyp")ext="mov";
     if(!ext)return fail("Isi file tidak cocok dengan format media.");
-    const key="feed-media/"+user.sub+"/"+crypto.randomUUID()+"."+ext;
+    const uploadId=req.headers.get("x-upload-id")||"";const stableId=/^[0-9a-f-]{36}$/i.test(uploadId)?uploadId:crypto.randomUUID();const key="feed-media/"+user.sub+"/"+stableId+"."+ext;
     await storagePut(env,key,bytes,type);
     return json({ok:true,data:{media_key:key,media_type:isImage?"image":"video"}},201);
   }
