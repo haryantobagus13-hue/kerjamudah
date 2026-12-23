@@ -102,8 +102,7 @@ jobs:
         run: npm install --no-save --package-lock=false playwright
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
-      - name: Test Beranda preview in a real browser
-        env:
+      - name: Test social redesign or Beranda preview in a real browser
         run: |
           if [ "$GITHUB_REF_NAME" = "feat/social-purple-redesign" ]; then
             export PREVIEW_URL="https://feat-social-purple-redesign.kerjamudah.pages.dev"
