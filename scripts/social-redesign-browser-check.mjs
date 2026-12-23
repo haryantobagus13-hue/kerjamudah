@@ -1,5 +1,6 @@
 import { chromium } from "playwright";
 const base=(process.env.PREVIEW_URL||"https://feat-social-purple-redesign.kerjamudah.pages.dev").replace(/\/$/,"");
+const profileResponse=await fetch(base+"/profile.html");const profileHtml=await profileResponse.text();console.log("PROFILE_HTML_DIAGNOSTIC",JSON.stringify({status:profileResponse.status,hasFriendRequestHint:profileHtml.includes('id="friendRequestHint"'),hasFriendRequestShortcut:profileHtml.includes("friend-request-shortcut"),hasProfileStats:profileHtml.includes('id="profileSocialStats"')}));
 const apiBase="https://kerjamudah-api-test.haryantobagus13.workers.dev";
 const browser=await chromium.launch({headless:true});
 const page=await browser.newPage({viewport:{width:390,height:844}});
@@ -110,8 +111,9 @@ try{
  await page.waitForFunction(id=>document.querySelector("#roomProfileLink")?.getAttribute("href")?.includes(id),ownerId);
  assert((await page.locator("#roomProfileLink").getAttribute("href")).includes(ownerId),"Header chat tidak mengarah ke profil lawan bicara.");
  console.log("PASS profil lawan bicara dapat dibuka dari ruang chat.");
- await page.goto(base+"/profile.html",{waitUntil:"domcontentloaded"});
+ const profileNavigation=await page.goto(base+"/profile.html",{waitUntil:"domcontentloaded"});
  await page.locator("#profileSocialStats").waitFor({state:"visible"});
+ console.log("PROFILE_DOM_DIAGNOSTIC",JSON.stringify({status:profileNavigation?.status(),url:page.url(),hasFriendRequestHint:await page.locator("#friendRequestHint").count(),title:await page.title()}));
  assert(await page.locator("#cvFile").count()===0,"Fitur unggah CV khusus masih tampil di Profil.");
  assert(await page.locator("#profileFollowersCount").innerText()==="4","Jumlah pengikut di profil sendiri salah.");
  assert(await page.locator("#profileFriendsCount").innerText()==="3","Jumlah teman di profil sendiri salah.");
