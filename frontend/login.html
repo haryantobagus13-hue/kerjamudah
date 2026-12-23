@@ -42,8 +42,8 @@
  const panel=document.getElementById("emailLoginPanel"), methods=document.getElementById("loginMethods"), status=document.getElementById("status");
  document.getElementById("emailLogin")?.addEventListener("click",()=>{panel.hidden=false;methods.hidden=true;panel.querySelector('input[name="email"]')?.focus();});
  document.getElementById("backToLoginMethods")?.addEventListener("click",()=>{panel.hidden=true;methods.hidden=false;if(status)status.textContent="";});
- document.getElementById("googleLogin")?.addEventListener("click",()=>{if(status)status.textContent="Login Google belum diaktifkan. Kami akan menghubungkannya setelah konfigurasi autentikasi diuji.");});
- document.getElementById("phoneLogin")?.addEventListener("click",()=>{if(status)status.textContent="Login nomor HP melalui OTP masih dalam tahap integrasi dan pengujian.");});
+ document.getElementById("googleLogin")?.addEventListener("click",()=>{if(status)status.textContent="Login Google belum diaktifkan. Kami akan menghubungkannya setelah konfigurasi autentikasi diuji.";});
+ document.getElementById("phoneLogin")?.addEventListener("click",()=>{if(status)status.textContent="Login nomor HP melalui OTP masih dalam tahap integrasi dan pengujian.";});
 })();
 </script>
 </body>
