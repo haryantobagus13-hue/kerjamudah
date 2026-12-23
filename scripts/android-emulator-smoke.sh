@@ -58,7 +58,7 @@ try:
     root=ET.parse(sys.argv[1]).getroot()
     for node in root.iter("node"):
         if node.attrib.get("text","").strip().lower()=="wait":
-            m=re.fullmatch(r"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]",node.attrib.get("bounds",""))
+            m=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",node.attrib.get("bounds",""))
             if m:
                 x1,y1,x2,y2=map(int,m.groups())
                 print(f"{(x1+x2)//2} {(y1+y2)//2}")
