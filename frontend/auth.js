@@ -89,7 +89,7 @@ resendButton?.addEventListener("click",async()=>{
   const lookup=await firebase("accounts:lookup",{idToken:signed.idToken});
   const user=lookup.users?.[0];
   if(!user)throw new Error("Akun tidak ditemukan. Periksa kembali email dan kata sandi.");
-  if(user.emailVerified){if(statusEl)statusEl.textContent="Email ini sudah terverifikasi. Silakan tekan Masuk ke akun.";return;}
+  if(user.emailVerified){if(statusEl)statusEl.textContent="Email ini sudah terverifikasi. Silakan tekan Masuk ke akun.";resendButton.disabled=false;resendButton.textContent="Kirim verifikasi";return;}
   await firebase("accounts:sendOobCode",{requestType:"VERIFY_EMAIL",idToken:signed.idToken});
   startResendCooldown(60);
   if(statusEl)statusEl.textContent="Tautan verifikasi sudah diminta. Tunggu 60 detik sebelum meminta lagi. Periksa Inbox, Spam, dan folder Promosi.";
