@@ -1,139 +1,106 @@
+(() => {
+"use strict";
 const useTestApi=location.hostname.includes("feat-social-purple-redesign")||location.hostname==="localhost"||location.protocol==="capacitor:";
 const API_BASE=window.KERJAMUDAH_API_BASE||(useTestApi?"https://kerjamudah-api-test.haryantobagus13.workers.dev":"https://kerjamudah-api.haryantobagus13.workers.dev");
-const pageName = location.pathname.replace(/\/+$/, "").split("/").pop().toLowerCase();
-const registerForm = document.getElementById("registerForm");
-const loginForm = document.getElementById("loginForm");
-// Utamakan formulir yang benar-benar ada di halaman. Ini tetap benar
-// untuk URL /register, /register.html, /login, maupun /login.html.
-const kind = registerForm ? "register" : loginForm ? "login" : (pageName === "register" || pageName === "register.html" ? "register" : "login");
-const form = registerForm || loginForm;
-const statusEl = document.querySelector("#status");
-
-// Simpan sementara nama/email/telepon pada tab ini agar tidak hilang
-// bila halaman perlu dimuat ulang. Kata sandi tidak pernah disimpan.
-const draftKey = "km_register_draft";
-const draftFields = ["full_name", "email", "phone"];
-if (kind === "register" && form) {
-  try {
-    const saved = JSON.parse(sessionStorage.getItem(draftKey) || "{}");
-    draftFields.forEach((name) => {
-      const field = form.elements.namedItem(name);
-      if (field && !field.value && typeof saved[name] === "string") {
-        field.value = saved[name];
-      }
-    });
-  } catch {}
-  const saveDraft = () => {
-    const draft = {};
-    draftFields.forEach((name) => {
-      const field = form.elements.namedItem(name);
-      if (field) draft[name] = field.value;
-    });
-    try { sessionStorage.setItem(draftKey, JSON.stringify(draft)); } catch {}
-  };
-  draftFields.forEach((name) => {
-    form.elements.namedItem(name)?.addEventListener("input", saveDraft);
-    form.elements.namedItem(name)?.addEventListener("change", saveDraft);
-  });
+const FIREBASE_API_KEY="AIzaSyAabv2co67g_-D1E3O9USPfCK2I2Xyr8bc";
+const form=document.getElementById("registerForm")||document.getElementById("loginForm");
+const kind=document.getElementById("registerForm")?"register":"login";
+const statusEl=document.querySelector("#status");
+const submitButton=form?.querySelector('button[type="submit"]');
+const draftKey="km_pending_registration";
+const fields=["full_name","email","phone"];
+const apiError=async response=>{const data=await response.json().catch(()=>({}));return data.error?.message||data.message||"Permintaan belum berhasil."};
+async function firebase(path,body){
+ const response=await fetch("https://identitytoolkit.googleapis.com/v1/"+path+"?key="+FIREBASE_API_KEY,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(data.error?.message||"FIREBASE_REQUEST_FAILED");
+ return data;
 }
-if (!form && statusEl) {
-  statusEl.textContent = "Formulir tidak cocok dengan halaman ini. Muat ulang halaman atau buka halaman masuk/daftar yang benar.";
+async function backend(path,body){
+ const response=await fetch(API_BASE+"/api/auth/"+path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
+ const data=await response.json().catch(()=>null);
+ if(!response.ok||!data?.ok||!data.data?.token)throw Object.assign(new Error(data?.message||"Permintaan ke server belum berhasil."),{status:response.status});
+ return data.data;
 }
-const submitButton = form?.querySelector('button[type="submit"]');
-
-document.querySelectorAll("[data-toggle]").forEach((button) => {
-  button.addEventListener("click", () => {
-    const input = document.getElementById(button.dataset.toggle);
-    if (!input) return;
-    const show = input.type === "password";
-    input.type = show ? "text" : "password";
-    button.textContent = show ? "Sembunyi" : "Lihat";
-    button.setAttribute("aria-label", show ? "Sembunyikan kata sandi" : "Tampilkan kata sandi");
-  });
+function saveSession(data){
+ localStorage.setItem("km_token",data.token);
+ if(data.refresh_token)localStorage.setItem("km_refresh_token",data.refresh_token);
+ if(data.user)localStorage.setItem("km_user",JSON.stringify(data.user));
+ try{sessionStorage.removeItem("km_register_draft")}catch{}
+ localStorage.removeItem(draftKey);
+ const requested=new URLSearchParams(location.search).get("next")||localStorage.getItem("km_after_login")||"./index.html";
+ const destination=window.KM_SESSION?.safeNext(requested)||"./index.html";
+ localStorage.removeItem("km_after_login");
+ if(statusEl)statusEl.textContent="Berhasil. Membuka KerjaMudah...";
+ location.replace(destination);
+}
+document.querySelectorAll("[data-toggle]").forEach(button=>button.addEventListener("click",()=>{
+ const input=document.getElementById(button.dataset.toggle);if(!input)return;
+ input.type=input.type==="password"?"text":"password";
+ button.textContent=input.type==="text"?"Sembunyi":"Lihat";
+}));
+const pass=form?.elements.namedItem("password"),confirm=form?.elements.namedItem("confirm_password");
+function matches(){
+ if(!confirm||!pass)return true;
+ const ok=pass.value===confirm.value;
+ confirm.setCustomValidity(ok?"":"Kata sandi dan ulangannya harus sama.");
+ const hint=document.getElementById("passwordMatch");
+ if(hint&&confirm.value)hint.textContent=ok?"Kata sandi sudah sama.":"Kata sandi belum sama.";
+ return ok;
+}
+pass?.addEventListener("input",matches);confirm?.addEventListener("input",matches);
+if(kind==="register"&&form){
+ try{const old=JSON.parse(sessionStorage.getItem("km_register_draft")||"{}");fields.forEach(name=>{const input=form.elements.namedItem(name);if(input&&old[name])input.value=old[name];})}catch{}
+ const remember=()=>{const value={};fields.forEach(name=>value[name]=String(form.elements.namedItem(name)?.value||""));try{sessionStorage.setItem("km_register_draft",JSON.stringify(value))}catch{}};
+ fields.forEach(name=>form.elements.namedItem(name)?.addEventListener("input",remember));
+}
+form?.addEventListener("submit",async event=>{
+ event.preventDefault();if(!form.reportValidity()||!matches())return;
+ const values=new FormData(form);
+ const email=String(values.get("email")||"").trim().toLowerCase();
+ const password=String(values.get("password")||"");
+ if(submitButton)submitButton.disabled=true;
+ try{
+  if(kind==="register"){
+   if(password!==String(values.get("confirm_password")||""))throw new Error("Kata sandi dan ulangannya harus sama.");
+   if(statusEl)statusEl.textContent="Membuat akun dan menyiapkan email verifikasi...";
+   const created=await firebase("accounts:signUp",{email,password,returnSecureToken:true});
+   await firebase("accounts:sendOobCode",{requestType:"VERIFY_EMAIL",idToken:created.idToken});
+   const draft={full_name:String(values.get("full_name")||"").trim(),email,phone:String(values.get("phone")||"").trim()};
+   localStorage.setItem(draftKey,JSON.stringify(draft));
+   if(statusEl)statusEl.textContent="Email verifikasi sudah dikirim. Buka email kamu, tekan tautan verifikasi, lalu masuk kembali ke KerjaMudah dengan email dan kata sandi yang sama.";
+   form.reset();
+   return;
+  }
+  if(statusEl)statusEl.textContent="Memeriksa akun dan status email...";
+  let firebaseUser=null;
+  try{
+   const signed=await firebase("accounts:signInWithPassword",{email,password,returnSecureToken:true});
+   const lookup=await firebase("accounts:lookup",{idToken:signed.idToken});
+   firebaseUser=lookup.users?.[0]||null;
+   if(firebaseUser&&!firebaseUser.emailVerified){
+    await firebase("accounts:sendOobCode",{requestType:"VERIFY_EMAIL",idToken:signed.idToken});
+    throw new Error("Email belum diverifikasi. Tautan verifikasi baru sudah dikirim. Periksa kotak masuk atau folder spam.");
+   }
+   if(firebaseUser?.emailVerified){
+    let result;
+    const pending=JSON.parse(localStorage.getItem(draftKey)||"{}");
+    if(pending.email===email&&pending.full_name){
+     try{result=await backend("register",{...pending,password,firebase_id_token:signed.idToken})}
+     catch(error){if(error.status!==409)throw error;result=await backend("login",{email,password})}
+    }else{
+     result=await backend("login",{email,password});
+    }
+    saveSession(result);return;
+   }
+  }catch(error){
+   const code=String(error.message||"");
+   if(firebaseUser||!["EMAIL_NOT_FOUND","USER_NOT_FOUND"].includes(code))throw error;
+  }
+  // Legacy accounts created before Firebase verification remain able to sign in.
+  const legacy=await backend("login",{email,password});
+  saveSession(legacy);
+ }catch(error){if(statusEl)statusEl.textContent=error.message||"Terjadi kendala. Silakan coba lagi."}
+ finally{if(submitButton)submitButton.disabled=false}
 });
-
-const passwordInput = document.querySelector("#newPassword");
-const confirmInput = document.querySelector("#confirmPassword");
-const matchHelp = document.querySelector("#passwordMatch");
-
-function checkPasswordMatch() {
-  if (!passwordInput || !confirmInput || !matchHelp) return true;
-  if (!confirmInput.value) {
-    matchHelp.textContent = "Ketik kata sandi yang sama seperti kolom di atas.";
-    matchHelp.style.color = "";
-    confirmInput.setCustomValidity("");
-    return false;
-  }
-  const matches = passwordInput.value === confirmInput.value;
-  matchHelp.textContent = matches ? "Kata sandi sudah sama." : "Kata sandi belum sama. Periksa kembali.";
-  matchHelp.style.color = matches ? "#287a45" : "#b42318";
-  confirmInput.setCustomValidity(matches ? "" : "Kata sandi dan ulangannya harus sama.");
-  return matches;
-}
-passwordInput?.addEventListener("input", checkPasswordMatch);
-confirmInput?.addEventListener("input", checkPasswordMatch);
-
-form?.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  if (!form.reportValidity()) return;
-
-  const formData = new FormData(form);
-  const body = kind === "register"
-    ? {
-        full_name: String(formData.get("full_name") || "").trim(),
-        email: String(formData.get("email") || "").trim(),
-        phone: String(formData.get("phone") || "").trim(),
-        password: String(formData.get("password") || "")
-      }
-    : {
-        email: String(formData.get("email") || "").trim(),
-        password: String(formData.get("password") || "")
-      };
-
-  if (kind === "register" && body.password !== String(formData.get("confirm_password") || "")) {
-    checkPasswordMatch();
-    confirmInput?.focus();
-    return;
-  }
-
-  if (submitButton) submitButton.disabled = true;
-  if (statusEl) statusEl.textContent = kind === "register" ? "Sedang membuat akun..." : "Sedang memeriksa akun...";
-
-  try {
-    let response;
-    try {
-      response = await fetch(API_BASE + "/api/auth/" + kind, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(body)
-      });
-    } catch {
-      throw new Error("Koneksi ke server gagal. Periksa internet, lalu coba lagi. Jika internet lancar, halaman uji mungkin belum terhubung ke server.");
-    }
-
-    const result = await response.json().catch(() => null);
-    if (!result || typeof result !== "object") {
-      throw new Error("Server mengirim jawaban yang tidak dapat dibaca. Coba beberapa saat lagi.");
-    }
-    if (!response.ok || result.ok !== true || !result.data?.token) {
-      throw new Error(result.message || "Permintaan belum berhasil. Periksa data lalu coba lagi.");
-    }
-
-    // Simpan token sesi dan data profil saja, bukan kata sandi.
-    if (kind === "register") {
-      try { sessionStorage.removeItem(draftKey); } catch {}
-    }
-    localStorage.setItem("km_token", result.data.token);
-    if (result.data.refresh_token) localStorage.setItem("km_refresh_token", result.data.refresh_token);
-    if (result.data.user) localStorage.setItem("km_user", JSON.stringify(result.data.user));
-    if (statusEl) statusEl.textContent = "Berhasil. Membuka Beranda...";
-    const requested = new URLSearchParams(location.search).get("next") || localStorage.getItem("km_after_login") || "./index.html";
-    const destination = window.KM_SESSION?.safeNext(requested) || "./index.html";
-    localStorage.removeItem("km_after_login");
-    location.replace(destination);
-  } catch (error) {
-    if (statusEl) statusEl.textContent = error.message || "Terjadi kendala. Silakan coba lagi.";
-  } finally {
-    if (submitButton) submitButton.disabled = false;
-  }
-});
+})();
