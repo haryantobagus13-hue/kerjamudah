@@ -4,7 +4,7 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
   const me=async()=>{try{return await auth(req,env)}catch{return null}};
   const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   const isBlocked=async(a,b)=>{const rows=await sql`SELECT 1 FROM user_blocks WHERE (blocker_id=${a} AND blocked_id=${b}) OR (blocker_id=${b} AND blocked_id=${a}) LIMIT 1`;return rows.length>0;};
-  const blockTarget=path.match(/^\\/api\\/users\\/([0-9a-f-]{36})\\/block$/i);
+  const blockTarget=path.match(/^\/api\/users\/([0-9a-f-]{36})\/block$/i);
   if(blockTarget&&(req.method==="POST"||req.method==="DELETE")){
     const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
     const target=blockTarget[1];if(!uuid.test(target)||target===user.sub)return fail("Pengguna tidak valid.",400);
@@ -26,7 +26,7 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
     const rows=await sql`SELECT u.id,u.username,u.full_name,b.created_at FROM user_blocks b JOIN users u ON u.id=b.blocked_id WHERE b.blocker_id=${user.sub} ORDER BY b.created_at DESC LIMIT 200`;
     return json({ok:true,data:rows});
   }
-  const reportTarget=path.match(/^\\/api\\/users\\/([0-9a-f-]{36})\\/report$/i);
+  const reportTarget=path.match(/^\/api\/users\/([0-9a-f-]{36})\/report$/i);
   if(reportTarget&&req.method==="POST"){
     const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
     const target=reportTarget[1];if(!uuid.test(target)||target===user.sub)return fail("Pengguna tidak valid.",400);
@@ -47,7 +47,7 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
     const rows=await sql`SELECT r.id,r.reason,r.details,r.reference_url,r.status,r.created_at,r.updated_at,reporter.full_name AS reporter_name,reported.full_name AS reported_name,reported.id AS reported_user_id FROM user_reports r JOIN users reporter ON reporter.id=r.reporter_id JOIN users reported ON reported.id=r.reported_user_id WHERE r.status=${status} ORDER BY r.created_at ASC LIMIT 200`;
     return json({ok:true,data:rows});
   }
-  const adminReport=path.match(/^\\/api\\/admin\\/reports\\/([0-9a-f-]{36})$/i);
+  const adminReport=path.match(/^\/api\/admin\/reports\/([0-9a-f-]{36})$/i);
   if(adminReport&&req.method==="PATCH"){
     const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
     if(user.role!=="admin")return fail("Akses admin diperlukan.",403);
@@ -322,7 +322,7 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
     let b;try{b=await readJson(req)}catch{return fail("Format pesan tidak valid.");}
     const type=["text","image","video","file","location"].includes(b.message_type)?b.message_type:"text";
     const body=String(b.body||"").trim().slice(0,4000);
-    const mediaKey=String(b.media_key||"").trim(),mime=String(b.media_mime_type||"").slice(0,120),fileName=String(b.media_file_name||"").replace(/[\\/\r\n]/g,"").slice(0,160);
+    const mediaKey=String(b.media_key||"").trim(),mime=String(b.media_mime_type||"").slice(0,120),fileName=String(b.media_file_name||"").replace(/[\/\r\n]/g,"").slice(0,160);
     const lat=b.location_latitude==null?null:Number(b.location_latitude),lon=b.location_longitude==null?null:Number(b.location_longitude);
     if(type==="text"&&!body)return fail("Pesan tidak boleh kosong.");
     if(["image","video","file"].includes(type)&&(!mediaKey.startsWith("chat-media/"+user.sub+"/")||mediaKey.includes("..")||!mime))return fail("Lampiran tidak valid atau bukan milik akunmu.",403);
