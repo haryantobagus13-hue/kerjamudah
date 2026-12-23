@@ -476,4 +476,47 @@ $("#verificationForm")?.addEventListener("submit",async event=>{
     form.hidden=true;$("#verificationState").textContent="Permohonan berhasil dikirim dan menunggu pemeriksaan admin.";
   }catch(e){$("#verificationState").textContent=e.message||"Permohonan belum berhasil dikirim.";button.disabled=false;}
 });
+
+async function loadDeletionRequest(){
+ const status=$("#deletionRequestStatus"),cancel=$("#cancelDeletionRequest");if(!status)return;
+ if(!token){status.textContent="Masuk untuk mengelola permintaan penghapusan akun.";if(cancel)cancel.hidden=true;return;}
+ try{
+  const result=await api("/api/account/deletion-request"),request=result.data;
+  if(!request){status.textContent="Tidak ada permintaan penghapusan akun yang aktif.";if(cancel)cancel.hidden=true;return;}
+  const when=request.scheduled_for?new Date(request.scheduled_for).toLocaleString("id-ID"):"dalam masa tunggu";
+  status.textContent="Permintaan berstatus "+request.status+". Jadwal pemrosesan: "+when+". Kamu masih dapat membatalkan selama status menunggu.";
+  if(cancel)cancel.hidden=request.status!=="pending";
+ }catch(e){status.textContent=e.message||"Status permintaan belum dapat dimuat."}
+}
+$("#exportAccountData")?.addEventListener("click",async()=>{
+ const button=$("#exportAccountData"),status=$("#accountDataStatus");button.disabled=true;status.textContent="Menyiapkan salinan data...";
+ try{
+  const result=await api("/api/account/export"),payload=result.data;
+  const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
+  const url=URL.createObjectURL(blob),link=document.createElement("a");
+  link.href=url;link.download="kerjamudah-data-"+new Date().toISOString().slice(0,10)+".json";
+  document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  status.textContent="Salinan data berhasil disiapkan. Periksa folder Unduhan perangkatmu.";
+ }catch(e){status.textContent=e.message||"Data belum berhasil diekspor."}
+ finally{button.disabled=false}
+});
+$("#deleteAccountForm")?.addEventListener("submit",async event=>{
+ event.preventDefault();const form=event.currentTarget,button=$("#requestAccountDeletion"),status=$("#deletionRequestStatus"),data=new FormData(form);
+ if(!confirm("Ajukan penghapusan akun dengan masa tunggu 30 hari?"))return;
+ button.disabled=true;status.textContent="Mengirim permintaan...";
+ try{
+  const result=await api("/api/account/deletion-request",{method:"POST",body:JSON.stringify({password:data.get("password"),reason:data.get("reason")})});
+  const request=result.data;form.elements.password.value="";
+  status.textContent=request?"Permintaan tercatat. Jadwal pemrosesan: "+new Date(request.scheduled_for).toLocaleString("id-ID")+". Kamu dapat membatalkannya selama status menunggu.":"Permintaan belum dapat dibuat.";
+  await loadDeletionRequest();
+ }catch(e){status.textContent=e.message||"Permintaan belum berhasil dikirim."}
+ finally{button.disabled=false}
+});
+$("#cancelDeletionRequest")?.addEventListener("click",async()=>{
+ const button=$("#cancelDeletionRequest");button.disabled=true;
+ try{await api("/api/account/deletion-request",{method:"DELETE"});$("#deletionRequestStatus").textContent="Permintaan penghapusan dibatalkan.";await loadDeletionRequest();}
+ catch(e){$("#deletionRequestStatus").textContent=e.message||"Permintaan belum berhasil dibatalkan."}
+ finally{button.disabled=false}
+});
+loadDeletionRequest();
 loadVerificationStatus();
