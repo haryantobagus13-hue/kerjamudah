@@ -100,7 +100,7 @@ try{
  await page.locator("#reportForm select[name=reason]").selectOption("spam");
  await page.locator("#reportForm textarea[name=details]").fill("Uji laporan otomatis.");
  await page.locator("#reportForm [type=submit]").click();
- await page.waitForTimeout(180);
+ await page.locator("#reportDialog").waitFor({state:"hidden"});
  assert(calls.some(x=>x.path==="/api/users/"+ownerId+"/report"&&x.method==="POST"),"Laporan pengguna tidak terpanggil.");
  await page.locator("#blockUser").click();
  assert(calls.some(x=>x.path==="/api/users/"+ownerId+"/block"&&x.method==="POST"),"Blokir pengguna tidak terpanggil.");
