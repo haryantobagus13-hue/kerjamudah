@@ -119,7 +119,22 @@ export async function handleAdvancedRoutes({req,env,url,path,sql,auth,json,fail,
 
   if(path==="/api/recommendations"&&req.method==="GET"){
     const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
-    const rows=await sql`SELECT u.id,u.username,u.full_name,u.is_verified,coalesce((SELECT count(*)::int FROM user_follows f1 JOIN user_follows f2 ON f1.followed_id=f2.followed_id WHERE f1.follower_id=${user.sub} AND f2.follower_id=u.id),0) AS mutual_followers,(SELECT p.skill_name FROM feed_posts p WHERE p.owner_id=u.id AND p.post_type='skill' AND p.status='published' ORDER BY p.created_at DESC LIMIT 1) AS featured_skill,(SELECT p.city FROM feed_posts p WHERE p.owner_id=u.id AND p.city IS NOT NULL AND p.status='published' ORDER BY p.created_at DESC LIMIT 1) AS city FROM users u WHERE u.id<>${user.sub} AND u.is_active=true AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_id=${user.sub} AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=${user.sub})) AND NOT EXISTS(SELECT 1 FROM user_follows f WHERE f.follower_id=${user.sub} AND f.followed_id=u.id) ORDER BY mutual_followers DESC,u.is_verified DESC,u.created_at DESC LIMIT 30`;
+    const rows=await sql`WITH me AS (SELECT city,skills FROM user_profiles WHERE user_id=${user.sub})
+      SELECT u.id,u.username,u.full_name,u.is_verified,
+        coalesce((SELECT count(*)::int FROM user_follows f1 JOIN user_follows f2 ON f1.followed_id=f2.followed_id WHERE f1.follower_id=${user.sub} AND f2.follower_id=u.id),0) AS mutual_followers,
+        (SELECT p2.skill_name FROM feed_posts p2 WHERE p2.owner_id=u.id AND p2.post_type='skill' AND p2.status='published' ORDER BY p2.created_at DESC LIMIT 1) AS featured_skill,
+        CASE WHEN p.public_city THEN p.city ELSE NULL END AS city,
+        CASE WHEN p.public_skills THEN p.skills ELSE ARRAY[]::text[] END AS skills,
+        (SELECT count(*)::int FROM unnest(COALESCE(p.skills,ARRAY[]::text[])) candidate(skill) WHERE p.public_skills AND EXISTS(SELECT 1 FROM me WHERE lower(candidate.skill)=ANY(SELECT lower(x) FROM unnest(me.skills) x))) AS skill_matches,
+        (p.public_city AND lower(COALESCE(p.city,''))=lower(COALESCE((SELECT city FROM me),'')) AND COALESCE(p.city,'')<>'') AS same_city
+      FROM users u JOIN user_profiles p ON p.user_id=u.id
+      WHERE u.id<>${user.sub} AND u.is_active=true
+        AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_id=${user.sub} AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=${user.sub}))
+        AND NOT EXISTS(SELECT 1 FROM user_follows f WHERE f.follower_id=${user.sub} AND f.followed_id=u.id)
+      ORDER BY (coalesce((SELECT count(*)::int FROM unnest(COALESCE(p.skills,ARRAY[]::text[])) candidate(skill) WHERE p.public_skills AND EXISTS(SELECT 1 FROM me WHERE lower(candidate.skill)=ANY(SELECT lower(x) FROM unnest(me.skills) x))),0)*3
+        + CASE WHEN p.public_city AND lower(COALESCE(p.city,''))=lower(COALESCE((SELECT city FROM me),'')) AND COALESCE(p.city,'')<>'' THEN 2 ELSE 0 END
+        + coalesce((SELECT count(*)::int FROM user_follows f1 JOIN user_follows f2 ON f1.followed_id=f2.followed_id WHERE f1.follower_id=${user.sub} AND f2.follower_id=u.id),0)*2
+        + CASE WHEN u.is_verified THEN 1 ELSE 0 END) DESC,u.created_at DESC LIMIT 30`;
     return json({ok:true,data:rows});
   }
 
