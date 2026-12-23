@@ -56,7 +56,7 @@ function bindFeedActions(){
   }catch(e){toast(e.message)}
  });
 }
-function openCreate(type){if(!requireAuth())return;const titles={job:"Cari Pekerja / Lowongan Pekerjaan",service:"Cari Jasa",skill:"Tawarkan Keahlian",info:"Bagikan Informasi / Pengalaman Pekerjaan"};$("createTitle").textContent=titles[type];$("postType").value=type;$("categoryLabel").hidden=!["job","service"].includes(type);$("cityLabel").hidden=!["job","service"].includes(type);$("postCity").required=["job","service"].includes(type);$("addressLabel").hidden=!["job","service"].includes(type);$("postAddress").value="";$("skillLabel").hidden=type!=="skill";$("skillName").required=type==="skill";$("wageLabel").hidden=!["job","service"].includes(type);$("wageAmount").required=["job","service"].includes(type);$("wageAmount").disabled=false;$("wageNegotiable").checked=false;$("createStatus").textContent="";activeDraftId=null;activeDraftMedia=null;$("createDialog").showModal();loadDrafts()}
+function openCreate(type){if(!requireAuth())return;$("createForm").reset();const titles={job:"Cari Pekerja / Lowongan Pekerjaan",service:"Cari Jasa",skill:"Tawarkan Keahlian",info:"Bagikan Informasi / Pengalaman Pekerjaan"};$("createTitle").textContent=titles[type];$("postType").value=type;$("categoryLabel").hidden=!["job","service"].includes(type);$("cityLabel").hidden=!["job","service"].includes(type);$("postCity").required=["job","service"].includes(type);$("addressLabel").hidden=!["job","service"].includes(type);$("postAddress").value="";$("skillLabel").hidden=type!=="skill";$("skillName").required=type==="skill";$("wageLabel").hidden=!["job","service"].includes(type);$("wageAmount").required=["job","service"].includes(type);$("wageAmount").disabled=false;$("wageNegotiable").checked=false;$("createStatus").textContent="";activeDraftId=null;activeDraftMedia=null;$("createDialog").showModal();loadDrafts()}
 $("createForm").addEventListener("submit",async e=>{
  e.preventDefault();if(!requireAuth())return;
  const b=e.currentTarget.querySelector('[type="submit"]');b.disabled=true;
@@ -65,7 +65,7 @@ $("createForm").addEventListener("submit",async e=>{
  const data={post_type:$("postType").value,category:$("postCategory").value,city:$("postCity").value.trim(),address:$("postAddress").value.trim(),skill_name:$("skillName").value.trim(),body:$("postBody").value.trim(),wage_negotiable:$("wageNegotiable").checked,wage_amount_idr:$("wageAmount").value};
  if(data.wage_negotiable)data.wage_amount_idr=null;if(data.post_type==="info"){data.category=null;data.city="";data.address="";data.wage_amount_idr=null;data.wage_negotiable=false;data.skill_name="";}
  try{
-  const file=$("postMedia").files[0];if(file)media=await uploadPostMedia(file);else media=activeDraftMedia;
+  const file=$("postMedia").files[0]||$("postCameraFile")?.files[0];if(file)media=await uploadPostMedia(file);else media=activeDraftMedia;
   if(media){data.media_key=media.media_key;data.media_type=media.media_type}
   await api("/api/feed/posts",{method:"POST",body:JSON.stringify(data)});
   if(activeDraftId)await api("/api/feed/drafts/"+encodeURIComponent(activeDraftId)+"?keep_media=1",{method:"DELETE"}).catch(()=>{});
@@ -130,6 +130,7 @@ async function deleteSelectedDraft(){
 $("saveDraftButton")?.addEventListener("click",saveCurrentDraft);
 $("loadDraftButton")?.addEventListener("click",loadSelectedDraft);
 $("deleteDraftButton")?.addEventListener("click",deleteSelectedDraft);
+$("takePostPhoto")?.addEventListener("click",()=>{$("postCameraFile")?.click()});
 
 async function startChat(postId){if(!requireAuth())return;try{const c=await api("/api/feed/posts/"+postId+"/conversation",{method:"POST",body:"{}"});location.href="./chat.html?conversation="+encodeURIComponent(c.id)}catch(e){toast(e.message)}}
 async function loadMessages(){if(!activeConversation)return;try{const rows=await api("/api/conversations/"+activeConversation+"/messages");$("chatMessages").innerHTML=rows.map(m=>'<div class="chat-bubble '+(m.sender_id===getUserId()?"mine":"")+'">'+esc(m.body)+'</div>').join("")||'<p class="feed-empty">Belum ada pesan. Mulai percakapan di sini.</p>';$("chatMessages").scrollTop=$("chatMessages").scrollHeight}catch(e){$("chatMessages").textContent=e.message}}
