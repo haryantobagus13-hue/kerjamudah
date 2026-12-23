@@ -3,45 +3,48 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#6845C7">
+<meta name="theme-color" content="#7045C5">
 <title>Masuk — KerjaMudah</title>
-<link rel="stylesheet" href="./auth.css?v=20261224-login-refresh">
+<link rel="stylesheet" href="./auth.css?v=20261224-social-login-1">
 <link rel="stylesheet" href="./social-redesign.css?v=1">
 </head>
-<body class="auth-page login-page">
-<main class="login-shell">
-  <a class="login-brand" href="./index.html" aria-label="KerjaMudah, kembali ke beranda">
-    <img src="./icon.svg?v=2" alt="" class="login-logo">
-    <span>Kerja<span>Mudah</span></span>
-  </a>
-  <section class="login-card" aria-labelledby="loginTitle">
-    <div class="login-intro">
-      <span class="login-eyebrow">SELAMAT DATANG KEMBALI</span>
-      <h1 id="loginTitle">Masuk ke KerjaMudah</h1>
-      <p>Temukan peluang, bangun koneksi, dan kembangkan keahlianmu.</p>
-    </div>
-    <form id="loginForm" class="form login-form" autocomplete="on">
-      <label>Email
-        <input name="email" type="email" required maxlength="254" autocomplete="username" placeholder="nama@email.com">
-      </label>
-      <label>Kata sandi
-        <div class="password-wrap">
-          <input id="loginPassword" name="password" type="password" required maxlength="128" autocomplete="current-password" placeholder="Masukkan kata sandi">
-          <button class="toggle-password" type="button" data-toggle="loginPassword" aria-label="Tampilkan kata sandi">Lihat</button>
-        </div>
-      </label>
-      <div class="login-forgot"><button id="forgotPassword" type="button">Lupa kata sandi?</button></div>
-      <button class="primary login-submit" type="submit">Masuk</button>
-    </form>
-    <p class="status" id="status" role="status" aria-live="polite"></p>
-    <div class="login-divider"><span>Pengguna baru?</span></div>
-    <a class="login-register" href="./register.html">Buat akun baru</a>
+<body class="auth-page login-page login-welcome-page">
+<main class="login-welcome-shell">
+  <section class="login-hero" aria-label="KerjaMudah">
+    <img src="./login-hero.svg" alt="Ilustrasi komunitas KerjaMudah dan peluang kerja" class="login-hero-art">
   </section>
-  <p class="login-footer">Dengan melanjutkan, kamu menyetujui Ketentuan Layanan dan Kebijakan Privasi KerjaMudah.</p>
-  <a class="login-back" href="./index.html">← Kembali ke beranda</a>
+  <section class="login-welcome-card" aria-labelledby="loginTitle">
+    <h1 id="loginTitle">Selamat datang di KerjaMudah!</h1>
+    <p class="login-welcome-subtitle">Masuk untuk melanjutkan perjalananmu.</p>
+    <div class="login-methods" id="loginMethods">
+      <button class="login-method login-google" id="googleLogin" type="button"><span class="login-method-icon google-g" aria-hidden="true">G</span><span>Lanjutkan dengan Google</span><span class="login-method-arrow" aria-hidden="true">›</span></button>
+      <button class="login-method" id="emailLogin" type="button"><span class="login-method-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 6l9 7 9-7" /></svg></span><span>Lanjutkan dengan Email</span><span class="login-method-arrow" aria-hidden="true">›</span></button>
+      <button class="login-method" id="phoneLogin" type="button"><span class="login-method-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h3l2 5-2 2q2 4 5 5l2-2 4 2v3q0 2-2 2C10 20 4 14 4 5q0-2 3-2z"/></svg></span><span>Lanjutkan dengan Nomor HP</span><span class="login-method-arrow" aria-hidden="true">›</span></button>
+    </div>
+    <div class="login-email-panel" id="emailLoginPanel" hidden>
+      <div class="login-email-panel-head"><strong>Masuk dengan Email</strong><button id="backToLoginMethods" type="button" aria-label="Kembali ke pilihan login">Kembali</button></div>
+      <form id="loginForm" class="form login-form" autocomplete="on">
+        <label>Email<input name="email" type="email" required maxlength="254" autocomplete="username" placeholder="nama@email.com"></label>
+        <label>Kata sandi<div class="password-wrap"><input id="loginPassword" name="password" type="password" required maxlength="128" autocomplete="current-password" placeholder="Masukkan kata sandi"><button class="toggle-password" type="button" data-toggle="loginPassword" aria-label="Tampilkan kata sandi">Lihat</button></div></label>
+        <div class="login-forgot"><button id="forgotPassword" type="button">Lupa kata sandi?</button></div>
+        <button class="primary login-submit" type="submit">Masuk</button>
+      </form>
+    </div>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+    <div class="login-legal"><span>Dengan melanjutkan, kamu menyetujui</span> <a href="./terms.html">Ketentuan Layanan</a> dan <a href="./privacy.html">Kebijakan Privasi</a> KerjaMudah.</div>
+  </section>
 </main>
 <script src="./session.js?v=20261222-session-3"></script>
 <script src="./auth.js?v=20261224-email-verification-5"></script>
 <script src="./network-status.js"></script>
+<script>
+(()=> {
+ const panel=document.getElementById("emailLoginPanel"), methods=document.getElementById("loginMethods"), status=document.getElementById("status");
+ document.getElementById("emailLogin")?.addEventListener("click",()=>{panel.hidden=false;methods.hidden=true;panel.querySelector('input[name="email"]')?.focus();});
+ document.getElementById("backToLoginMethods")?.addEventListener("click",()=>{panel.hidden=true;methods.hidden=false;if(status)status.textContent="";});
+ document.getElementById("googleLogin")?.addEventListener("click",()=>{if(status)status.textContent="Login Google belum diaktifkan. Kami akan menghubungkannya setelah konfigurasi autentikasi diuji.");});
+ document.getElementById("phoneLogin")?.addEventListener("click",()=>{if(status)status.textContent="Login nomor HP melalui OTP masih dalam tahap integrasi dan pengujian.");});
+})();
+</script>
 </body>
 </html>
