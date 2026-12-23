@@ -65,6 +65,7 @@ forgotButton?.addEventListener("click",async()=>{
 });
 const resendButton=document.getElementById("resendVerification");
 const resendCooldownKey="km_verify_resend_after";
+const verifyTokenKey="km_verify_id_token";
 let resendTimer=null;
 function startResendCooldown(seconds=60){
  const until=Date.now()+seconds*1000;
@@ -80,17 +81,16 @@ function startResendCooldown(seconds=60){
 if(resendButton)startResendCooldown(0);
 resendButton?.addEventListener("click",async()=>{
  const email=String(document.getElementById("resendEmail")?.value||form?.elements.namedItem("email")?.value||"").trim().toLowerCase();
- const password=String(document.getElementById("resendPassword")?.value||form?.elements.namedItem("password")?.value||"");
- if(!email||!password){if(statusEl)statusEl.textContent="Isi email dan kata sandi akun, lalu tekan Kirim verifikasi.";return;}
+ const idToken=String((()=>{try{return sessionStorage.getItem(verifyTokenKey)||""}catch{return ""}})());
+ if(!email||!idToken){if(statusEl)statusEl.textContent="Sesi pendaftaran tidak tersedia. Silakan daftar atau masuk kembali terlebih dahulu.";return;}
  resendButton.disabled=true;
  if(statusEl)statusEl.textContent="Meminta tautan verifikasi baru...";
  try{
-  const signed=await firebase("accounts:signInWithPassword",{email,password,returnSecureToken:true});
-  const lookup=await firebase("accounts:lookup",{idToken:signed.idToken});
+  const lookup=await firebase("accounts:lookup",{idToken});
   const user=lookup.users?.[0];
   if(!user)throw new Error("Akun tidak ditemukan. Periksa kembali email dan kata sandi.");
   if(user.emailVerified){if(statusEl)statusEl.textContent="Email ini sudah terverifikasi. Silakan tekan Masuk ke akun.";resendButton.disabled=false;resendButton.textContent="Kirim verifikasi";return;}
-  await firebase("accounts:sendOobCode",{requestType:"VERIFY_EMAIL",idToken:signed.idToken});
+  await firebase("accounts:sendOobCode",{requestType:"VERIFY_EMAIL",idToken});
   startResendCooldown(60);
   if(statusEl)statusEl.textContent="Tautan verifikasi sudah diminta. Tunggu 60 detik sebelum meminta lagi. Periksa Inbox, Spam, dan folder Promosi.";
  }catch(error){if(statusEl)statusEl.textContent=error.message||"Email verifikasi belum dapat dikirim. Periksa email dan kata sandi.";resendButton.disabled=false;resendButton.textContent="Kirim verifikasi"}
@@ -111,6 +111,7 @@ form?.addEventListener("submit",async event=>{
    if(password!==String(values.get("confirm_password")||""))throw new Error("Kata sandi dan ulangannya harus sama.");
    if(statusEl)statusEl.textContent="Membuat akun dan menyiapkan email verifikasi...";
    const created=await firebase("accounts:signUp",{email,password,returnSecureToken:true});
+   try{sessionStorage.setItem(verifyTokenKey,created.idToken)}catch{}
    const panel=document.getElementById("verificationPanel");
    if(panel)panel.hidden=false;
    const resendEmail=document.getElementById("resendEmail");
@@ -157,7 +158,7 @@ form?.addEventListener("submit",async event=>{
   startResendCooldown(0);
   const resendEmail=document.getElementById("resendEmail");
   if(resendEmail)resendEmail.value=email;
-  if(statusEl)statusEl.textContent="Email ini sudah terdaftar. Jika belum diverifikasi, isi kata sandi pada bagian Verifikasi Email lalu tekan Kirim verifikasi.";
+  if(statusEl)statusEl.textContent="Email ini sudah terdaftar. Jika belum diverifikasi, tekan Kirim verifikasi lagi.";
  }else if(statusEl)statusEl.textContent=error.message||"Terjadi kendala. Silakan coba lagi.";
 }
  finally{if(submitButton)submitButton.disabled=false}
