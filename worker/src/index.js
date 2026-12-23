@@ -42,6 +42,8 @@ async function createPersistentSession(sql,user,req){
  const ip=req?.headers.get("CF-Connecting-IP")||"";
  const ipHash=ip?await hashRateLimitKey("session-ip:"+ip):null;
  const rows=await sql`INSERT INTO user_sessions(user_id,refresh_token_hash,device_label,user_agent,ip_hash) VALUES(${user.id},${tokenHash},${userAgent.slice(0,120)||null},${userAgent||null},${ipHash}) RETURNING id`;
+ const eventType="login";
+ await sql`INSERT INTO user_security_events(user_id,event_type,device_label,ip_hash) VALUES(${user.id},${eventType},${userAgent.slice(0,120)||null},${ipHash})`;
  return {id:rows[0].id,refreshToken};
 }
 async function activeSession(sql,payload){
