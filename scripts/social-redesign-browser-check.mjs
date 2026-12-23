@@ -186,7 +186,7 @@ try{
   const chatSendsBeforeRetry=calls.filter(x=>x.path==="/api/conversations/"+conversationId+"/messages"&&x.method==="POST");
   const firstChatPayload=JSON.parse(chatSendsBeforeRetry.at(-1).body||"{}");
   assert(/^[0-9a-f-]{36}$/i.test(firstChatPayload.client_message_id||""),"Pesan chat tidak memiliki ID idempotensi.");
-  await page.locator("#retryMessage").click();
+  await Promise.all([page.waitForResponse(response=>response.url().includes("/api/conversations/"+conversationId+"/messages")&&response.request().method()==="POST"&&response.status()===201),page.locator("#retryMessage").click()]);
   await page.locator("#retryMessage").waitFor({state:"hidden"});
   const chatSends=calls.filter(x=>x.path==="/api/conversations/"+conversationId+"/messages"&&x.method==="POST");
   assert(chatSends.length>=2,"Tombol coba kirim lagi tidak mengulangi pesan.");
