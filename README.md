@@ -14,11 +14,12 @@ Cloudflare D1 dan Cloudflare R2 bukan bagian dari arsitektur proyek ini.
 
 ## Status pengerjaan
 
-**Sumber pengerjaan aktif:** branch `feat/social-purple-redesign`, melalui Pull Request [#3 — KerjaMudah Social Redesign](https://github.com/haryantobagus13-hue/kerjamudah/pull/3).
+**Sumber pengerjaan aktif:** branch `feat/social-purple-redesign`, berbasis hasil merge PR [#3 — KerjaMudah Social Redesign](https://github.com/haryantobagus13-hue/kerjamudah/pull/3) ke `main`.
 
-- PR #3 masih berstatus draft dan belum digabung ke `main`.
-- Commit terakhir yang telah divalidasi otomatis, termasuk smoke test Android emulator: `77d0311cb2baa6c75454a73c3d2cae8494d3f5c5`.
-- Perubahan dan deployment dilakukan pada lingkungan TEST. Workflow deployment hanya menargetkan Worker `kerjamudah-api-test`; produksi tidak menjadi target.
+- PR #3 telah digabung ke `main` melalui squash merge pada 23 Desember 2026.
+- Commit merge: `7f68fe0a3e111816729969f3e24b07a3efee1905`.
+- Perubahan lanjutan dan deployment tetap dibatasi pada lingkungan TEST. Workflow deployment hanya menargetkan Worker `kerjamudah-api-test`; produksi bukan target.
+- Audit otomatis yang pernah lulus adalah bukti pada commit sebelum merge; perubahan setelahnya harus menjalankan ulang pemeriksaan terkait.
 - Branch lama dan PR #2 bukan lagi sumber pengerjaan aktif.
 
 ### Pemeriksaan yang sudah terkonfirmasi
