@@ -1,4 +1,4 @@
-const CACHE = "kerjamudah-preview-v31";
+const CACHE = "kerjamudah-preview-v32";
 const CORE_FILES = [
   "./index.html",
   "./services.html",
@@ -93,7 +93,25 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Cache-first for same-origin static assets. Cache version changes on releases.
+  // Authentication code must be network-first so an old password-login script cannot survive a release.
+  if (/\/(auth|session)\.js$/i.test(url.pathname)) {
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(request, { cache: "no-store" });
+        if (response.ok && response.type === "basic") {
+          const cache = await caches.open(CACHE);
+          await cache.put(request, response.clone());
+        }
+        return response;
+      } catch {
+        const cached = await caches.match(request, { ignoreSearch: true });
+        return cached || new Response("Layanan autentikasi belum tersedia. Periksa koneksi lalu muat ulang.", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+      }
+    })());
+    return;
+  }
+
+  // Cache-first for other same-origin static assets. Cache version changes on releases.
   event.respondWith((async () => {
     const cached = await caches.match(request, { ignoreSearch: true });
     if (cached) return cached;
