@@ -306,3 +306,15 @@ body.profile-page .order-panel{padding:17px!important}
  .profile-social-stats{gap:2px!important}
  .profile-social-stats a{padding:7px 2px!important}
 }
+
+/* Chat: visible entry point for starting a new conversation */
+.conversation-list-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.conversation-list-heading h2{margin:0;font-size:18px;color:#302744}
+.conversation-list-heading button,.new-chat-person>button{border:0;border-radius:999px;background:#6842c7;color:#fff;padding:9px 13px;font-size:12px;font-weight:800;white-space:nowrap}
+.new-conversation-panel{padding:12px;margin:0 0 12px;background:#f8f6fc;border:1px solid #eeeaf5;border-radius:14px}
+.new-conversation-panel[hidden]{display:none!important}
+.new-conversation-panel .social-search{margin-bottom:8px}
+.new-chat-person{display:flex;align-items:center;gap:10px;padding:10px!important;margin:6px 0}
+.new-chat-person .conversation-main{flex:1;min-width:0}
+.new-chat-person .conversation-main b,.new-chat-person .conversation-main small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:760px){.conversation-list-heading h2{font-size:16px}.conversation-list-heading button,.new-chat-person>button{font-size:11px;padding:9px 10px}}
