@@ -8,7 +8,7 @@ assert(health.data.environment==="test","Refusing to test a non-TEST API environ
 assert(health.r.headers.get("access-control-allow-origin")===origin,"TEST API CORS does not allow the social redesign preview.");
 console.log("PASS isolated TEST API health and preview CORS.");
 const feed=await request("/api/feed?post_type=info");
-assert(feed.r.ok&&feed.data?.ok===true&&Array.isArray(feed.data.data),"Information feed endpoint failed.");
+assert(feed.r.ok&&feed.data?.ok===true&&Array.isArray(feed.data.data),"Information feed endpoint failed: HTTP "+feed.r.status+" "+JSON.stringify(feed.data));
 console.log("PASS information feed endpoint.");
 const email=process.env.ADMIN_TEST_EMAIL,password=process.env.ADMIN_TEST_PASSWORD;
 if(email&&password){
