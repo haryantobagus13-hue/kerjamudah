@@ -115,6 +115,7 @@ jobs:
               "android.permission.ACCESS_COARSE_LOCATION",
               "android.permission.ACCESS_FINE_LOCATION",
               "android.permission.CAMERA",
+              "android.permission.POST_NOTIFICATIONS",
           }
           if not required.issubset(permissions):
               raise SystemExit("Foreground GPS permissions are missing from the Android manifest")
@@ -214,7 +215,8 @@ jobs:
           "$AAPT" dump badging "$APK" | grep -F "package: name='id.kerjamudah.app'"
           "$AAPT" dump permissions "$APK" | grep -F "android.permission.ACCESS_COARSE_LOCATION"
           "$AAPT" dump permissions "$APK" | grep -F "android.permission.ACCESS_FINE_LOCATION"
-          "$AAPT" dump permissions "$APK" | grep -F "android.permission.CAMERA"\n          "$AAPT" dump permissions "$APK" | grep -F "android.permission.POST_NOTIFICATIONS"
+          "$AAPT" dump permissions "$APK" | grep -F "android.permission.CAMERA"
+          "$AAPT" dump permissions "$APK" | grep -F "android.permission.POST_NOTIFICATIONS"
 
       - name: Enable KVM when available
         run: |
