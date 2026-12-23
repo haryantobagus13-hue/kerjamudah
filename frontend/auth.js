@@ -97,13 +97,13 @@ form?.addEventListener("submit",async event=>{
    if(password!==String(values.get("confirm_password")||""))throw new Error("Kata sandi dan ulangannya harus sama.");
    if(statusEl)statusEl.textContent="Membuat akun dan menyiapkan email verifikasi...";
    const created=await firebase("accounts:signUp",{email,password,returnSecureToken:true});
-   await firebase("accounts:sendOobCode",{requestType:"VERIFY_EMAIL",idToken:created.idToken});
-   const draft={full_name:String(values.get("full_name")||"").trim(),email,phone:String(values.get("phone")||"").trim()};
-   localStorage.setItem(draftKey,JSON.stringify(draft));
    const panel=document.getElementById("verificationPanel");
    if(panel)panel.hidden=false;
    const resendEmail=document.getElementById("resendEmail");
    if(resendEmail)resendEmail.value=email;
+   await firebase("accounts:sendOobCode",{requestType:"VERIFY_EMAIL",idToken:created.idToken});
+   const draft={full_name:String(values.get("full_name")||"").trim(),email,phone:String(values.get("phone")||"").trim()};
+   localStorage.setItem(draftKey,JSON.stringify(draft));
    if(statusEl)statusEl.textContent="Email verifikasi sudah dikirim. Buka tautan di email, lalu masuk kembali ke KerjaMudah. Jika belum masuk, isi kata sandi pada bagian Verifikasi Email dan tekan Kirim verifikasi.";
    form.reset();
    return;
