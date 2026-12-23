@@ -12,6 +12,18 @@
 <main class="wrap">
   <section class="intro"><p class="eyebrow">AKUN KERJAMUDAH</p><h1>Profil Saya</h1><p>Lengkapi sedikit demi sedikit. Pendidikan dan pengalaman boleh dikosongkan.</p><a id="viewPublicProfile" href="#" hidden>Lihat profil publik</a></section>
   <section class="profile-social-stats" id="profileSocialStats" aria-label="Jaringan sosial"><a id="profileFriendsLink" href="#"><b id="profileFriendsCount">0</b><span>Teman</span></a><a id="profileFollowersLink" href="#"><b id="profileFollowersCount">0</b><span>Pengikut</span></a><a id="profileFollowingLink" href="#"><b id="profileFollowingCount">0</b><span>Mengikuti</span></a></section><section class="panel friend-request-shortcut"><div><strong>Permintaan pertemanan</strong><p id="friendRequestHint">Kelola permintaan yang masuk dan terkirim.</p></div><a id="friendRequestsLink" href="./friend-requests.html?type=incoming">Lihat permintaan</a></section><section class="panel friend-request-shortcut"><div><strong>Privasi dan keamanan</strong><p>Kelola akun yang kamu blokir.</p></div><a href="./blocked-users.html">Pengguna diblokir</a></section>
+  <section class="panel order-panel" id="verificationPanel">
+    <p class="eyebrow">KEPERCAYAAN AKUN</p><h2>Verifikasi akun</h2>
+    <p>Ajukan pemeriksaan manual agar profilmu dapat menampilkan tanda terverifikasi setelah disetujui admin. Jangan tulis NIK atau nomor dokumen pribadi di kolom catatan.</p>
+    <p id="verificationState" role="status" aria-live="polite">Memeriksa status verifikasi...</p>
+    <form id="verificationForm">
+      <label>Jenis verifikasi<select name="verification_type" required><option value="personal">Identitas pribadi</option><option value="business">Usaha / penyedia jasa</option></select></label>
+      <label>Nama lengkap sesuai identitas / nama usaha<input name="legal_name" required minlength="3" maxlength="160" autocomplete="name"></label>
+      <label>Informasi pendukung (opsional)<textarea name="note" rows="3" maxlength="1500" placeholder="Jelaskan pekerjaan, usaha, atau informasi yang membantu admin memeriksa akunmu."></textarea></label>
+      <button type="submit" id="verificationSubmit" class="review-submit">Ajukan verifikasi</button>
+    </form>
+    <small>Admin dapat menghubungimu melalui pesan untuk pemeriksaan lanjutan. Tanda verifikasi hanya aktif setelah disetujui.</small>
+  </section>
   <section class="panel">
     <div class="avatar-row">
       <div class="avatar" id="avatarPreview" aria-label="Pratinjau foto profil">KM</div>
