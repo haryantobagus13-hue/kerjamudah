@@ -27,12 +27,17 @@ async function googleLogin(){
   saveSession(result);
  }catch(error){
   const code=String(error.code||error.message||"");
-  if(statusEl)statusEl.textContent=code.includes("auth/unauthorized-domain")?"Domain KerjaMudah belum diizinkan di Firebase Authentication.":code.includes("auth/operation-not-allowed")?"Login Google belum diaktifkan pada Firebase Authentication.":(error.message||"Login Google belum berhasil. Silakan coba lagi.");
+  let message="Login Google belum berhasil. Periksa koneksi internet lalu coba lagi.";
+  if(code.includes("auth/unauthorized-domain"))message="Domain KerjaMudah belum diizinkan di Firebase Authentication.";
+  else if(code.includes("auth/operation-not-allowed"))message="Login Google belum diaktifkan pada Firebase Authentication.";
+  else if(code.includes("auth/popup-closed-by-user"))message="Proses login Google dibatalkan. Silakan coba lagi.";
+  else if(code.includes("auth/popup-blocked"))message="Pop-up login Google diblokir browser. Izinkan pop-up lalu coba lagi.";
+  else if(code.includes("auth/network-request-failed"))message="Koneksi internet terputus. Periksa jaringan lalu coba lagi.";
+  if(statusEl)statusEl.textContent=message;
  }finally{if(button)button.disabled=false;}
 }
 document.getElementById("googleLogin")?.addEventListener("click",googleLogin);
 
-const apiError=async response=>{const data=await response.json().catch(()=>({}));return data.error?.message||data.message||"Permintaan belum berhasil.";};
 async function firebase(path,body){
  const response=await fetch("https://identitytoolkit.googleapis.com/v1/"+path+"?key="+FIREBASE_API_KEY,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
  const data=await response.json().catch(()=>({}));
