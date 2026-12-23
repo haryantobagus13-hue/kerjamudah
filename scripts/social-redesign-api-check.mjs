@@ -19,6 +19,10 @@ if(firstFeedPage.data.data.length){
  assert(!nextFeedPage.data.data.some(row=>row.id===last.id),"Feed cursor repeated the last post from the previous page.");
 }
 console.log("PASS feed cursor pagination.");
+const feedLoadStarted=Date.now();
+const concurrentFeed=await Promise.all(Array.from({length:8},()=>request("/api/feed?limit=10")));
+assert(concurrentFeed.every(item=>item.r.ok&&item.data?.ok&&Array.isArray(item.data.data)),"Concurrent feed smoke test failed.");
+console.log("PASS 8 concurrent feed requests in "+(Date.now()-feedLoadStarted)+" ms.");
 const jobCategories=await request("/api/job-categories");
 const jobs=await request("/api/jobs");
 const serviceCategories=await request("/api/categories");
@@ -41,6 +45,10 @@ if(email&&password){
  const profile=await request("/api/profile",{headers:auth});
  assert(profile.r.ok&&profile.data?.ok&&profile.data.data?.id,"Authenticated TEST profile endpoint failed.");
  const id=profile.data.data.id;
+ const chatLoadStarted=Date.now();
+ const concurrentChats=await Promise.all(Array.from({length:8},()=>request("/api/conversations",{headers:auth})));
+ assert(concurrentChats.every(item=>item.r.ok&&item.data?.ok&&Array.isArray(item.data.data)),"Concurrent conversation-list smoke test failed.");
+ console.log("PASS 8 concurrent conversation-list requests in "+(Date.now()-chatLoadStarted)+" ms.");
  assert(Number.isInteger(profile.data.data.friend_count),"Profile API must return the total friend count.");
  assert(Number.isInteger(profile.data.data.incoming_friend_requests_count),"Profile API must return the incoming friend request count.");
  const followers=await request("/api/users/"+id+"/followers",{headers:auth});
