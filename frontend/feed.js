@@ -12,7 +12,8 @@ async function uploadPostMedia(file){
  const image=file.type.startsWith("image/");
  const max=image?5*1024*1024:20*1024*1024;
  if(file.size>max)throw new Error(image?"Foto maksimal 5 MB.":"Video maksimal 20 MB.");
- const r=await fetch(API_BASE+"/api/feed/media",{method:"POST",headers:{authorization:"Bearer "+token(),"content-type":file.type},body:file});
+ const options={method:"POST",headers:{authorization:"Bearer "+token(),"content-type":file.type,"x-upload-id":crypto.randomUUID()},body:file};
+ const r=await (window.KM_UPLOAD?window.KM_UPLOAD(API_BASE+"/api/feed/media",options):fetch(API_BASE+"/api/feed/media",options));
  const j=await r.json().catch(()=>null);
  if(!r.ok||!j?.ok)throw new Error(j?.message||"Media gagal diunggah.");
  return j.data;
