@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#6841c8"><title>Profil — KerjaMudah</title>
+<link rel="stylesheet" href="./social.css"><link rel="stylesheet" href="./social-redesign.css?v=3">
+<link rel="stylesheet" href="./profile-page.css?v=1">
+</head>
+<body class="social-page my-profile-page">
+<header class="social-header"><a class="social-brand" href="./index.html">Kerja<b>Mudah</b></a><a class="profile-settings-link" href="./account-settings.html" aria-label="Pengaturan akun">⚙</a></header>
+<main class="my-profile-wrap">
+<section class="my-profile-card">
+ <div class="my-cover"><span>KerjaMudah</span></div>
+ <div class="my-identity">
+  <div id="myAvatar" class="my-avatar">KM</div>
+  <div class="my-identity-copy"><h1 id="myName">Profil saya</h1><p id="myUsername"></p><p id="myBio" class="my-bio"></p></div>
+  <a class="edit-profile-button" href="./account-settings.html">Edit Profil</a>
+ </div>
+ <div class="my-stats">
+  <a id="myFriendsLink" href="#"><b id="myFriends">0</b><span>Teman</span></a>
+  <a id="myFollowersLink" href="#"><b id="myFollowers">0</b><span>Pengikut</span></a>
+  <a id="myFollowingLink" href="#"><b id="myFollowing">0</b><span>Mengikuti</span></a>
+ </div>
+ <div class="my-profile-tabs"><button class="active" data-tab="posts">Postingan</button><button data-tab="about">Tentang</button><a href="./account-settings.html">Pengaturan</a></div>
+</section>
+<section id="myPostsTab" class="my-profile-content"><div class="my-section-heading"><h2>Postingan saya</h2><a href="./index.html">Buat postingan</a></div><div id="myProfilePosts" class="my-profile-posts"><p class="my-loading">Memuat postingan...</p></div></section>
+<section id="myAboutTab" class="my-profile-content" hidden><h2>Tentang saya</h2><div id="myAboutContent" class="my-about-content"></div></section>
+<p id="myProfileStatus" class="my-profile-status" role="status"></p>
+</main>
+<nav class="social-nav" aria-label="Navigasi utama"><a href="./index.html"><span>⌂</span>Beranda</a><a href="./explore.html"><span>⌕</span>Jelajahi</a><a href="./chat.html"><span>▤</span>Pesan</a><a class="active" href="./profile.html"><span>◉</span>Profil</a></nav>
+<script src="./session.js"></script><script src="./profile-page.js?v=1"></script><script src="./network-status.js"></script>
+</body></html>

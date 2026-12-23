@@ -1,0 +1,13 @@
+{
+  "appId": "id.kerjamudah.app",
+  "appName": "KerjaMudah",
+  "webDir": "frontend",
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "native"
+    }
+  }
+}
