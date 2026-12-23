@@ -17,7 +17,7 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
       EXISTS(SELECT 1 FROM user_follows f WHERE f.follower_id=${user.sub} AND f.followed_id=u.id) AS is_following
       FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id
       WHERE u.is_active=true AND u.id<>${user.sub}
-        AND (u.full_name ILIKE ${"%"+q+"%"} OR u.username ILIKE ${"%"+q+"%"})
+        AND (u.full_name ILIKE ${"%"+q+"%"} OR u.username ILIKE ${"%"+q+"%"} OR (COALESCE(p.public_skills,false)=true AND EXISTS(SELECT 1 FROM unnest(p.skills) AS skill(value) WHERE skill.value ILIKE ${"%"+q+"%"})))
       ORDER BY CASE WHEN lower(u.username)=lower(${q}) THEN 0 WHEN lower(u.full_name)=lower(${q}) THEN 1 ELSE 2 END,u.full_name
       LIMIT 40`;
     const data=await Promise.all(rows.map(async r=>({...r,avatar_url:await avatarReadUrl(env,r.avatar_url)})));
