@@ -113,7 +113,7 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     let b;try{b=await readJson(req)}catch{return fail("Format permintaan tidak valid.");}
     const key=String(b.media_key||"");
     if(!key.startsWith("feed-media/"+user.sub+"/")||key.includes(".."))return fail("Media tidak valid.",403);
-    const used=await sql`SELECT id FROM feed_posts WHERE owner_id=${user.sub} AND media_url=${key} LIMIT 1`;
+    const used=await sql`SELECT id FROM feed_posts WHERE owner_id=${user.sub} AND media_url=${key} AND status='published' UNION ALL SELECT id FROM feed_post_drafts WHERE owner_id=${user.sub} AND media_key=${key} LIMIT 1`;
     if(used.length)return fail("Media sudah digunakan oleh postingan.",409);
     await storageDelete(env,key);try{await storageDelete(env,key+".thumb.jpg")}catch{}return json({ok:true});
   }
