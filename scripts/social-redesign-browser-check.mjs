@@ -19,7 +19,7 @@ function assert(ok,msg){if(!ok)throw new Error(msg)}
 assert(profileResponse.ok&&profileHtml.includes('id="verificationForm"'),"Formulir verifikasi akun tidak tampil di Profil.");
 assert(adminResponse.ok&&adminHtml.includes('id="adminVerifications"'),"Antrean verifikasi akun tidak tampil di panel admin.");
 assert(adminHtml.includes('id="adminDeletions"'),"Antrean penghapusan akun tidak tampil di panel admin.");
-let draftRows=[];\nfunction json(data,status=200){return {status,contentType:"application/json",headers:{"access-control-allow-origin":base,"access-control-allow-headers":"authorization,content-type","access-control-allow-methods":"GET,POST,PUT,PATCH,DELETE,OPTIONS"},body:JSON.stringify({ok:true,data})}}
+let draftRows=[];\nfunction json(data,status=200){return {status,contentType:"application/json",headers:{"access-control-allow-origin":base,"access-control-allow-headers":"authorization,content-type,x-upload-id","access-control-allow-methods":"GET,POST,PUT,PATCH,DELETE,OPTIONS"},body:JSON.stringify({ok:true,data})}}
 function feedRows(url){const p=new URL(url).searchParams;let rows=[...posts];if(p.get("post_type"))rows=rows.filter(x=>x.post_kind===p.get("post_type"));if(p.get("type"))rows=rows.filter(x=>x.category===p.get("type")||(p.get("type")==="skill"&&x.post_kind==="skill"));if(p.get("city"))rows=rows.filter(x=>(x.city||"").toLowerCase().includes(p.get("city").toLowerCase()));return rows}
 page.on("pageerror",e=>errors.push(e.message));
 await page.addInitScript(()=>{window.alert=()=>{};window.confirm=()=>true;window.prompt=(message)=>{const m=String(message||"").toLowerCase();if(m.includes("angka")||m.includes("alasan"))return "1";if(m.includes("posting"))return "Isi postingan diperbarui";return "Keterangan uji otomatis";};});
@@ -37,7 +37,7 @@ await page.route(apiBase+"/**",async route=>{
  if(path.startsWith("/api/feed/posts/")&&path.endsWith("/save")&&(method==="POST"||method==="DELETE"))return route.fulfill(json({saved:method==="POST"}));
  if(path==="/api/account/deletion-request"&&method==="GET")return route.fulfill(json(null));
  if(path==="/api/account/export"&&method==="GET")return route.fulfill(json({account:me,profile:{},posts:[],drafts:[],saved_posts:[],notifications:[],conversations:[],messages:[]}));
- if(path==="/api/admin/account-deletions?status=pending"&&method==="GET")return route.fulfill(json([]));
+ if(path==="/api/admin/account-deletions"&&method==="GET")return route.fulfill(json([]));
  if(path==="/api/feed/posts"&&method==="POST")return route.fulfill(json({id:"55555555-5555-4555-8555-555555555555",...JSON.parse(req.postData()||"{}")},201));
  if(path==="/api/post-notifications"&&method==="GET")return route.fulfill(json([]));
  if(path==="/api/conversations"&&method==="GET")return route.fulfill(json([{id:conversationId,other_user_id:ownerId,other_user_name:"Pemilik Lowongan",username:"pemilik-lowongan",avatar_url:null,last_message:"Halo",last_message_at:new Date().toISOString(),unread_count:0}]));
