@@ -47,6 +47,7 @@ async function createPersistentSession(sql,user,req){
 async function activeSession(sql,payload){
  if(!payload.sid)return true;
  const rows=await sql`SELECT id FROM user_sessions WHERE id=${payload.sid} AND user_id=${payload.sub} AND revoked_at IS NULL LIMIT 1`;
+ if(rows.length)await sql`UPDATE user_sessions SET last_used_at=now() WHERE id=${payload.sid}`;
  return rows.length>0;
 }
 async function consumeLoginAttempt(sql,keyHash,limit){
