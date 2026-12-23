@@ -14,6 +14,11 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
       CASE WHEN p.public_skills THEN p.skills ELSE ARRAY[]::text[] END AS skills,
       (SELECT COUNT(*)::int FROM user_follows f WHERE f.followed_id=u.id) AS followers_count,
       (SELECT COUNT(*)::int FROM user_follows f WHERE f.follower_id=u.id) AS following_count,
+      (SELECT COUNT(*)::int FROM user_friendships fr WHERE fr.user_low_id=LEAST(u.id,${user.sub}) AND fr.user_high_id=GREATEST(u.id,${user.sub})) AS friend_count,
+      CASE WHEN EXISTS(SELECT 1 FROM user_friendships fr WHERE fr.user_low_id=LEAST(u.id,${user.sub}) AND fr.user_high_id=GREATEST(u.id,${user.sub})) THEN 'friends'
+        WHEN EXISTS(SELECT 1 FROM friend_requests fr WHERE fr.requester_id=${user.sub} AND fr.recipient_id=u.id AND fr.status='pending') THEN 'outgoing_pending'
+        WHEN EXISTS(SELECT 1 FROM friend_requests fr WHERE fr.requester_id=u.id AND fr.recipient_id=${user.sub} AND fr.status='pending') THEN 'incoming_pending'
+        ELSE 'none' END AS friend_status,
       EXISTS(SELECT 1 FROM user_follows f WHERE f.follower_id=${user.sub} AND f.followed_id=u.id) AS is_following
       FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id
       WHERE u.is_active=true AND u.id<>${user.sub}
@@ -42,6 +47,86 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
     const exists=await sql`SELECT id FROM users WHERE id=${target} AND is_active=true LIMIT 1`;
     if(!exists.length)return fail("Pengguna tidak ditemukan.",404);
     const rows=kind==="followers"?await sql`SELECT u.id,u.username,u.full_name,p.avatar_url,CASE WHEN p.public_bio THEN p.bio ELSE NULL END AS bio,EXISTS(SELECT 1 FROM user_follows mine WHERE mine.follower_id=${user.sub} AND mine.followed_id=u.id) AS is_following FROM user_follows f JOIN users u ON u.id=f.follower_id LEFT JOIN user_profiles p ON p.user_id=u.id WHERE f.followed_id=${target} ORDER BY f.created_at DESC LIMIT 200`:await sql`SELECT u.id,u.username,u.full_name,p.avatar_url,CASE WHEN p.public_bio THEN p.bio ELSE NULL END AS bio,EXISTS(SELECT 1 FROM user_follows mine WHERE mine.follower_id=${user.sub} AND mine.followed_id=u.id) AS is_following FROM user_follows f JOIN users u ON u.id=f.followed_id LEFT JOIN user_profiles p ON p.user_id=u.id WHERE f.follower_id=${target} ORDER BY f.created_at DESC LIMIT 200`;
+    return json({ok:true,data:await Promise.all(rows.map(async r=>({...r,avatar_url:await avatarReadUrl(env,r.avatar_url)})))});
+  }
+  // Facebook-style friend requests are separate from one-way follows.
+  const friendRequestTarget=path.match(/^\/api\/users\/([0-9a-f-]{36})\/friend-request$/i);
+  if(friendRequestTarget&&req.method==="POST"){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    const target=friendRequestTarget[1];if(!uuid.test(target)||target===user.sub)return fail("Pengguna tidak valid.",400);
+    const exists=await sql`SELECT id,full_name FROM users WHERE id=${target} AND is_active=true LIMIT 1`;
+    if(!exists.length)return fail("Pengguna tidak ditemukan.",404);
+    const low=target<user.sub?target:user.sub,high=target<user.sub?user.sub:target;
+    const friendship=await sql`SELECT 1 FROM user_friendships WHERE user_low_id=${low} AND user_high_id=${high} LIMIT 1`;
+    if(friendship.length)return json({ok:true,data:{status:"friends"}});
+    const prior=await sql`SELECT id,requester_id,recipient_id,status FROM friend_requests WHERE user_low_id=${low} AND user_high_id=${high} LIMIT 1`;
+    if(prior[0]?.status==="pending"){
+      if(prior[0].requester_id===target&&prior[0].recipient_id===user.sub){
+        await sql`INSERT INTO user_friendships(user_low_id,user_high_id) VALUES(${low},${high}) ON CONFLICT DO NOTHING`;
+        await sql`UPDATE friend_requests SET status='accepted',updated_at=now() WHERE id=${prior[0].id}`;
+        await sql`INSERT INTO notifications(user_id,type,title,body,reference_type,reference_id) VALUES(${target},'friend_accepted','Permintaan teman diterima',${"Permintaan pertemanan dari "+(user.full_name||"pengguna")+" diterima."},'friend_request',${prior[0].id})`;
+        return json({ok:true,data:{status:"friends"}});
+      }
+      return json({ok:true,data:{status:"outgoing_pending",request_id:prior[0].id}});
+    }
+    const request=prior.length
+      ? await sql`UPDATE friend_requests SET requester_id=${user.sub},recipient_id=${target},status='pending',created_at=now(),updated_at=now() WHERE id=${prior[0].id} AND status IN ('declined','cancelled') RETURNING id`
+      : await sql`INSERT INTO friend_requests(user_low_id,user_high_id,requester_id,recipient_id) VALUES(${low},${high},${user.sub},${target}) ON CONFLICT(user_low_id,user_high_id) DO NOTHING RETURNING id`;
+    if(!request.length)return fail("Permintaan pertemanan sedang diproses. Muat ulang profil.",409);
+    const actor=await sql`SELECT full_name FROM users WHERE id=${user.sub} LIMIT 1`;
+    await sql`INSERT INTO notifications(user_id,type,title,body,reference_type,reference_id) VALUES(${target},'friend_request','Permintaan pertemanan baru',${(actor[0]?.full_name||"Seseorang")+" ingin berteman denganmu."},'friend_request',${request[0].id})`;
+    return json({ok:true,data:{status:"outgoing_pending",request_id:request[0].id}},201);
+  }
+  if(path==="/api/friend-requests"&&req.method==="GET"){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    const kind=url.searchParams.get("type")==="outgoing"?"outgoing":"incoming";
+    const rows=kind==="incoming"
+      ? await sql`SELECT fr.id AS request_id,fr.created_at,u.id,u.username,u.full_name,p.avatar_url,CASE WHEN p.public_bio THEN p.bio ELSE NULL END AS bio FROM friend_requests fr JOIN users u ON u.id=fr.requester_id LEFT JOIN user_profiles p ON p.user_id=u.id WHERE fr.recipient_id=${user.sub} AND fr.status='pending' ORDER BY fr.created_at DESC LIMIT 200`
+      : await sql`SELECT fr.id AS request_id,fr.created_at,u.id,u.username,u.full_name,p.avatar_url,CASE WHEN p.public_bio THEN p.bio ELSE NULL END AS bio FROM friend_requests fr JOIN users u ON u.id=fr.recipient_id LEFT JOIN user_profiles p ON p.user_id=u.id WHERE fr.requester_id=${user.sub} AND fr.status='pending' ORDER BY fr.created_at DESC LIMIT 200`;
+    return json({ok:true,data:await Promise.all(rows.map(async r=>({...r,avatar_url:await avatarReadUrl(env,r.avatar_url)})))});
+  }
+  const friendRequestAction=path.match(/^\/api\/friend-requests\/([0-9a-f-]{36})\/(accept|decline)$/i);
+  if(friendRequestAction&&req.method==="POST"){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    const request=await sql`SELECT id,user_low_id,user_high_id,requester_id,recipient_id FROM friend_requests WHERE id=${friendRequestAction[1]} AND status='pending' LIMIT 1`;
+    if(!request.length)return fail("Permintaan tidak ditemukan atau sudah diproses.",404);
+    const r=request[0];
+    if(friendRequestAction[2]==="accept"){
+      if(r.recipient_id!==user.sub)return fail("Hanya penerima yang dapat menerima permintaan ini.",403);
+      await sql`INSERT INTO user_friendships(user_low_id,user_high_id) VALUES(${r.user_low_id},${r.user_high_id}) ON CONFLICT DO NOTHING`;
+      await sql`UPDATE friend_requests SET status='accepted',updated_at=now() WHERE id=${r.id} AND status='pending'`;
+      const actor=await sql`SELECT full_name FROM users WHERE id=${user.sub} LIMIT 1`;
+      await sql`INSERT INTO notifications(user_id,type,title,body,reference_type,reference_id) VALUES(${r.requester_id},'friend_accepted','Permintaan teman diterima',${(actor[0]?.full_name||"Pengguna")+" menerima permintaan pertemananmu."},'friend_request',${r.id})`;
+      return json({ok:true,data:{status:"friends"}});
+    }
+    if(r.recipient_id!==user.sub)return fail("Hanya penerima yang dapat menolak permintaan ini.",403);
+    await sql`UPDATE friend_requests SET status='declined',updated_at=now() WHERE id=${r.id} AND status='pending'`;
+    return json({ok:true,data:{status:"declined"}});
+  }
+  const cancelFriendRequest=path.match(/^\/api\/friend-requests\/([0-9a-f-]{36})$/i);
+  if(cancelFriendRequest&&req.method==="DELETE"){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    const rows=await sql`UPDATE friend_requests SET status='cancelled',updated_at=now() WHERE id=${cancelFriendRequest[1]} AND requester_id=${user.sub} AND status='pending' RETURNING id`;
+    if(!rows.length)return fail("Permintaan tidak ditemukan atau tidak dapat dibatalkan.",404);
+    return json({ok:true,data:{cancelled:true}});
+  }
+  const friendRemove=path.match(/^\/api\/users\/([0-9a-f-]{36})\/friend$/i);
+  if(friendRemove&&req.method==="DELETE"){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    const target=friendRemove[1];if(!uuid.test(target)||target===user.sub)return fail("Pengguna tidak valid.",400);
+    const low=target<user.sub?target:user.sub,high=target<user.sub?user.sub:target;
+    const removed=await sql`DELETE FROM user_friendships WHERE user_low_id=${low} AND user_high_id=${high} RETURNING user_low_id`;
+    if(!removed.length)return fail("Pertemanan tidak ditemukan.",404);
+    await sql`UPDATE friend_requests SET status='cancelled',updated_at=now() WHERE user_low_id=${low} AND user_high_id=${high} AND status='accepted'`;
+    return json({ok:true,data:{removed:true}});
+  }
+  const friendList=path.match(/^\/api\/users\/([0-9a-f-]{36})\/friends$/i);
+  if(friendList&&req.method==="GET"){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    const target=friendList[1];if(!uuid.test(target))return fail("Pengguna tidak ditemukan.",404);
+    const exists=await sql`SELECT id FROM users WHERE id=${target} AND is_active=true LIMIT 1`;
+    if(!exists.length)return fail("Pengguna tidak ditemukan.",404);
+    const rows=await sql`SELECT u.id,u.username,u.full_name,p.avatar_url,CASE WHEN p.public_bio THEN p.bio ELSE NULL END AS bio,EXISTS(SELECT 1 FROM user_follows mine WHERE mine.follower_id=${user.sub} AND mine.followed_id=u.id) AS is_following FROM user_friendships fr JOIN users u ON u.id=CASE WHEN fr.user_low_id=${target} THEN fr.user_high_id ELSE fr.user_low_id END LEFT JOIN user_profiles p ON p.user_id=u.id WHERE (fr.user_low_id=${target} OR fr.user_high_id=${target}) AND u.is_active=true ORDER BY fr.created_at DESC LIMIT 200`;
     return json({ok:true,data:await Promise.all(rows.map(async r=>({...r,avatar_url:await avatarReadUrl(env,r.avatar_url)})))});
   }
   if(path==="/api/users/search-history"&&req.method==="GET"){
@@ -75,6 +160,12 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
       COALESCE(p.public_posts,false) AS public_posts,
       (SELECT COUNT(*)::int FROM user_follows f WHERE f.followed_id=u.id) AS followers_count,
       (SELECT COUNT(*)::int FROM user_follows f WHERE f.follower_id=u.id) AS following_count,
+      (SELECT COUNT(*)::int FROM user_friendships fr WHERE fr.user_low_id=LEAST(u.id,${viewer?.sub||"00000000-0000-0000-0000-000000000000"}::uuid) AND fr.user_high_id=GREATEST(u.id,${viewer?.sub||"00000000-0000-0000-0000-000000000000"}::uuid)) AS friend_count,
+      CASE WHEN ${viewer?.sub||null} IS NULL THEN 'none'
+        WHEN EXISTS(SELECT 1 FROM user_friendships fr WHERE fr.user_low_id=LEAST(u.id,${viewer?.sub||"00000000-0000-0000-0000-000000000000"}::uuid) AND fr.user_high_id=GREATEST(u.id,${viewer?.sub||"00000000-0000-0000-0000-000000000000"}::uuid)) THEN 'friends'
+        WHEN EXISTS(SELECT 1 FROM friend_requests fr WHERE fr.requester_id=${viewer?.sub||null} AND fr.recipient_id=u.id AND fr.status='pending') THEN 'outgoing_pending'
+        WHEN EXISTS(SELECT 1 FROM friend_requests fr WHERE fr.requester_id=u.id AND fr.recipient_id=${viewer?.sub||null} AND fr.status='pending') THEN 'incoming_pending'
+        ELSE 'none' END AS friend_status,
       EXISTS(SELECT 1 FROM user_follows f WHERE f.follower_id=${viewer?.sub||null} AND f.followed_id=u.id) AS is_following
       FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id
       WHERE u.id=${target} AND u.is_active=true LIMIT 1`;
