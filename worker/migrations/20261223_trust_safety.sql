@@ -26,7 +26,7 @@ CREATE INDEX IF NOT EXISTS user_reports_reporter_created_idx ON public.user_repo
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'kerjamudah_worker_test') THEN
-    GRANT SELECT, INSERT, DELETE ON public.user_blocks TO kerjamudah_worker_test;
-    GRANT SELECT, INSERT, UPDATE ON public.user_reports TO kerjamudah_worker_test;
+    EXECUTE 'GRANT SELECT, INSERT, DELETE ON public.user_blocks TO kerjamudah_worker_test';
+    EXECUTE 'GRANT SELECT, INSERT, UPDATE ON public.user_reports TO kerjamudah_worker_test';
   END IF;
 END $$;
