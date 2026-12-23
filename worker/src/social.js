@@ -34,7 +34,6 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
     const reason=["spam","scam","harassment","fake_account","inappropriate","other"].includes(body.reason)?body.reason:"";
     const details=String(body.details||"").trim().slice(0,1500);
     if(!reason)return fail("Pilih alasan laporan yang tersedia.");
-    if(await isBlocked(user.sub,target))return fail("Laporan tidak dapat dikirim untuk akun yang sedang diblokir.",409);
     const exists=await sql`SELECT id FROM users WHERE id=${target} AND is_active=true LIMIT 1`;
     if(!exists.length)return fail("Pengguna tidak ditemukan.",404);
     const rows=await sql`INSERT INTO user_reports(reporter_id,reported_user_id,reason,details,reference_url) VALUES(${user.sub},${target},${reason},${details},${String(body.reference_url||"").slice(0,500)||null}) RETURNING id,status,created_at`;
@@ -153,7 +152,7 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
     if(!uuid.test(target))return fail("Pengguna tidak ditemukan.",404);
     const exists=await sql`SELECT id FROM users WHERE id=${target} AND is_active=true LIMIT 1`;
     if(!exists.length)return fail("Pengguna tidak ditemukan.",404);
-    const rows=kind==="followers"?await sql`SELECT u.id,u.username,u.full_name,p.avatar_url,CASE WHEN p.public_bio THEN p.bio ELSE NULL END AS bio,EXISTS(SELECT 1 FROM user_follows mine WHERE mine.follower_id=${user.sub} AND mine.followed_id=u.id) AS is_following FROM user_follows f JOIN users u ON u.id=f.follower_id LEFT JOIN user_profiles p ON p.user_id=u.id WHERE f.followed_id=${target} ORDER BY f.created_at DESC LIMIT 200`:await sql`SELECT u.id,u.username,u.full_name,p.avatar_url,CASE WHEN p.public_bio THEN p.bio ELSE NULL END AS bio,EXISTS(SELECT 1 FROM user_follows mine WHERE mine.follower_id=${user.sub} AND mine.followed_id=u.id) AS is_following FROM user_follows f JOIN users u ON u.id=f.followed_id LEFT JOIN user_profiles p ON p.user_id=u.id WHERE f.follower_id=${target} ORDER BY f.created_at DESC LIMIT 200`;
+    const rows=kind==="followers"?await sql`SELECT u.id,u.username,u.full_name,p.avatar_url,CASE WHEN p.public_bio THEN p.bio ELSE NULL END AS bio,EXISTS(SELECT 1 FROM user_follows mine WHERE mine.follower_id=${user.sub} AND mine.followed_id=u.id) AS is_following FROM user_follows f JOIN users u ON u.id=f.follower_id LEFT JOIN user_profiles p ON p.user_id=u.id WHERE f.followed_id=${target} AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_id=${user.sub} AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=${user.sub})) ORDER BY f.created_at DESC LIMIT 200`:await sql`SELECT u.id,u.username,u.full_name,p.avatar_url,CASE WHEN p.public_bio THEN p.bio ELSE NULL END AS bio,EXISTS(SELECT 1 FROM user_follows mine WHERE mine.follower_id=${user.sub} AND mine.followed_id=u.id) AS is_following FROM user_follows f JOIN users u ON u.id=f.followed_id LEFT JOIN user_profiles p ON p.user_id=u.id WHERE f.follower_id=${target} AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_id=${user.sub} AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=${user.sub})) ORDER BY f.created_at DESC LIMIT 200`;
     return json({ok:true,data:await Promise.all(rows.map(async r=>({...r,avatar_url:await avatarReadUrl(env,r.avatar_url)})))});
   }
   // Facebook-style friend requests are separate from one-way follows.
@@ -234,7 +233,7 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
     const target=friendList[1];if(!uuid.test(target))return fail("Pengguna tidak ditemukan.",404);
     const exists=await sql`SELECT id FROM users WHERE id=${target} AND is_active=true LIMIT 1`;
     if(!exists.length)return fail("Pengguna tidak ditemukan.",404);
-    const rows=await sql`SELECT u.id,u.username,u.full_name,p.avatar_url,CASE WHEN p.public_bio THEN p.bio ELSE NULL END AS bio,EXISTS(SELECT 1 FROM user_follows mine WHERE mine.follower_id=${user.sub} AND mine.followed_id=u.id) AS is_following FROM user_friendships fr JOIN users u ON u.id=CASE WHEN fr.user_low_id=${target} THEN fr.user_high_id ELSE fr.user_low_id END LEFT JOIN user_profiles p ON p.user_id=u.id WHERE (fr.user_low_id=${target} OR fr.user_high_id=${target}) AND u.is_active=true ORDER BY fr.created_at DESC LIMIT 200`;
+    const rows=await sql`SELECT u.id,u.username,u.full_name,p.avatar_url,CASE WHEN p.public_bio THEN p.bio ELSE NULL END AS bio,EXISTS(SELECT 1 FROM user_follows mine WHERE mine.follower_id=${user.sub} AND mine.followed_id=u.id) AS is_following FROM user_friendships fr JOIN users u ON u.id=CASE WHEN fr.user_low_id=${target} THEN fr.user_high_id ELSE fr.user_low_id END LEFT JOIN user_profiles p ON p.user_id=u.id WHERE (fr.user_low_id=${target} OR fr.user_high_id=${target}) AND u.is_active=true AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_id=${user.sub} AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=${user.sub})) ORDER BY fr.created_at DESC LIMIT 200`;
     return json({ok:true,data:await Promise.all(rows.map(async r=>({...r,avatar_url:await avatarReadUrl(env,r.avatar_url)})))});
   }
   if(path==="/api/users/search-history"&&req.method==="GET"){
