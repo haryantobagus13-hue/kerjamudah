@@ -10,6 +10,9 @@ on:
       - "scripts/android/**"
       - "scripts/android-emulator-smoke.sh"
       - "capacitor.config.json"
+      - "package.json"
+      - "google-services.json"
+      - "frontend/push-notifications.js"
       - ".github/workflows/android-debug-apk.yml"
 
 permissions:
@@ -44,6 +47,27 @@ jobs:
 
       - name: Add Android platform
         run: npx cap add android
+      - name: Configure Firebase Android and Google Services Gradle plugin
+        run: |
+          mkdir -p android/app
+          cp google-services.json android/app/google-services.json
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("android/build.gradle")
+          content = root.read_text()
+          dependency = "classpath 'com.google.gms:google-services:4.4.4'"
+          if dependency not in content:
+              marker = "dependencies {"
+              if marker not in content:
+                  raise SystemExit("Android root Gradle dependencies block was not found")
+              content = content.replace(marker, marker + "\\n        " + dependency, 1)
+              root.write_text(content)
+          app = Path("android/app/build.gradle")
+          app_content = app.read_text()
+          apply = "apply plugin: 'com.google.gms.google-services'"
+          if apply not in app_content:
+              app.write_text(app_content.rstrip() + "\\n\\n" + apply + "\\n")
+          PY
       - name: Install native Android Back navigation and exit confirmation
         run: |
           MAIN_ACTIVITY="$(find android/app/src/main/java -name MainActivity.java -print -quit)"
@@ -68,7 +92,7 @@ jobs:
           required = [
               "android.permission.ACCESS_COARSE_LOCATION",
               "android.permission.ACCESS_FINE_LOCATION",
-              "android.permission.CAMERA",
+              "android.permission.CAMERA",\n              "android.permission.POST_NOTIFICATIONS",
           ]
           missing = [permission for permission in required if f'android:name="{permission}"' not in content]
           if missing:
@@ -97,6 +121,32 @@ jobs:
 
       - name: Sync web assets and native plugins
         run: npx cap sync android
+
+      - name: Load push registration in app pages and configure notification channel
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          for page in Path("frontend").glob("*.html"):
+              html = page.read_text()
+              if "push-notifications.js" in html:
+                  continue
+              match = re.search(r'<script src="[^"]*session\\.js[^"]*"></script>', html)
+              if match:
+                  html = html[:match.end()] + '<script src="./push-notifications.js"></script>' + html[match.end():]
+                  page.write_text(html)
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          content = manifest.read_text()
+          marker = "<application"
+          start = content.find(marker)
+          end = content.find(">", start)
+          if start < 0 or end < 0:
+              raise SystemExit("Android application element was not found")
+          metadata = '<meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="kerjamudah_messages" />'
+          if "com.google.firebase.messaging.default_notification_channel_id" not in content:
+              content = content[:end + 1] + "\\n        " + metadata + content[end + 1:]
+              manifest.write_text(content)
+          PY
 
       - name: Apply the new social logo to native Android launcher icons
         run: |
@@ -163,7 +213,7 @@ jobs:
           "$AAPT" dump badging "$APK" | grep -F "package: name='id.kerjamudah.app'"
           "$AAPT" dump permissions "$APK" | grep -F "android.permission.ACCESS_COARSE_LOCATION"
           "$AAPT" dump permissions "$APK" | grep -F "android.permission.ACCESS_FINE_LOCATION"
-          "$AAPT" dump permissions "$APK" | grep -F "android.permission.CAMERA"
+          "$AAPT" dump permissions "$APK" | grep -F "android.permission.CAMERA"\n          "$AAPT" dump permissions "$APK" | grep -F "android.permission.POST_NOTIFICATIONS"
 
       - name: Enable KVM when available
         run: |
