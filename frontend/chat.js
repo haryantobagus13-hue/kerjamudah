@@ -102,7 +102,7 @@ async function loadMessages(quiet = false) {
         content = esc(message.body);
       }
       return '<div class="message-bubble ' + (message.sender_id === getUserId() ? "mine" : "") +
-        '">' + content + '<time>' + esc(fmt(message.created_at)) + '</time></div>';
+        '">' + content + '<time>' + esc(fmt(message.created_at)) + '</time><button type="button" data-pin-message="' + esc(message.id) + '">☆ Penting</button></div>';
     }).join("") || '<div class="social-empty">Belum ada pesan. Mulai percakapan sekarang.</div>';
     if (!quiet) $("messageList").scrollTop = $("messageList").scrollHeight;
   } catch (error) {
@@ -110,6 +110,22 @@ async function loadMessages(quiet = false) {
   }
 }
 
+async function loadPinnedMessages(){
+  if(!active)return;
+  try{
+    const rows=await api("/api/conversations/"+encodeURIComponent(active)+"/pinned");
+    $("messageSearchResults").innerHTML=rows.length?'<p class="social-sub">Pesan penting</p>'+rows.map(m=>'<article class="conversation-card"><div class="conversation-main"><b>'+esc(m.body||"Lampiran")+'</b><small>'+esc(fmt(m.created_at))+'</small></div></article>').join(""):'<p class="social-empty">Belum ada pesan yang ditandai penting.</p>';
+  }catch(error){$("messageStatus").textContent=error.message}
+}
+async function searchMessages(){
+  if(!active)return;
+  const q=$("messageSearch").value.trim();
+  if(q.length<2){$("messageSearchResults").textContent="Masukkan minimal dua karakter.";return}
+  try{
+    const rows=await api("/api/conversations/"+encodeURIComponent(active)+"/search?q="+encodeURIComponent(q));
+    $("messageSearchResults").innerHTML=rows.length?rows.map(m=>'<article class="conversation-card"><div class="conversation-main"><b>'+esc(m.body||"Lampiran")+'</b><small>'+esc(fmt(m.created_at))+'</small></div></article>').join(""):'<p class="social-empty">Pesan tidak ditemukan.</p>';
+  }catch(error){$("messageSearchResults").textContent=error.message}
+}
 async function openConversation(id) {
   active = id;
   $("roomEmpty").hidden = true;
@@ -155,6 +171,16 @@ $("messageForm").addEventListener("submit", async event => {
   }
 });
 
+$("messageSearchForm").addEventListener("submit",event=>{event.preventDefault();searchMessages()});
+$("showPinnedMessages").addEventListener("click",loadPinnedMessages);
+document.addEventListener("click",async event=>{
+  const button=event.target.closest("[data-pin-message]");
+  if(!button||!active)return;
+  button.disabled=true;
+  try{await api("/api/conversations/"+encodeURIComponent(active)+"/messages/"+encodeURIComponent(button.dataset.pinMessage)+"/pin",{method:"POST",body:"{}"});button.textContent="★ Penting";$("messageStatus").textContent="Pesan ditandai penting."}
+  catch(error){$("messageStatus").textContent=error.message}
+  finally{button.disabled=false}
+});
 async function sendChatAttachment(input){
   const file=input.files?.[0],conversationId=active;
   if(!file||!conversationId)return;
