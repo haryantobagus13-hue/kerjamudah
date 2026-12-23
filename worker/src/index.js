@@ -385,6 +385,28 @@ async function handle(req,env){
  }
 
  // Moderasi layanan hanya dapat dilakukan oleh admin aktif yang tercatat di database.
+ if(path==="/api/admin/account-deletions"&&req.method==="GET"){
+  let admin;try{admin=await auth(req,env)}catch{return fail("Silakan masuk sebagai admin.",401)}
+  if(admin.role!=="admin")return fail("Akses admin diperlukan.",403);
+  const status=String(url.searchParams.get("status")||"pending");
+  if(!["pending","approved","rejected","cancelled","processed"].includes(status))return fail("Status permintaan tidak valid.");
+  const rows=await sql`SELECT r.id,r.user_id,r.reason,r.status,r.requested_at,r.scheduled_for,r.updated_at,u.full_name,u.email,u.username
+    FROM account_deletion_requests r JOIN users u ON u.id=r.user_id
+    WHERE r.status=${status} ORDER BY r.requested_at ASC LIMIT 200`;
+  return json({ok:true,data:rows});
+ }
+ const adminDeletion=path.match(/^\/api\/admin\/account-deletions\/([0-9a-f-]{36})$/i);
+ if(adminDeletion&&req.method==="PATCH"){
+  let admin;try{admin=await auth(req,env)}catch{return fail("Silakan masuk sebagai admin.",401)}
+  if(admin.role!=="admin")return fail("Akses admin diperlukan.",403);
+  let body;try{body=await readJson(req)}catch{return fail("Data keputusan tidak valid.")}
+  const status=String(body.status||"");
+  if(!["approved","rejected"].includes(status))return fail("Keputusan harus disetujui atau ditolak.");
+  const rows=await sql`UPDATE account_deletion_requests SET status=${status},reviewed_at=now(),reviewed_by=${admin.sub},updated_at=now()
+    WHERE id=${adminDeletion[1]} AND status='pending' RETURNING id,status,scheduled_for`;
+  if(!rows.length)return fail("Permintaan tidak ditemukan atau sudah diproses.",404);
+  return json({ok:true,data:rows[0]});
+ }
  if(path==="/api/admin/services"&&req.method==="GET"){
   let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
   const admins=await sql`SELECT id FROM users WHERE id=${user.sub} AND role='admin' AND is_active=true LIMIT 1`;
