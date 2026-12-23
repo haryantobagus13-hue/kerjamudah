@@ -158,6 +158,50 @@ async function handle(req,env){
   if(user.sid)await sql`UPDATE user_sessions SET revoked_at=now() WHERE user_id=${user.sub} AND id<>${user.sid} AND revoked_at IS NULL`;
   return json({ok:true,message:"Kata sandi berhasil diubah. Perangkat lain perlu masuk kembali."});
  }
+ if(path==="/api/account/deletion-request"&&req.method==="GET"){
+  let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
+  const rows=await sql`SELECT id,reason,status,requested_at,scheduled_for,updated_at FROM account_deletion_requests WHERE user_id=${user.sub} AND status IN ('pending','approved') ORDER BY requested_at DESC LIMIT 1`;
+  return json({ok:true,data:rows[0]||null});
+ }
+ if(path==="/api/account/deletion-request"&&req.method==="POST"){
+  let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
+  let body;try{body=await readJson(req)}catch{return fail("Data permintaan tidak valid.")}
+  const password=String(body.password||"");
+  if(!password)return fail("Masukkan kata sandi untuk mengonfirmasi permintaan.");
+  const rows=await sql`SELECT password_hash FROM users WHERE id=${user.sub} AND is_active=true LIMIT 1`;
+  if(!rows.length||!(await verifyPassword(password,rows[0].password_hash)))return fail("Kata sandi tidak cocok.",401);
+  const reason=String(body.reason||"").trim().slice(0,500);
+  const created=await sql`INSERT INTO account_deletion_requests(user_id,reason)
+    VALUES(${user.sub},${reason}) ON CONFLICT DO NOTHING
+    RETURNING id,status,requested_at,scheduled_for`;
+  if(created.length)return json({ok:true,data:created[0]},201);
+  const existing=await sql`SELECT id,status,requested_at,scheduled_for FROM account_deletion_requests WHERE user_id=${user.sub} AND status IN ('pending','approved') ORDER BY requested_at DESC LIMIT 1`;
+  return json({ok:true,data:existing[0]||null});
+ }
+ if(path==="/api/account/deletion-request"&&req.method==="DELETE"){
+  let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
+  const rows=await sql`UPDATE account_deletion_requests SET status='cancelled',updated_at=now()
+    WHERE user_id=${user.sub} AND status='pending' RETURNING id,status`;
+  return json({ok:true,data:{cancelled:rows.length>0}});
+ }
+ if(path==="/api/account/export"&&req.method==="GET"){
+  let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
+  const [account,profile,posts,drafts,saved,notifications,conversations]=await Promise.all([
+    sql`SELECT id,email,full_name,phone,role,created_at FROM users WHERE id=${user.sub} LIMIT 1`,
+    sql`SELECT bio,city,province,education_level,education_detail,skills,experience_summary,preferred_language,public_bio,public_skills,public_experience,public_education,public_posts,public_city,created_at,updated_at FROM user_profiles WHERE user_id=${user.sub} LIMIT 1`,
+    sql`SELECT id,post_type,category,city,address,body,wage_amount_idr,wage_negotiable,skill_name,media_type,status,created_at,updated_at FROM feed_posts WHERE owner_id=${user.sub} ORDER BY created_at DESC LIMIT 500`,
+    sql`SELECT id,post_type,category,city,address,body,wage_amount_idr,wage_negotiable,skill_name,media_type,created_at,updated_at FROM feed_post_drafts WHERE owner_id=${user.sub} ORDER BY updated_at DESC LIMIT 100`,
+    sql`SELECT post_id,created_at FROM saved_feed_posts WHERE user_id=${user.sub} ORDER BY created_at DESC LIMIT 500`,
+    sql`SELECT type,title,body,reference_type,reference_id,created_at,read_at FROM notifications WHERE user_id=${user.sub} ORDER BY created_at DESC LIMIT 1000`,
+    sql`SELECT id,user_low_id,user_high_id,created_at,updated_at FROM direct_conversations WHERE user_low_id=${user.sub} OR user_high_id=${user.sub} ORDER BY updated_at DESC LIMIT 200`
+  ]);
+  const conversationIds=conversations.map(row=>row.id);
+  let messages=[];
+  if(conversationIds.length){
+    messages=await sql`SELECT id,conversation_id,sender_id,body,message_type,media_mime_type,media_file_name,location_latitude,location_longitude,created_at,read_at FROM direct_messages WHERE conversation_id=ANY(${conversationIds}::uuid[]) ORDER BY created_at DESC LIMIT 5000`;
+  }
+  return json({ok:true,data:{exported_at:new Date().toISOString(),account:account[0]||null,profile:profile[0]||null,posts,drafts,saved_posts:saved,notifications,conversations,messages,limits:{posts:500,drafts:100,saved_posts:500,notifications:1000,conversations:200,messages:5000}}});
+ }
  if(path==="/api/me"&&req.method==="GET"){
   let payload;try{const token=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");payload=await verifyToken(token,env);if(!(await activeSession(sql,payload)))return fail("Sesi sudah dicabut. Silakan masuk kembali.",401)}catch{return fail("Silakan masuk kembali.",401)}
   const rows=await sql`SELECT id,email,full_name,phone,role,created_at FROM users WHERE id=${payload.sub} AND is_active=true LIMIT 1`;if(!rows.length)return fail("Akun tidak ditemukan.",404);return json({ok:true,data:rows[0]});
