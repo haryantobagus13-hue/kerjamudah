@@ -132,7 +132,7 @@ async function loadMessages(quiet = false) {
         content = esc(message.body);
       }
       return '<div class="message-bubble ' + (message.sender_id === getUserId() ? "mine" : "") +
-        '">' + (message.reply_to_body?'<small class="reply-preview">Balasan untuk: '+esc(message.reply_to_body)+'</small>':"") + content + '<time>' + esc(fmt(message.created_at)) + '</time>' + (message.sender_id===getUserId()?'<small class="message-read-status">'+(message.read_at?"✓ Dibaca":"✓ Terkirim")+'</small>':"") + '<button type="button" data-reply-message="' + esc(message.id) + '">Balas</button><button type="button" data-pin-message="' + esc(message.id) + '">☆ Penting</button></div>';
+        '">' + (message.reply_to_body?'<small class="reply-preview">Balasan untuk: '+esc(message.reply_to_body)+'</small>':"") + content + '<time>' + esc(fmt(message.created_at)) + '</time>' + (message.sender_id===getUserId()?'<small class="message-read-status">'+(message.read_at?"✓ Dibaca":"✓ Terkirim")+'</small>':"") + '</div>';
     }).join("") || '<div class="social-empty">Belum ada pesan. Mulai percakapan sekarang.</div>';
     $("messageList").querySelectorAll("video[data-video-src]").forEach(video=>{if(video.dataset.lazyBound)return;video.dataset.lazyBound="true";const load=()=>{if(video.dataset.loaded)return;video.src=video.dataset.videoSrc;video.dataset.loaded="true";video.load()};if("IntersectionObserver" in window){const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){load();observer.disconnect()}},{rootMargin:"250px 0px"});observer.observe(video)}else load()});
     if (!quiet) $("messageList").scrollTop = $("messageList").scrollHeight;
@@ -235,17 +235,7 @@ $("retryMessage").addEventListener("click", async () => {
   $("retryMessage").hidden = true;
 });
 $("messageSearchForm").addEventListener("submit",event=>{event.preventDefault();searchMessages()});
-$("showPinnedMessages").addEventListener("click",loadPinnedMessages);
-document.addEventListener("click",async event=>{
-  const reply=event.target.closest("[data-reply-message]");
-  if(reply){replyToMessage=reply.dataset.replyMessage;$("messageStatus").textContent="Membalas pesan. Tulis balasan lalu kirim.";$("messageText").focus();return}
-  const button=event.target.closest("[data-pin-message]");
-  if(!button||!active)return;
-  button.disabled=true;
-  try{await api("/api/conversations/"+encodeURIComponent(active)+"/messages/"+encodeURIComponent(button.dataset.pinMessage)+"/pin",{method:"POST",body:"{}"});button.textContent="★ Penting";$("messageStatus").textContent="Pesan ditandai penting."}
-  catch(error){$("messageStatus").textContent=error.message}
-  finally{button.disabled=false}
-});
+
 async function sendChatAttachment(input){
   const selected=input?.files?.[0]||pendingAttachment?.file;
   if(!selected)return;
