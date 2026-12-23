@@ -11,3 +11,11 @@ AWS_REGION = "ap-southeast-1"
 
 [observability]
 enabled = true
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 0.1
