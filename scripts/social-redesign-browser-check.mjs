@@ -19,7 +19,8 @@ function assert(ok,msg){if(!ok)throw new Error(msg)}
 assert(profileResponse.ok&&profileHtml.includes('id="verificationForm"'),"Formulir verifikasi akun tidak tampil di Profil.");
 assert(adminResponse.ok&&adminHtml.includes('id="adminVerifications"'),"Antrean verifikasi akun tidak tampil di panel admin.");
 assert(adminHtml.includes('id="adminDeletions"'),"Antrean penghapusan akun tidak tampil di panel admin.");
-let draftRows=[];\nfunction json(data,status=200){return {status,contentType:"application/json",headers:{"access-control-allow-origin":base,"access-control-allow-headers":"authorization,content-type,x-upload-id","access-control-allow-methods":"GET,POST,PUT,PATCH,DELETE,OPTIONS"},body:JSON.stringify({ok:true,data})}}
+let draftRows=[];
+function json(data,status=200){return {status,contentType:"application/json",headers:{"access-control-allow-origin":base,"access-control-allow-headers":"authorization,content-type,x-upload-id","access-control-allow-methods":"GET,POST,PUT,PATCH,DELETE,OPTIONS"},body:JSON.stringify({ok:true,data})}}
 function feedRows(url){const p=new URL(url).searchParams;let rows=[...posts];if(p.get("post_type"))rows=rows.filter(x=>x.post_kind===p.get("post_type"));if(p.get("type"))rows=rows.filter(x=>x.category===p.get("type")||(p.get("type")==="skill"&&x.post_kind==="skill"));if(p.get("city"))rows=rows.filter(x=>(x.city||"").toLowerCase().includes(p.get("city").toLowerCase()));return rows}
 page.on("pageerror",e=>errors.push(e.message));
 await page.addInitScript(()=>{window.alert=()=>{};window.confirm=()=>true;window.prompt=(message)=>{const m=String(message||"").toLowerCase();if(m.includes("angka")||m.includes("alasan"))return "1";if(m.includes("posting"))return "Isi postingan diperbarui";return "Keterangan uji otomatis";};});
