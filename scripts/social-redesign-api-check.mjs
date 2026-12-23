@@ -55,8 +55,34 @@ if(email&&password){
  if(!uploadedEtag||listedParts.data.data[0].etag!==uploadedEtag){await request("/api/feed/media/abort",{method:"POST",headers:{...auth,"content-type":"application/json"},body:JSON.stringify({media_key:mediaSession.media_key,upload_id:mediaSession.upload_id})}).catch(()=>{});assert(false,"Multipart ETag mismatch: upload response="+JSON.stringify(uploadedEtag)+" list parts="+JSON.stringify(listedParts.data.data[0]));}
  const completedMedia=await request("/api/feed/media/complete",{method:"POST",headers:{...auth,"content-type":"application/json"},body:JSON.stringify({media_key:mediaSession.media_key,upload_id:mediaSession.upload_id})});
  if(!(completedMedia.r.status===201&&completedMedia.data?.ok&&completedMedia.data.data?.media_key===mediaSession.media_key)){await request("/api/feed/media/abort",{method:"POST",headers:{...auth,"content-type":"application/json"},body:JSON.stringify({media_key:mediaSession.media_key,upload_id:mediaSession.upload_id})}).catch(()=>{});assert(false,"Completing direct multipart upload failed: HTTP "+completedMedia.r.status+" "+JSON.stringify(completedMedia.data));}
+ // Upload a real thumbnail object as a child of the media key, then verify the feed returns a readable signed URL.
+ const thumbnailBytes=Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAF//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABBQJ//8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAgBAwEBPwF//8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAgBAgEBPwF//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQAGPwJ//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPyF//9oADAMBAAIAAwAAAB//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAwEBPxB//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAgEBPxB//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxB//9k=","base64");
+ const thumbInit=await request("/api/feed/media/multipart",{method:"POST",headers:{...auth,"content-type":"application/json"},body:JSON.stringify({media_type:"image/jpeg",size:thumbnailBytes.length,parent_key:mediaSession.media_key})});
+ assert(thumbInit.r.status===201&&thumbInit.data?.ok&&thumbInit.data.data?.media_key===mediaSession.media_key+".thumb.jpg","Thumbnail multipart initialization failed: "+JSON.stringify(thumbInit.data));
+ const thumbSession=thumbInit.data.data;
+ const thumbSigned=await request("/api/feed/media/sign-part",{method:"POST",headers:{...auth,"content-type":"application/json"},body:JSON.stringify({media_key:thumbSession.media_key,upload_id:thumbSession.upload_id,part_number:1})});
+ assert(thumbSigned.r.ok&&thumbSigned.data?.ok&&thumbSigned.data.data?.signed_url,"Thumbnail part signing failed.");
+ const thumbPut=await fetch(thumbSigned.data.data.signed_url,{method:"PUT",headers:{"content-type":"application/octet-stream"},body:thumbnailBytes});
+ assert(thumbPut.ok&&thumbPut.headers.get("etag"),"Thumbnail Object Storage PUT failed: HTTP "+thumbPut.status);
+ const thumbComplete=await request("/api/feed/media/complete",{method:"POST",headers:{...auth,"content-type":"application/json"},body:JSON.stringify({media_key:thumbSession.media_key,upload_id:thumbSession.upload_id})});
+ assert(thumbComplete.r.status===201&&thumbComplete.data?.ok,"Thumbnail multipart completion failed.");
+ const qaPost=await request("/api/feed/posts",{method:"POST",headers:{...auth,"content-type":"application/json"},body:JSON.stringify({post_type:"info",body:"QA thumbnail visibility check",media_key:mediaSession.media_key,media_type:"image"})});
+ assert(qaPost.r.status===201&&qaPost.data?.ok&&qaPost.data.data?.id,"Creating temporary thumbnail QA post failed.");
+ try {
+  const visibleFeed=await request("/api/feed?post="+encodeURIComponent(qaPost.data.data.id),{headers:auth});
+  const visiblePost=visibleFeed.data?.data?.[0];
+  assert(visibleFeed.r.ok&&visibleFeed.data?.ok&&visiblePost?.media_thumbnail_url,"Feed did not return a thumbnail URL for the uploaded media.");
+  const thumbRead=await fetch(visiblePost.media_thumbnail_url);
+  assert(thumbRead.ok&&thumbRead.headers.get("content-type")?.includes("image/jpeg"),"Signed thumbnail URL cannot read the stored JPEG: HTTP "+thumbRead.status);
+  const thumbReadBytes=Buffer.from(await thumbRead.arrayBuffer());
+  assert(thumbReadBytes.length===thumbnailBytes.length,"Stored thumbnail bytes do not match the uploaded thumbnail.");
+  console.log("PASS thumbnail multipart upload, completion, feed URL signing and Object Storage readback.");
+ } finally {
+  const removedPost=await request("/api/feed/posts/"+encodeURIComponent(qaPost.data.data.id),{method:"DELETE",headers:auth});
+  assert(removedPost.r.ok&&removedPost.data?.ok,"Cleaning up temporary thumbnail QA post failed.");
+ }
  const deletedMedia=await request("/api/feed/media",{method:"DELETE",headers:{...auth,"content-type":"application/json"},body:JSON.stringify({media_key:mediaSession.media_key})});
- assert(deletedMedia.r.ok&&deletedMedia.data?.ok,"Cleaning up temporary TEST media failed.");
+ assert(deletedMedia.r.ok&&deletedMedia.data?.ok,"Cleaning up temporary TEST media and thumbnail failed.");
  console.log("PASS direct multipart Object Storage upload, signed part, resume/list parts, completion and cleanup.");
 
  const profile=await request("/api/profile",{headers:auth});
