@@ -58,13 +58,63 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
     if(!rows.length)return fail("Laporan tidak ditemukan.",404);
     return json({ok:true,data:rows[0]});
   }
+  if(path==="/api/verification/me"&&req.method==="GET"){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    const rows=await sql`SELECT u.is_verified,latest.id AS request_id,latest.verification_type,latest.legal_name,latest.status,latest.admin_note,latest.created_at,latest.reviewed_at
+      FROM users u LEFT JOIN LATERAL (SELECT id,verification_type,legal_name,status,admin_note,created_at,reviewed_at FROM user_verification_requests WHERE user_id=u.id ORDER BY created_at DESC LIMIT 1) latest ON true
+      WHERE u.id=${user.sub} LIMIT 1`;
+    return json({ok:true,data:rows[0]||{is_verified:false,status:null}});
+  }
+  if(path==="/api/verification-requests"&&req.method==="POST"){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    let body;try{body=await readJson(req)}catch{return fail("Format permohonan verifikasi tidak valid.");}
+    const type=["personal","business"].includes(body.verification_type)?body.verification_type:"";
+    const legalName=String(body.legal_name||"").trim().slice(0,160);
+    const note=String(body.note||"").trim().slice(0,1500);
+    if(!type||legalName.length<3)return fail("Pilih jenis verifikasi dan isi nama lengkap atau nama usaha yang benar.");
+    const state=await sql`SELECT is_verified FROM users WHERE id=${user.sub} LIMIT 1`;
+    if(state[0]?.is_verified)return fail("Akun ini sudah terverifikasi.",409);
+    const rows=await sql`INSERT INTO user_verification_requests(user_id,verification_type,legal_name,note)
+      VALUES(${user.sub},${type},${legalName},${note}) ON CONFLICT DO NOTHING
+      RETURNING id,status,verification_type,created_at`;
+    if(!rows.length)return fail("Masih ada permohonan verifikasi yang menunggu pemeriksaan.",409);
+    return json({ok:true,data:rows[0]},201);
+  }
+  if(path==="/api/admin/verifications"&&req.method==="GET"){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    if(user.role!=="admin")return fail("Akses admin diperlukan.",403);
+    const status=["pending","approved","rejected"].includes(url.searchParams.get("status"))?url.searchParams.get("status"):"pending";
+    const rows=await sql`SELECT r.id,r.user_id,r.verification_type,r.legal_name,r.note,r.status,r.created_at,u.full_name,u.username,u.email
+      FROM user_verification_requests r JOIN users u ON u.id=r.user_id
+      WHERE r.status=${status} ORDER BY r.created_at ASC LIMIT 200`;
+    return json({ok:true,data:rows});
+  }
+  const adminVerification=path.match(/^\\/api\\/admin\\/verifications\\/([0-9a-f-]{36})$/i);
+  if(adminVerification&&req.method==="PATCH"){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    if(user.role!=="admin")return fail("Akses admin diperlukan.",403);
+    let body;try{body=await readJson(req)}catch{return fail("Format keputusan verifikasi tidak valid.");}
+    const status=["approved","rejected"].includes(body.status)?body.status:"";
+    if(!status)return fail("Pilih keputusan verifikasi yang valid.");
+    const note=String(body.admin_note||"").trim().slice(0,500);
+    const rows=await sql`WITH reviewed AS (
+        UPDATE user_verification_requests SET status=${status},admin_note=${note},reviewed_by=${user.sub},reviewed_at=now(),updated_at=now()
+        WHERE id=${adminVerification[1]} AND status='pending' RETURNING user_id,status
+      ), changed AS (
+        UPDATE users u SET is_verified=(r.status='approved'),verified_at=CASE WHEN r.status='approved' THEN now() ELSE NULL END,updated_at=now()
+        FROM reviewed r WHERE u.id=r.user_id RETURNING u.id,u.is_verified
+      )
+      SELECT reviewed.user_id,reviewed.status,changed.is_verified FROM reviewed JOIN changed ON changed.id=reviewed.user_id`;
+    if(!rows.length)return fail("Permohonan tidak ditemukan atau sudah diproses.",404);
+    return json({ok:true,data:rows[0]});
+  }
   const userSearch=path==="/api/users/search"&&req.method==="GET";
   if(userSearch){
     const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
     const q=String(url.searchParams.get("q")||"").trim().replace(/\s+/g," ").slice(0,80);
     if(q.length<2)return json({ok:true,data:[]});
     await sql`INSERT INTO user_search_history(user_id,query) VALUES(${user.sub},${q})`;
-    const rows=await sql`SELECT u.id,u.username,u.full_name,p.avatar_url,
+    const rows=await sql`SELECT u.id,u.username,u.full_name,u.is_verified,p.avatar_url,
       CASE WHEN p.public_bio THEN p.bio ELSE NULL END AS bio,
       CASE WHEN p.public_skills THEN p.skills ELSE ARRAY[]::text[] END AS skills,
       (SELECT COUNT(*)::int FROM user_follows f WHERE f.followed_id=u.id) AS followers_count,
