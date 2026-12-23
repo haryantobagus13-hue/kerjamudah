@@ -59,3 +59,9 @@ img{max-width:100%}
 .public-stats{gap:10px;flex-wrap:wrap}
 .public-stats a{min-width:74px;padding:10px 14px;border:1px solid #e9e3f2;border-radius:13px;background:#fff}
 @media(max-width:480px){.friend-request-shortcut{align-items:flex-start;flex-direction:column}.public-actions{width:100%}.public-actions button{flex:1}}
+
+@media(max-width:480px){
+  .profile-social-stats{gap:6px;min-width:0}
+  .profile-social-stats a{flex:1;min-width:0;flex-direction:column;gap:2px;padding:10px 4px}
+  .profile-social-stats span{font-size:10px;white-space:nowrap}
+}
