@@ -150,7 +150,7 @@ async function handle(req,env){
  if(path==="/api/health"&&req.method==="GET"){await sql`SELECT 1 AS database_ok`;return json({ok:true,app:"KerjaMudah API",database:"connected",environment:env.APP_ENV||"unknown"});}
  if(path==="/api/auth/register"&&req.method==="POST"){
   let body;try{body=await readJson(req)}catch{return fail("Format data tidak valid.")}
-  let firebaseIdentity;try{firebaseIdentity=await verifyFirebaseEmailToken(body.firebase_id_token)}catch{return fail("Sesi autentikasi email tidak valid. Silakan masuk kembali.",403)}
+  let firebaseIdentity;try{firebaseIdentity=await verifyFirebaseIdToken(body.firebase_id_token)}catch{return fail("Sesi autentikasi email tidak valid. Silakan masuk kembali.",403)}
   const fullName=String(body.full_name||"").trim().slice(0,100),email=String(body.email||"").trim().toLowerCase(),password=String(body.password||""),phone=String(body.phone||"").trim().slice(0,24);
   if(firebaseIdentity.email!==email)return fail("Email akun Firebase tidak cocok dengan email pendaftaran.",403);
   if(fullName.length<2||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)return fail("Nama atau email belum valid.");
