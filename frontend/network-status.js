@@ -21,7 +21,7 @@ window.KM_UPLOAD=async function(url,options={}){
   if(checking||(!force&&Date.now()-lastCheck<20000))return;checking=true;lastCheck=Date.now();
   if(!navigator.onLine){show("is-offline","Tidak ada koneksi internet. Periksa Wi-Fi atau data seluler.");checking=false;return;}
   try{
-   const response=await fetch(apiBase+"/api/health",{cache:"no-store",signal:AbortSignal.timeout(7000)});
+   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),7000);let response;try{response=await fetch(apiBase+"/api/health",{cache:"no-store",signal:controller.signal})}finally{clearTimeout(timeout)}
    const payload=await response.json().catch(()=>null);
    if(response.ok&&payload?.ok){show("is-online","");}
    else show("is-degraded","Internet tersedia, tetapi layanan KerjaMudah sedang sulit dijangkau.");
