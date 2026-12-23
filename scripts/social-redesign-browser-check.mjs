@@ -101,14 +101,12 @@ try{
  await page.locator("#reportForm select[name=reason]").selectOption("spam");
  await page.locator("#reportForm textarea[name=details]").fill("Uji laporan otomatis.");
  await page.locator("#reportForm [type=submit]").click();
- await page.locator("#closeReport").click();
- await page.waitForTimeout(300);
+ await page.waitForFunction(()=>document.querySelector("#reportStatus")?.textContent.includes("Laporan berhasil dikirim untuk ditinjau admin."));
  const reportStatusText=await page.locator("#reportStatus").innerText();
  const reportCalls=calls.filter(x=>x.path==="/api/users/"+ownerId+"/report"&&x.method==="POST");
  console.log("REPORT_FLOW_DIAGNOSTIC",JSON.stringify({status:reportStatusText,requests:reportCalls.length,dialogOpen:await page.locator("#reportDialog").evaluate(el=>el.open)}));
  assert(reportCalls.length>0,"Laporan pengguna tidak terpanggil. Status: "+reportStatusText);
- assert(reportStatusText.includes("Laporan berhasil dikirim untuk ditinjau admin."),"Pengiriman laporan gagal: "+reportStatusText);
- await page.locator("#closeReport").click();
+ await page.locator("#reportDialog").waitFor({state:"hidden"});
  await page.locator("#blockUser").click();
  assert(calls.some(x=>x.path==="/api/users/"+ownerId+"/block"&&x.method==="POST"),"Blokir pengguna tidak terpanggil.");
  console.log("PASS profil publik menampilkan jaringan, pertemanan, blokir, dan laporkan.");
