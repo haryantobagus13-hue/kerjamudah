@@ -10,13 +10,35 @@ function timeAgo(value){const d=Math.max(0,Date.now()-new Date(value).getTime())
 async function uploadPostMedia(file){
  if(!file)return null;
  const image=file.type.startsWith("image/");
- const max=image?5*1024*1024:20*1024*1024;
- if(file.size>max)throw new Error(image?"Foto maksimal 5 MB.":"Video maksimal 20 MB.");
- const options={method:"POST",headers:{authorization:"Bearer "+token(),"content-type":file.type,"x-upload-id":crypto.randomUUID()},body:file};
- const r=await (window.KM_UPLOAD?window.KM_UPLOAD(API_BASE+"/api/feed/media",options):fetch(API_BASE+"/api/feed/media",options));
- const j=await r.json().catch(()=>null);
- if(!r.ok||!j?.ok)throw new Error(j?.message||"Media gagal diunggah.");
- return j.data;
+ const max=(image?15:500)*1024*1024;
+ if(file.size>max)throw new Error(image?"Foto maksimal 15 MB.":"Video maksimal 500 MB.");
+ if(!image&&file.size===0)throw new Error("File video kosong.");
+ const session=await api("/api/feed/media/multipart",{method:"POST",body:JSON.stringify({media_type:file.type,size:file.size})});
+ const chunkSize=session.part_size||10*1024*1024,total=Math.ceil(file.size/chunkSize),parts=[];
+ const status=$("createStatus");
+ for(let part=1;part<=total;part++){
+  const blob=file.slice((part-1)*chunkSize,Math.min(part*chunkSize,file.size));
+  let etag="",lastError=null;
+  for(let attempt=1;attempt<=3&&!etag;attempt++){
+   try{
+    const signed=await api("/api/feed/media/sign-part",{method:"POST",body:JSON.stringify({media_key:session.media_key,upload_id:session.upload_id,part_number:part})});
+    etag=await new Promise((resolve,reject)=>{
+     const xhr=new XMLHttpRequest();xhr.open("PUT",signed.signed_url);xhr.setRequestHeader("content-type","application/octet-stream");
+     xhr.upload.onprogress=event=>{if(event.lengthComputable)status.textContent="Mengunggah "+Math.min(99,Math.round(((part-1+event.loaded/event.total)/total)*100))+"% · bagian "+part+"/"+total;};
+     xhr.onload=()=>{if(xhr.status>=200&&xhr.status<300){const value=xhr.getResponseHeader("ETag");value?resolve(value):reject(new Error("Object Storage tidak mengembalikan ETag."));}else reject(new Error("Unggahan bagian gagal (HTTP "+xhr.status+")."));};
+     xhr.onerror=()=>reject(new Error("Koneksi terputus saat mengunggah. Coba ulang otomatis."));
+     xhr.onabort=()=>reject(new Error("Unggahan dibatalkan."));xhr.send(blob);
+    });
+   }catch(error){lastError=error;if(attempt<3)await new Promise(resolve=>setTimeout(resolve,700*attempt));}
+  }
+  if(!etag)throw lastError||new Error("Bagian unggahan gagal.");
+  parts.push({part_number:part,etag});
+  status.textContent="Mengunggah "+Math.round(part/total*100)+"%";
+ }
+ status.textContent="Menyelesaikan unggahan...";
+ const completed=await api("/api/feed/media/complete",{method:"POST",body:JSON.stringify({media_key:session.media_key,upload_id:session.upload_id,parts})});
+ status.textContent="Unggahan selesai.";
+ return completed;
 }
 function renderPostMedia(p){
  if(!p.media_url)return "";
