@@ -98,7 +98,10 @@ try{
  assert(calls.some(x=>x.path==="/api/friend-requests/req-qa"&&x.method==="DELETE"),"Pembatalan permintaan teman tidak terpanggil.");
  await page.goto(base+"/friend-requests.html?type=incoming",{waitUntil:"domcontentloaded"});
  await page.locator("[data-accept]").waitFor({state:"visible"});
+ console.log("FRIEND_ACCEPT_BEFORE",JSON.stringify({button:await page.locator("[data-accept]").getAttribute("data-accept"),text:await page.locator("[data-accept]").textContent(),url:page.url(),errors:[...errors]}));
  await page.locator("[data-accept]").click();
+ await page.waitForTimeout(150);
+ console.log("FRIEND_ACCEPT_AFTER",JSON.stringify({calls:calls.filter(x=>x.path.includes("/api/friend-requests")),errors:[...errors],url:page.url()}));
  assert(calls.some(x=>x.path==="/api/friend-requests/req-qa/accept"&&x.method==="POST"),"Penerimaan permintaan teman tidak terpanggil.");
  console.log("PASS daftar teman, permintaan masuk/terkirim, terima dan batalkan.");
  await page.goto(base+"/connections.html?id="+ownerId+"&type=followers",{waitUntil:"domcontentloaded"});
