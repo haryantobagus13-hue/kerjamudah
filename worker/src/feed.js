@@ -131,6 +131,10 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     const exists=await sql`SELECT id,owner_id FROM feed_posts WHERE id=${postCommentsMatch[1]} AND status='published' LIMIT 1`;
     if(!exists.length)return fail("Postingan tidak ditemukan.",404);
     if(exists[0].owner_id!==user.sub&&await isBlocked(user.sub,exists[0].owner_id))return fail("Postingan tidak tersedia.",404);
+    const recentDuplicate=await sql`SELECT id FROM feed_post_comments WHERE post_id=${postCommentsMatch[1]} AND user_id=${user.sub} AND lower(trim(body))=lower(${body}) AND created_at>now()-interval '60 seconds' LIMIT 1`;
+    if(recentDuplicate.length)return fail("Komentar yang sama baru saja dikirim. Tunggu sebentar sebelum mengirim ulang.",409);
+    const recentVolume=await sql`SELECT COUNT(*)::int AS total FROM feed_post_comments WHERE user_id=${user.sub} AND created_at>now()-interval '1 minute'`;
+    if(Number(recentVolume[0]?.total||0)>=10)return fail("Terlalu banyak komentar dalam waktu singkat. Coba lagi sebentar.",429);
     const rows=await sql`INSERT INTO feed_post_comments(post_id,user_id,body) VALUES(${postCommentsMatch[1]},${user.sub},${body}) RETURNING id,body,created_at`;
     if(exists[0].owner_id!==user.sub&&await notificationEnabled(sql,exists[0].owner_id,"comments"))await sql`INSERT INTO notifications(user_id,type,title,body,reference_type,reference_id) VALUES(${exists[0].owner_id},'post_comment','Komentar baru pada postinganmu','Seseorang mengomentari postinganmu.','post',${postCommentsMatch[1]})`;
     return json({ok:true,data:rows[0]},201);
