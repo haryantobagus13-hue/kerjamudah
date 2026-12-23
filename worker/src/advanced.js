@@ -53,6 +53,11 @@ export async function handleAdvancedRoutes({req,env,url,path,sql,auth,json,fail,
     return json({ok:true,data:rows[0]});
   }
 
+  if (path === "/api/account/security-events" && req.method === "GET") {
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    const rows=await sql`SELECT id,event_type,device_label,created_at FROM user_security_events WHERE user_id=${user.sub} ORDER BY created_at DESC LIMIT 50`;
+    return json({ok:true,data:rows});
+  }
   if (path === "/api/account/sessions" && req.method === "GET") {
     const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
     const rows=await sql`SELECT id,device_label,user_agent,created_at,last_used_at,revoked_at,(id=${user.sid||null}) AS current FROM user_sessions WHERE user_id=${user.sub} ORDER BY created_at DESC LIMIT 50`;
@@ -61,14 +66,14 @@ export async function handleAdvancedRoutes({req,env,url,path,sql,auth,json,fail,
   if (path === "/api/account/sessions/revoke-others" && req.method === "POST") {
     const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
     const rows=await sql`UPDATE user_sessions SET revoked_at=now() WHERE user_id=${user.sub} AND revoked_at IS NULL AND id<>${user.sid||"00000000-0000-0000-0000-000000000000"} RETURNING id`;
-    return json({ok:true,data:{revoked_count:rows.length}});
+    if(rows.length){const eventType="other_sessions_revoked";await sql`INSERT INTO user_security_events(user_id,event_type,device_label) VALUES(${user.sub},${eventType},${rows.length+" sesi lain"})`;}\n    return json({ok:true,data:{revoked_count:rows.length}});
   }
   const sessionPath=path.match(/^\/api\/account\/sessions\/([0-9a-f-]{36})$/i);
   if(sessionPath&&req.method==="DELETE"){
     const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
     if(!uuid.test(sessionPath[1]))return fail("ID perangkat tidak valid.");
     const rows=await sql`UPDATE user_sessions SET revoked_at=now() WHERE id=${sessionPath[1]} AND user_id=${user.sub} AND revoked_at IS NULL AND id<>${user.sid||"00000000-0000-0000-0000-000000000000"} RETURNING id`;
-    return rows.length?json({ok:true,data:{revoked:true}}):fail("Perangkat tidak ditemukan atau merupakan sesi ini.",404);
+    if(rows.length){const eventType="session_revoked";await sql`INSERT INTO user_security_events(user_id,event_type,device_label) VALUES(${user.sub},${eventType},"Sesi perangkat dicabut")`;}\n    return rows.length?json({ok:true,data:{revoked:true}}):fail("Perangkat tidak ditemukan atau merupakan sesi ini.",404);
   }
 
   const searchMessages=path.match(/^\/api\/conversations\/([0-9a-f-]{36})\/search$/i);
