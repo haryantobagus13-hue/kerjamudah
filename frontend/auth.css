@@ -29,3 +29,32 @@
 .login-footer{max-width:350px;margin:18px 0 0;color:#9690a1;text-align:center;font-size:10px;line-height:1.6}
 .login-back{margin-top:14px;color:#7655c9;text-decoration:none;font-size:12px;font-weight:700}
 @media(max-width:420px){.auth-page.login-page{padding:24px 16px}.login-card{padding:25px 21px;border-radius:22px}.login-brand{margin-bottom:19px}.login-intro h1{font-size:25px}}
+
+
+/* Social welcome login matching approved reference */
+.auth-page.login-welcome-page{display:block;min-height:100vh;padding:0;background:#fbfaff;color:#21183b}
+.login-welcome-shell{width:min(100%,560px);min-height:100vh;margin:0 auto;display:flex;flex-direction:column;justify-content:center;padding:0 22px 28px}
+.login-hero{width:100%;margin:0 auto 8px}
+.login-hero-art{display:block;width:100%;height:auto;max-height:390px;object-fit:contain}
+.login-welcome-card{width:100%;padding:10px 4px 0;text-align:center}
+.login-welcome-card h1{margin:0;color:#21183b;font-size:clamp(25px,6vw,34px);line-height:1.18;letter-spacing:-.8px;font-weight:850}
+.login-welcome-subtitle{margin:10px 0 27px;color:#665b7e;font-size:15px;line-height:1.5}
+.login-methods{display:grid;gap:13px}
+.login-method{display:flex;align-items:center;gap:15px;width:100%;min-height:67px;padding:12px 17px;border:1.5px solid #e3daf3;border-radius:20px;background:#fff;color:#241b3d;font:700 15px system-ui;text-align:left;box-shadow:0 5px 14px #4c2c7b0a;cursor:pointer}
+.login-method:active{background:#f8f4ff}
+.login-method>span:nth-child(2){flex:1}
+.login-method-icon{width:37px;height:37px;display:grid;place-items:center;color:#713bd4;flex:0 0 37px}
+.login-method-icon svg{width:29px;height:29px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.google-g{font-family:Arial,sans-serif;font-size:31px;font-weight:800;color:#4285f4}
+.login-method-arrow{font-size:31px;font-weight:400;color:#65547f;line-height:1}
+.login-legal{margin:23px 0 0;padding:15px 16px;border-radius:20px;background:#f0e8ff;color:#51436e;font-size:11px;line-height:1.6;text-align:center}
+.login-legal a{color:#6836c6;font-weight:750}
+.login-email-panel{margin-top:10px;text-align:left}
+.login-email-panel-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;color:#2b2142}
+.login-email-panel-head button{border:0;background:transparent;color:#7045c5;font-weight:700}
+.login-email-panel .login-form{margin:0}
+.login-email-panel .login-form input{background:#fff}
+.login-email-panel .login-forgot{margin-top:-6px}
+.login-welcome-card .status{margin:12px 0 0;text-align:center}
+@media(min-width:700px){.login-welcome-shell{padding-top:26px;padding-bottom:34px}.login-hero-art{max-height:410px}.login-welcome-card{max-width:480px;margin:0 auto}.login-method{min-height:70px;font-size:16px}}
+@media(max-height:760px){.login-welcome-shell{justify-content:flex-start;padding-top:8px}.login-hero-art{max-height:280px}.login-welcome-subtitle{margin-bottom:17px}.login-method{min-height:58px}}
