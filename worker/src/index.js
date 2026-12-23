@@ -123,6 +123,22 @@ async function handle(req,env){
   if(!env.CHAT_INBOX)return fail("Layanan chat realtime belum dikonfigurasi.",503);
   return env.CHAT_INBOX.getByName(user.sub).fetch(req);
  }
+ const presenceMatch=path.match(/^\\/api\\/chat\\/presence\\/([0-9a-f-]{36})$/i);
+ if(presenceMatch&&req.method==="GET"){
+  let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
+  const peer=presenceMatch[1];
+  if(peer===user.sub)return json({ok:true,data:{online:true}});
+  const shared=await sql`SELECT id FROM direct_conversations
+   WHERE ((user_low_id=${user.sub} AND user_high_id=${peer}) OR (user_low_id=${peer} AND user_high_id=${user.sub}))
+   AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_id=${user.sub} AND b.blocked_id=${peer}) OR (b.blocker_id=${peer} AND b.blocked_id=${user.sub}))
+   LIMIT 1`;
+  if(!shared.length)return fail("Status pengguna tidak tersedia.",404);
+  if(!env.CHAT_INBOX)return fail("Layanan chat belum dikonfigurasi.",503);
+  const presence=await env.CHAT_INBOX.getByName(peer).fetch("https://chat-inbox.internal/presence");
+  if(!presence.ok)return fail("Status pengguna belum dapat diperiksa.",503);
+  const status=await presence.json();
+  return json({ok:true,data:{online:status.online===true}});
+ }
  const advancedResponse=await handleAdvancedRoutes({req,env,url,path,sql,auth,json,fail,readJson});
  if(advancedResponse)return advancedResponse;
  const socialResponse=await handleSocialRoutes({req,env,url,path,sql,auth,json,fail,readJson,avatarReadUrl,storageReadUrl,storagePut,readLimitedBody,imageExtension});
