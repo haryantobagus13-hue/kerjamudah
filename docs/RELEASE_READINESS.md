@@ -24,34 +24,34 @@ Status audit: pengerjaan pada branch `feat/social-purple-redesign` dan Neon TEST
 - Android build workflow memeriksa izin GPS dan kamera.
 - Pengujian API/browser ditambah untuk fitur baru; pemeriksaan sintaks JavaScript juga diperluas.
 
-## Sudah ada sebelumnya dan tetap harus diuji ulang
+## Sudah diuji dan dikonfirmasi pengguna
 
-- Login/registrasi, sesi persisten, ubah kata sandi, profil, dan foto profil.
-- Chat langsung per pasangan pengguna, lampiran, berbagi lokasi, dan penanda pesan belum dibaca.
-- Notifikasi dalam aplikasi, notifikasi pertemanan, suka, komentar, dan pesan.
-- Verifikasi akun manual dan antrean moderasi admin.
-- Alur lowongan/jasa lama yang masih relevan dengan spesifikasi final.
+- Chat dua akun: pengiriman dan penerimaan pesan lintas akun sudah berhasil diuji pengguna.
+- Kamera dan GPS/lokasi pada HP: sudah berhasil diuji pengguna.
+- Media: unggah, thumbnail, pemutaran, dan alur file sudah berhasil diuji pengguna.
+
+
 
 ## Batasan fitur tambahan yang masih harus diuji
 
 - Preferensi notifikasi mengendalikan notifikasi dalam aplikasi pada beberapa alur yang sudah dihubungkan; seluruh tipe notifikasi harus diaudit sebelum dianggap konsisten. Push saat aplikasi tertutup tetap memerlukan FCM.
 - Statistik tayangan menghitung pengguna yang masuk dan unik per hari; bukan jumlah impression mentah, bukan analitik anonim, dan belum menyediakan grafik periode.
 - Rekomendasi pengguna memakai sinyal komunitas yang tersedia; personalisasi keterampilan/kota masih perlu evaluasi kualitas dan kontrol privasi.
-- Chat kini memakai WebSocket terautentikasi melalui Cloudflare Durable Objects; polling 30 detik hanya menjadi fallback saat WebSocket tidak tersambung. Pemeriksaan otomatis terbaru membuktikan handshake WebSocket, belum membuktikan pengiriman lintas dua akun secara end-to-end. Status online/terakhir aktif belum tersedia. Push native saat aplikasi tertutup tetap memerlukan FCM. Lampiran yang gagal unggah perlu dipilih ulang; tombol coba ulang saat ini untuk pesan teks.
+- Chat memakai WebSocket terautentikasi melalui Cloudflare Durable Objects; polling 30 detik menjadi fallback saat WebSocket terputus. Status Online/Offline di header chat sudah diterapkan dan lulus uji API serta browser di TEST. Status ini menunjukkan koneksi chat aktif, bukan riwayat terakhir aktif. Push native saat aplikasi tertutup tetap memerlukan FCM. Lampiran yang gagal unggah masih perlu dipilih ulang; tombol coba ulang saat ini untuk pesan teks.
 
 ## Belum boleh dinyatakan selesai
 
-1. **Push notification ketika aplikasi tertutup:** pusat notifikasi dalam aplikasi sudah ada, tetapi push native belum aktif. Memerlukan proyek Firebase/FCM, `google-services.json`, kredensial pengiriman server, dan pengaturan secret pada GitHub/Cloudflare.
-2. **Penghapusan data akun sepenuhnya:** saat ini tersedia permintaan, masa tunggu, pembatalan, dan review admin. Pipeline penghapusan/anonymisasi final belum dijalankan; perlu kebijakan retensi transaksi, chat, ulasan, dan media sebelum implementasi final. Tidak ada data QA yang dihapus.
-3. **Verifikasi chat lintas akun:** handshake WebSocket terautentikasi sudah lulus pada API TEST. Pengiriman dan penerimaan pesan real-time oleh dua akun QA yang benar-benar login masih perlu diuji manual; browser mock tidak membuktikan pengiriman lintas akun. Status online dan push saat aplikasi tertutup belum tersedia.
-4. **Uji izin kamera/GPS di HP fisik:** manifest dan alur input sudah disiapkan, tetapi izin dan perilaku kamera/GPS tetap perlu diuji pada perangkat nyata dan beberapa versi Android.
-5. **Uji dua akun QA nyata:** alur pertemanan, follow, chat, file, notifikasi, laporan, dan privasi harus diuji lintas dua akun; browser mock tidak menggantikan pengujian backend dua akun.
-6. **Rilis publik:** workflow saat ini menghasilkan APK debug TEST. APK rilis memerlukan keystore/signing, versi rilis, kebijakan privasi/ketentuan yang final, serta pemeriksaan Play Store.
-7. **OTP email/nomor HP:** perubahan nomor HP tetap terkunci karena verifikasi OTP belum diaktifkan.
+1. **Push notification ketika aplikasi tertutup:** pusat notifikasi dalam aplikasi sudah ada, tetapi push native belum aktif. Memerlukan proyek Firebase/FCM, file konfigurasi Android, kredensial pengiriman server, dan secret pada GitHub/Cloudflare.
+2. **Penghapusan data akun sepenuhnya:** permintaan, masa tunggu, pembatalan, dan antrean persetujuan admin sudah ada. Namun belum ada proses terjadwal yang menghapus/menganonimkan seluruh data. Sebelum dibuat, perlu kebijakan retensi untuk chat, transaksi, ulasan, laporan, dan media. Data QA tidak boleh ikut terhapus.
+3. **OTP email/nomor HP:** belum diaktifkan. Perlu memilih penyedia email/SMS dan menyiapkan kredensial serta aturan pembatasan percobaan; jangan menganggap verifikasi manual akun sebagai OTP.
+4. **Rilis publik:** workflow saat ini menghasilkan APK debug TEST. APK rilis memerlukan keystore/signing, versi rilis, kebijakan privasi/ketentuan final, serta pemeriksaan Play Store.
+5. **Pemeriksaan akhir APK terbaru:** setelah build terbaru selesai, pasang APK tersebut dan verifikasi indikator Online/Offline pada dua akun/perangkat. Pengujian sebelumnya oleh pengguna untuk chat, kamera/GPS, dan media sudah dinyatakan berhasil.
+
+
 
 ## Aturan lingkungan
 
 - Jangan deploy ke Worker produksi atau database default/parent.
 - Migrasi di atas hanya diterapkan pada branch Neon TEST `br-lucky-lab-bii9f8j2`.
 - Jangan menghapus data QA atau menjalankan pembersihan massal.
-- Jangan merge PR #3 tanpa persetujuan eksplisit pemilik.
+- Jangan merge PR #5 atau mengubah produksi tanpa persetujuan eksplisit pemilik.
