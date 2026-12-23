@@ -1,3 +1,0 @@
-# Copy to .dev.vars for local development only. Never commit real values.
-DATABASE_URL=postgresql://USER:PASSWORD@HOST/kerjamudah?sslmode=require
-JWT_SECRET=replace-with-a-random-secret-at-least-32-bytes
