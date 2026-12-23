@@ -52,7 +52,7 @@ async function createPersistentSession(sql,user,req){
 }
 async function activeSession(sql,payload){
  if(!payload.sid)return true;
- const rows=await sql`SELECT id FROM user_sessions WHERE id=${payload.sid} AND user_id=${payload.sub} AND revoked_at IS NULL LIMIT 1`;
+ const rows=await sql`SELECT id FROM user_sessions WHERE id=${payload.sid} AND user_id=${payload.sub} AND revoked_at IS NULL AND expires_at>now() LIMIT 1`;
  if(rows.length)await sql`UPDATE user_sessions SET last_used_at=now() WHERE id=${payload.sid}`;
  return rows.length>0;
 }
@@ -120,7 +120,7 @@ async function handle(req,env){
   if(!rows.length||!rows[0].is_active||!(await verifyPassword(password,rows[0].password_hash)))return fail("Email atau kata sandi salah.",401);
   await sql`DELETE FROM login_rate_limits WHERE key_hash=${pairKey}`;
   const user={id:rows[0].id,email:rows[0].email,full_name:rows[0].full_name,role:rows[0].role};
-  const session=await createPersistentSession(sql,user);
+  const session=await createPersistentSession(sql,user,req);
   return json({ok:true,data:{token:await issueToken(user,env,session.id),refresh_token:session.refreshToken,user}});
  }
  if(path==="/api/auth/logout"&&req.method==="POST"){
@@ -143,7 +143,7 @@ async function handle(req,env){
    const bytes=crypto.getRandomValues(new Uint8Array(32));
    const nextRefreshToken=Array.from(bytes,byte=>byte.toString(16).padStart(2,"0")).join("");
    const nextHash=await hashRateLimitKey(nextRefreshToken);
-   const rotated=await sql`UPDATE user_sessions SET refresh_token_hash=${nextHash},last_used_at=now() WHERE refresh_token_hash=${oldHash} AND revoked_at IS NULL RETURNING id,user_id`;
+   const rotated=await sql`UPDATE user_sessions SET refresh_token_hash=${nextHash},last_used_at=now() WHERE refresh_token_hash=${oldHash} AND revoked_at IS NULL AND expires_at>now() RETURNING id,user_id`;
    if(!rotated.length)return fail("Sesi masuk sudah dicabut. Silakan masuk kembali.",401);
    const sessionId=rotated[0].id;
    const users=await sql`SELECT id,email,full_name,role FROM users WHERE id=${rotated[0].user_id} AND is_active=true LIMIT 1`;
@@ -156,7 +156,7 @@ async function handle(req,env){
   if(legacy.sid)return fail("Token pembaruan tidak ditemukan. Silakan masuk kembali.",401);
   const users=await sql`SELECT id,email,full_name,role FROM users WHERE id=${legacy.sub} AND is_active=true LIMIT 1`;
   if(!users.length)return fail("Akun tidak aktif atau tidak ditemukan.",401);
-  const user=users[0],session=await createPersistentSession(sql,user);
+  const user=users[0],session=await createPersistentSession(sql,user,req);
   return json({ok:true,data:{token:await issueToken(user,env,session.id),refresh_token:session.refreshToken,user}});
  }
  if(path==="/api/auth/change-password"&&req.method==="POST"){
