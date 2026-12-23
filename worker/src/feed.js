@@ -96,7 +96,7 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     const isImage=["image/jpeg","image/png","image/webp"].includes(type);
     const isVideo=["video/mp4","video/webm","video/quicktime"].includes(type);
     if(!isImage&&!isVideo)return fail("Gunakan foto JPG, PNG, WebP atau video MP4, WebM, MOV.");
-    let bytes;try{bytes=await readLimitedBody(req,isImage?15*1024*1024:500*1024*1024)}catch(e){return fail("Ukuran media terlalu besar atau file tidak dapat dibaca.",413);}
+    let bytes;try{bytes=await readLimitedBody(req,isImage?5*1024*1024:20*1024*1024)}catch(e){return fail("Ukuran media terlalu besar atau file tidak dapat dibaca.",413);}
     if(!bytes.length)return fail("File media kosong.");
     let ext;
     if(isImage)ext=imageExtension(bytes,type);
