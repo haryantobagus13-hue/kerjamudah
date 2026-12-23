@@ -48,8 +48,9 @@ if(email&&password){
  assert(notificationPreferences.r.ok&&notificationPreferences.data?.ok&&typeof notificationPreferences.data.data?.messages==="boolean","Notification preferences endpoint failed.");
  assert(sessions.r.ok&&sessions.data?.ok&&Array.isArray(sessions.data.data),"Device sessions endpoint failed.");
  const currentSession=sessions.data.data.find(session=>session.current===true);
- assert(currentSession?.expires_at&&Date.parse(currentSession.expires_at)>Date.now(),"Current device session must have a future expiry.");
- assert(currentSession.device_label,"Current device session must record its device label.");
+ assert(currentSession?.expires_at,"Current device session must include an expiry.");
+ assert(Date.parse(currentSession.expires_at)>Date.now(),"Current device session must have a future expiry.");
+ assert(typeof currentSession.device_label==="string"&&currentSession.device_label.trim().length>0,"Current device session must record a device label.");
  assert(securityEvents.r.ok&&securityEvents.data?.ok&&Array.isArray(securityEvents.data.data),"Security event history endpoint failed.");
  assert(recommendations.r.ok&&recommendations.data?.ok&&Array.isArray(recommendations.data.data),"Personalized recommendations endpoint failed.");
  assert(warnings.r.ok&&warnings.data?.ok&&Array.isArray(warnings.data.data),"Account warnings endpoint failed.");
