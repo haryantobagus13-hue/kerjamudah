@@ -30,7 +30,7 @@ async function storageListParts(env,key,uploadId){
  const response=await storage(env).fetch(url.toString(),{method:"GET"});
  if(!response.ok)throw new Error("STORAGE_MULTIPART_LIST_FAILED_"+response.status);
  const xml=await response.text(),parts=[];const re=/<Part>[\s\S]*?<PartNumber>(\d+)<\/PartNumber>[\s\S]*?<ETag>([^<]+)<\/ETag>[\s\S]*?<\/Part>/g;
- for(const match of xml.matchAll(re))parts.push({part_number:Number(match[1]),etag:match[2].replace(/&quot;/g,'"').replace(/&amp;/g,'&')});
+ for(const match of xml.matchAll(re))parts.push({part_number:Number(match[1]),etag:match[2].replace(/&quot;/g,'"').replace(/&#34;/g,'"').replace(/&#x22;/gi,'"').replace(/&amp;/g,'&')});
  return parts;
 }
 async function storageCompleteMultipart(env,key,uploadId,parts){
