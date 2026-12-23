@@ -109,6 +109,7 @@ try{
  await page.locator("#reportDialog").waitFor({state:"hidden"});
  await page.locator("#blockUser").click();
  assert(calls.some(x=>x.path==="/api/users/"+ownerId+"/block"&&x.method==="POST"),"Blokir pengguna tidak terpanggil.");
+ await page.waitForURL("**/explore.html");
  console.log("PASS profil publik menampilkan jaringan, pertemanan, blokir, dan laporkan.");
  await page.goto(base+"/connections.html?id="+ownerId+"&type=friends",{waitUntil:"domcontentloaded"});
  await page.locator("#connectionsList .user-card").waitFor({state:"visible"});
