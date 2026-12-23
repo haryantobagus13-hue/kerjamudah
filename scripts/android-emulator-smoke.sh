@@ -20,6 +20,17 @@ echo "Launching $COMPONENT"
 timeout 30s adb shell am start -W -n "$COMPONENT"
 sleep 12
 
+# Capture app state before exercising Back so emulator/system UI failures are diagnosable.
+timeout 20s adb shell dumpsys activity activities > "$RESULTS/activity-before-back.txt" || true
+timeout 15s adb shell pidof "$PACKAGE" > "$RESULTS/app-pid-before-back.txt" || true
+timeout 30s adb logcat -d -t 5000 > "$RESULTS/logcat-before-back.txt" || true
+timeout 20s adb exec-out screencap -p > "$RESULTS/screen-before-back.png" || true
+if [ ! -s "$RESULTS/app-pid-before-back.txt" ]; then
+  echo "KerjaMudah process exited before Android Back was tested."
+  grep -Ei "FATAL EXCEPTION|Fatal signal|Process: id\\.kerjamudah|chromium|AndroidRuntime|Capacitor|WebView" "$RESULTS/logcat-before-back.txt" | tail -n 250 || true
+  exit 1
+fi
+
 # Verify the native Android Back button shows a cancelable exit dialog on Beranda.
 timeout 15s adb shell input keyevent 4
 sleep 2
@@ -40,8 +51,17 @@ if ! timeout 15s adb shell cat "$DUMP_PATH" > "$RESULTS/back-dialog.xml" 2>/dev/
 fi
 if ! grep -q "Ingin keluar dari KerjaMudah" "$RESULTS/back-dialog.xml"; then
   echo "Android Back did not show the KerjaMudah exit confirmation on Beranda."
-  echo "Captured UI hierarchy:"
+  timeout 20s adb shell dumpsys activity activities > "$RESULTS/activity-after-back-failure.txt" || true
+  timeout 15s adb shell pidof "$PACKAGE" > "$RESULTS/app-pid-after-back-failure.txt" || true
+  timeout 30s adb logcat -d -t 8000 > "$RESULTS/logcat-after-back-failure.txt" || true
+  timeout 20s adb exec-out screencap -p > "$RESULTS/screen-after-back-failure.png" || true
+  echo "=== Captured UI hierarchy ==="
   head -c 12000 "$RESULTS/back-dialog.xml" || true
+  echo
+  echo "=== App process before/after Back ==="
+  cat "$RESULTS/app-pid-before-back.txt" "$RESULTS/app-pid-after-back-failure.txt" || true
+  echo "=== Relevant Android crash, ANR and WebView logs ==="
+  grep -Ei "FATAL EXCEPTION|Fatal signal|ANR in|Process: id\\.kerjamudah|chromium|AndroidRuntime|Capacitor|WebView|not responding" "$RESULTS/logcat-before-back.txt" "$RESULTS/logcat-after-back-failure.txt" | tail -n 300 || true
   exit 1
 fi
 
