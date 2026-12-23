@@ -1,6 +1,7 @@
 // Additive Beranda feed, media, social-action and direct-message API routes.
 export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,readJson,avatarReadUrl,storagePut,storageDelete,readLimitedBody,imageExtension}) {
   const me = async () => { try { return await auth(req,env); } catch { return null; } };
+  const isBlocked=async(a,b)=>{const rows=await sql`SELECT 1 FROM user_blocks WHERE (blocker_id=${a} AND blocked_id=${b}) OR (blocker_id=${b} AND blocked_id=${a}) LIMIT 1`;return rows.length>0;};
   if (path === "/api/feed" && req.method === "GET") {
     const type = url.searchParams.get("type") || "";
     const city = String(url.searchParams.get("city") || "").trim().slice(0,100);
@@ -24,6 +25,7 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
         AND (${city}='' OR p.city ILIKE ${"%"+city+"%"})
         AND (${validPostType}='' OR p.post_type=${validPostType})
         AND (${validPostId}='' OR p.id::text=${validPostId})
+        AND (${viewer?.sub||null} IS NULL OR NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_id=${viewer?.sub||null} AND b.blocked_id=p.owner_id) OR (b.blocker_id=p.owner_id AND b.blocked_id=${viewer?.sub||null})))
       ORDER BY p.created_at DESC`;
     const data = await Promise.all(rows.map(async r => ({
       ...r, avatar_url: await avatarReadUrl(env,r.avatar_url), media_url: r.media_url ? await avatarReadUrl(env,r.media_url) : null,
@@ -102,8 +104,9 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
   const postLikeMatch = path.match(/^\/api\/feed\/posts\/([0-9a-f-]{36})\/like$/i);
   if(postLikeMatch && req.method==="POST"){
     const user=await me(); if(!user)return fail("Silakan masuk terlebih dahulu.",401);
-    const exists=await sql`SELECT id FROM feed_posts WHERE id=${postLikeMatch[1]} AND status='published' LIMIT 1`;
+    const exists=await sql`SELECT id,owner_id FROM feed_posts WHERE id=${postLikeMatch[1]} AND status='published' LIMIT 1`;
     if(!exists.length)return fail("Postingan tidak ditemukan.",404);
+    if(exists[0].owner_id!==user.sub&&await isBlocked(user.sub,exists[0].owner_id))return fail("Postingan tidak tersedia.",404);
     const prior=await sql`DELETE FROM feed_post_likes WHERE post_id=${postLikeMatch[1]} AND user_id=${user.sub} RETURNING post_id`;
     if(!prior.length)await sql`INSERT INTO feed_post_likes(post_id,user_id) VALUES(${postLikeMatch[1]},${user.sub}) ON CONFLICT DO NOTHING`;
     const count=await sql`SELECT COUNT(*)::int AS like_count FROM feed_post_likes WHERE post_id=${postLikeMatch[1]}`;
@@ -111,6 +114,10 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
   }
   const postCommentsMatch = path.match(/^\/api\/feed\/posts\/([0-9a-f-]{36})\/comments$/i);
   if(postCommentsMatch && req.method==="GET"){
+    const viewer=await me();
+    const owner=await sql`SELECT owner_id FROM feed_posts WHERE id=${postCommentsMatch[1]} AND status='published' LIMIT 1`;
+    if(!owner.length)return fail("Postingan tidak ditemukan.",404);
+    if(viewer&&owner[0].owner_id!==viewer.sub&&await isBlocked(viewer.sub,owner[0].owner_id))return fail("Postingan tidak tersedia.",404);
     const rows=await sql`SELECT c.id,c.body,c.created_at,u.full_name FROM feed_post_comments c JOIN users u ON u.id=c.user_id WHERE c.post_id=${postCommentsMatch[1]} ORDER BY c.created_at ASC LIMIT 100`;
     return json({ok:true,data:rows});
   }
@@ -118,8 +125,9 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     const user=await me(); if(!user)return fail("Silakan masuk terlebih dahulu.",401);
     let b;try{b=await readJson(req)}catch{return fail("Format komentar tidak valid.");}
     const body=String(b.body||"").trim().slice(0,2000);if(!body)return fail("Komentar tidak boleh kosong.");
-    const exists=await sql`SELECT id FROM feed_posts WHERE id=${postCommentsMatch[1]} AND status='published' LIMIT 1`;
+    const exists=await sql`SELECT id,owner_id FROM feed_posts WHERE id=${postCommentsMatch[1]} AND status='published' LIMIT 1`;
     if(!exists.length)return fail("Postingan tidak ditemukan.",404);
+    if(exists[0].owner_id!==user.sub&&await isBlocked(user.sub,exists[0].owner_id))return fail("Postingan tidak tersedia.",404);
     const rows=await sql`INSERT INTO feed_post_comments(post_id,user_id,body) VALUES(${postCommentsMatch[1]},${user.sub},${body}) RETURNING id,body,created_at`;
     return json({ok:true,data:rows[0]},201);
   }
