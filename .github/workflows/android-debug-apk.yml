@@ -60,13 +60,13 @@ jobs:
               marker = "dependencies {"
               if marker not in content:
                   raise SystemExit("Android root Gradle dependencies block was not found")
-              content = content.replace(marker, marker + "\\n        " + dependency, 1)
+              content = content.replace(marker, marker + "\n        " + dependency, 1)
               root.write_text(content)
           app = Path("android/app/build.gradle")
           app_content = app.read_text()
           apply = "apply plugin: 'com.google.gms.google-services'"
           if apply not in app_content:
-              app.write_text(app_content.rstrip() + "\\n\\n" + apply + "\\n")
+              app.write_text(app_content.rstrip() + "\n\n" + apply + "\n")
           PY
       - name: Install native Android Back navigation and exit confirmation
         run: |
@@ -92,7 +92,8 @@ jobs:
           required = [
               "android.permission.ACCESS_COARSE_LOCATION",
               "android.permission.ACCESS_FINE_LOCATION",
-              "android.permission.CAMERA",\n              "android.permission.POST_NOTIFICATIONS",
+              "android.permission.CAMERA",
+              "android.permission.POST_NOTIFICATIONS",
           ]
           missing = [permission for permission in required if f'android:name="{permission}"' not in content]
           if missing:
@@ -131,7 +132,7 @@ jobs:
               html = page.read_text()
               if "push-notifications.js" in html:
                   continue
-              match = re.search(r'<script src="[^"]*session\\.js[^"]*"></script>', html)
+              match = re.search(r'<script src="[^"]*session\.js[^"]*"></script>', html)
               if match:
                   html = html[:match.end()] + '<script src="./push-notifications.js"></script>' + html[match.end():]
                   page.write_text(html)
@@ -144,7 +145,7 @@ jobs:
               raise SystemExit("Android application element was not found")
           metadata = '<meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="kerjamudah_messages" />'
           if "com.google.firebase.messaging.default_notification_channel_id" not in content:
-              content = content[:end + 1] + "\\n        " + metadata + content[end + 1:]
+              content = content[:end + 1] + "\n        " + metadata + content[end + 1:]
               manifest.write_text(content)
           PY
 
