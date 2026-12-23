@@ -40,7 +40,7 @@ async function uploadMultipartFile(file,parentKey=""){
      etag=await new Promise((resolve,reject)=>{
       const xhr=new XMLHttpRequest();xhr.open("PUT",signed.signed_url);xhr.setRequestHeader("content-type","application/octet-stream");
       xhr.upload.onprogress=event=>{if(event.lengthComputable)status.textContent="Mengunggah "+Math.min(99,Math.round(((part-1+event.loaded/event.total)/total)*100))+"% · bagian "+part+"/"+total;};
-      xhr.onload=()=>{if(xhr.status>=200&&xhr.status<300){const value=xhr.getResponseHeader("ETag");value?resolve(value):reject(new Error("Object Storage tidak mengembalikan ETag."));}else reject(new Error("Unggahan bagian gagal (HTTP "+xhr.status+")."));};
+      xhr.onload=()=>{if(xhr.status>=200&&xhr.status<300)resolve("uploaded");else reject(new Error("Unggahan bagian gagal (HTTP "+xhr.status+")."));};
       xhr.onerror=()=>reject(new Error("Koneksi terputus. Bagian yang sudah selesai tersimpan dan unggahan bisa dilanjutkan."));
       xhr.onabort=()=>reject(new Error("Unggahan dibatalkan."));xhr.send(blob);
      });
@@ -52,7 +52,7 @@ async function uploadMultipartFile(file,parentKey=""){
   }
   const finalParts=Array.from(completed.entries()).sort((a,b)=>a[0]-b[0]).map(([part_number,etag])=>({part_number,etag}));
   status.textContent="Menyelesaikan unggahan...";
-  const result=await api("/api/feed/media/complete",{method:"POST",body:JSON.stringify({media_key:session.media_key,upload_id:session.upload_id,parts:finalParts})});
+  const result=await api("/api/feed/media/complete",{method:"POST",body:JSON.stringify({media_key:session.media_key,upload_id:session.upload_id})});
   localStorage.removeItem(resumeKey);return result;
  }catch(error){throw error;}
 }
