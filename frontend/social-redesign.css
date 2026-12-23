@@ -65,3 +65,5 @@ img{max-width:100%}
   .profile-social-stats a{flex:1;min-width:0;flex-direction:column;gap:2px;padding:10px 4px}
   .profile-social-stats span{font-size:10px;white-space:nowrap}
 }
+
+.verified-badge{display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:4px 9px;border-radius:999px;background:#e9f8f0;color:#14734b;font-size:12px;font-weight:800;vertical-align:middle;white-space:nowrap}.verified-badge::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#1e9b64}
