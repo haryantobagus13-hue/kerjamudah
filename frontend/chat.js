@@ -16,7 +16,6 @@ let pendingTextMessage = null;
 let pendingAttachment = null;
 let pendingLocation = null;
 let sendingMessage = false;
-let refreshCycle = 0;
 let realtimeSocket = null;
 let realtimeReconnectTimer = null;
 let realtimeAttempts = 0;
@@ -281,7 +280,6 @@ async function openConversation(id) {
   await loadMessages();
   if (refreshTimer) clearInterval(refreshTimer);
   refreshTimer = null;
-  refreshCycle = 0;
   connectChatRealtime();
   startRealtimeFallback();
 }
