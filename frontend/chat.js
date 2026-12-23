@@ -157,7 +157,7 @@ $("messageForm").addEventListener("submit", async event => {
   if (!body) return;
   const conversationId = active;
   try {
-    $("messageStatus").textContent = "Mengirim...";
+    $("messageStatus").textContent = "Mengirim...";\n    $("retryMessage").hidden = true;
     await api("/api/conversations/" + encodeURIComponent(conversationId) + "/messages", {
       method: "POST",
       body: JSON.stringify({ message_type: "text", body, reply_to_message_id: replyToMessage })
@@ -173,7 +173,7 @@ $("messageForm").addEventListener("submit", async event => {
   }
 });
 
-$("messageSearchForm").addEventListener("submit",event=>{event.preventDefault();searchMessages()});
+$("retryMessage").addEventListener("click",()=>$("messageForm").requestSubmit());\n$("messageSearchForm").addEventListener("submit",event=>{event.preventDefault();searchMessages()});
 $("showPinnedMessages").addEventListener("click",loadPinnedMessages);
 document.addEventListener("click",async event=>{
   const reply=event.target.closest("[data-reply-message]");
