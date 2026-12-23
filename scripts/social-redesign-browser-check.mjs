@@ -35,6 +35,7 @@ await page.route(apiBase+"/**",async route=>{
  if(path==="/api/feed/drafts"&&method==="POST"){const body=JSON.parse(req.postData()||"{}");const row={...body,id:body.id||"draft-qa",updated_at:new Date().toISOString()};draftRows=[row,...draftRows.filter(x=>x.id!==row.id)];return route.fulfill(json({id:row.id,updated_at:row.updated_at},201));}
  if(path.startsWith("/api/feed/drafts/")&&method==="DELETE"){draftRows=draftRows.filter(x=>!path.endsWith(x.id));return route.fulfill(json({deleted:true}));}
  if(path.startsWith("/api/feed/posts/")&&path.endsWith("/save")&&(method==="POST"||method==="DELETE"))return route.fulfill(json({saved:method==="POST"}));
+ if(path.startsWith("/api/feed/posts/")&&path.endsWith("/report")&&method==="POST")return route.fulfill(json({id:"post-report-qa",status:"open"},201));
  if(path==="/api/account/deletion-request"&&method==="GET")return route.fulfill(json(null));
  if(path==="/api/account/export"&&method==="GET")return route.fulfill(json({account:me,profile:{},posts:[],drafts:[],saved_posts:[],notifications:[],conversations:[],messages:[]}));
  if(path==="/api/admin/account-deletions"&&method==="GET")return route.fulfill(json([]));
@@ -79,6 +80,13 @@ try{
  assert(calls.some(x=>x.path==="/api/users/"+ownerId+"/follow"&&x.method==="POST"),"Follow dari feed tidak terpanggil.");
  await page.locator("#feedList [data-save-post]").first().click();
  assert(calls.some(x=>x.path.startsWith("/api/feed/posts/")&&x.path.endsWith("/save")&&x.method==="POST"),"Simpan postingan dari feed tidak terpanggil.");
+ await page.locator("#feedList [data-report-post]").first().click();
+ await page.locator("#postReportDialog").waitFor({state:"visible"});
+ await page.locator("#postReportForm select[name=reason]").selectOption("spam");
+ await page.locator("#postReportForm textarea[name=details]").fill("Uji laporan postingan.");
+ await page.locator("#postReportForm [type=submit]").click();
+ await page.waitForFunction(()=>document.querySelector("#postReportStatus")?.textContent.includes("berhasil dikirim"));
+ assert(calls.some(x=>x.path.startsWith("/api/feed/posts/")&&x.path.endsWith("/report")&&x.method==="POST"),"Laporan postingan tidak terpanggil.");
  const nav=await page.locator(".bottom-nav").innerText();assert(["Beranda","Jelajahi","Pesan","Profil"].every(x=>nav.includes(x)),"Navigasi utama tidak sesuai.");
  for(const item of [{v:"job",n:1},{v:"service",n:1},{v:"skill",n:1},{v:"",n:4}]){await page.locator('[data-feed-filter="'+item.v+'"]').click();await page.waitForFunction(n=>document.querySelectorAll("#feedList .post-card").length===n,item.n)}
  console.log("PASS feed: Semua, Lowongan, Jasa, Keahlian dan empat jenis postingan.");
