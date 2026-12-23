@@ -273,6 +273,7 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
       LEFT JOIN user_profiles p ON p.user_id=u.id
       LEFT JOIN direct_conversation_user_state s ON s.conversation_id=c.id AND s.user_id=${user.sub}
       WHERE (c.user_low_id=${user.sub} OR c.user_high_id=${user.sub}) AND s.hidden_at IS NULL
+        AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_id=${user.sub} AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=${user.sub}))
         AND (${q}='' OR u.full_name ILIKE ${"%"+q+"%"} OR u.username ILIKE ${"%"+q+"%"})
       ORDER BY COALESCE((SELECT MAX(m.created_at) FROM direct_messages m WHERE m.conversation_id=c.id),c.updated_at) DESC LIMIT 100`;
     return json({ok:true,data:await Promise.all(rows.map(async r=>({...r,avatar_url:await avatarReadUrl(env,r.avatar_url)})))});
@@ -291,6 +292,8 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
     const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
     const c=await sql`SELECT id FROM direct_conversations WHERE id=${mediaUpload[1]} AND (user_low_id=${user.sub} OR user_high_id=${user.sub}) LIMIT 1`;
     if(!c.length)return fail("Percakapan tidak ditemukan.",404);
+    const mediaPeer=c[0].user_low_id===user.sub?c[0].user_high_id:c[0].user_low_id;
+    if(await isBlocked(user.sub,mediaPeer))return fail("Lampiran tidak dapat dikirim karena ada pemblokiran.",403);
     const mime=(req.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
     const image=["image/jpeg","image/png","image/webp"].includes(mime);
     const video=["video/mp4","video/webm","video/quicktime"].includes(mime);
