@@ -21,6 +21,8 @@ let conversationRows = [];
 let conversationFilter = "all";
 
 let messagesLoading = false;
+let lastMessageAt = null;
+let messageRows = [];
 
 window.addEventListener("offline", () => {
   const status = $("messageStatus");
@@ -113,41 +115,76 @@ async function loadConversations(query = "") {
   }
 }
 
+function renderMessage(message) {
+  let content;
+  if (message.message_type === "image") {
+    content = '<img src="' + esc(message.media_url) + '" alt="Foto lampiran" loading="lazy" decoding="async">';
+  } else if (message.message_type === "video") {
+    content = '<video controls preload="none" playsinline data-video-src="' + esc(message.media_url) + '" aria-label="Video lampiran"></video>';
+  } else if (message.message_type === "file") {
+    content = '<a href="' + esc(message.media_url) + '" target="_blank" rel="noopener">📎 ' + esc(message.media_file_name || "Buka file") + '</a>';
+  } else if (message.message_type === "location") {
+    const point = Number(message.location_latitude) + "," + Number(message.location_longitude);
+    content = '<a href="https://www.google.com/maps?q=' + encodeURIComponent(point) + '" target="_blank" rel="noopener">📍 Lihat lokasi yang dibagikan</a>';
+  } else {
+    content = esc(message.body);
+  }
+  return '<div class="message-bubble ' + (message.sender_id === getUserId() ? "mine" : "") + '">' +
+    (message.reply_to_body ? '<small class="reply-preview">Balasan untuk: ' + esc(message.reply_to_body) + '</small>' : "") +
+    content + '<time>' + esc(fmt(message.created_at)) + '</time>' +
+    (message.sender_id === getUserId() ? '<small class="message-read-status">' + (message.read_at ? "✓ Dibaca" : "✓ Terkirim") + '</small>' : "") + '</div>';
+}
+function bindLazyVideos(root) {
+  root.querySelectorAll("video[data-video-src]:not([data-lazy-bound])").forEach(video => {
+    video.dataset.lazyBound = "true";
+    const load = () => {
+      if (video.dataset.loaded) return;
+      video.src = video.dataset.videoSrc;
+      video.dataset.loaded = "true";
+      video.load();
+    };
+    if ("IntersectionObserver" in window) {
+      const observer = new IntersectionObserver(entries => {
+        if (entries.some(entry => entry.isIntersecting)) { load(); observer.disconnect(); }
+      }, { root: $("messageList"), rootMargin: "300px 0px" });
+      observer.observe(video);
+    } else load();
+  });
+}
 async function loadMessages(quiet = false) {
   const conversationId = active;
   if (!conversationId || messagesLoading) return;
   messagesLoading = true;
   try {
-    const rows = await api("/api/conversations/" + encodeURIComponent(conversationId) + "/messages");
+    const params = new URLSearchParams();
+    if (quiet && lastMessageAt) params.set("since", lastMessageAt);
+    const suffix = params.toString() ? "?" + params.toString() : "";
+    const rows = await api("/api/conversations/" + encodeURIComponent(conversationId) + "/messages" + suffix);
     if (active !== conversationId) return;
-    $("messageList").innerHTML = rows.map(message => {
-      let content;
-      if (message.message_type === "image") {
-        content = '<img src="' + esc(message.media_url) + '" alt="Foto lampiran" loading="lazy">';
-      } else if (message.message_type === "video") {
-        content = '<video controls preload="none" data-video-src="' + esc(message.media_url) + '" aria-label="Video lampiran"></video>';
-      } else if (message.message_type === "file") {
-        content = '<a href="' + esc(message.media_url) + '" target="_blank" rel="noopener">📎 ' +
-          esc(message.media_file_name || "Buka file") + '</a>';
-      } else if (message.message_type === "location") {
-        const point = Number(message.location_latitude) + "," + Number(message.location_longitude);
-        content = '<a href="https://www.google.com/maps?q=' + encodeURIComponent(point) +
-          '" target="_blank" rel="noopener">📍 Lihat lokasi yang dibagikan</a>';
-      } else {
-        content = esc(message.body);
+    const list = $("messageList");
+    const nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 100;
+    if (!quiet || !lastMessageAt) {
+      messageRows = rows;
+      list.innerHTML = rows.map(renderMessage).join("") || '<div class="social-empty">Belum ada pesan. Mulai percakapan sekarang.</div>';
+    } else if (rows.length) {
+      const known = new Set(messageRows.map(message => String(message.id)));
+      const fresh = rows.filter(message => !known.has(String(message.id)));
+      if (fresh.length) {
+        messageRows.push(...fresh);
+        const empty = list.querySelector(".social-empty");
+        if (empty) empty.remove();
+        list.insertAdjacentHTML("beforeend", fresh.map(renderMessage).join(""));
       }
-      return '<div class="message-bubble ' + (message.sender_id === getUserId() ? "mine" : "") +
-        '">' + (message.reply_to_body?'<small class="reply-preview">Balasan untuk: '+esc(message.reply_to_body)+'</small>':"") + content + '<time>' + esc(fmt(message.created_at)) + '</time>' + (message.sender_id===getUserId()?'<small class="message-read-status">'+(message.read_at?"✓ Dibaca":"✓ Terkirim")+'</small>':"") + '</div>';
-    }).join("") || '<div class="social-empty">Belum ada pesan. Mulai percakapan sekarang.</div>';
-    $("messageList").querySelectorAll("video[data-video-src]").forEach(video=>{if(video.dataset.lazyBound)return;video.dataset.lazyBound="true";const load=()=>{if(video.dataset.loaded)return;video.src=video.dataset.videoSrc;video.dataset.loaded="true";video.load()};if("IntersectionObserver" in window){const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){load();observer.disconnect()}},{rootMargin:"250px 0px"});observer.observe(video)}else load()});
-    if (!quiet) $("messageList").scrollTop = $("messageList").scrollHeight;
+    }
+    if (rows.length) lastMessageAt = rows[rows.length - 1].created_at;
+    bindLazyVideos(list);
+    if (!quiet || nearBottom) list.scrollTop = list.scrollHeight;
   } catch (error) {
     if (active === conversationId) $("messageStatus").textContent = error.message;
   } finally {
     messagesLoading = false;
   }
 }
-
 async function loadPinnedMessages(){
   if(!active)return;
   try{
@@ -177,16 +214,18 @@ async function openConversation(id) {
     $("roomUsername").textContent = "";
     $("roomAvatar").textContent = "KM";
   }
+  messageRows = [];
+  lastMessageAt = null;
   await loadMessages();
   if (refreshTimer) clearInterval(refreshTimer);
   refreshCycle = 0;
   refreshTimer = setInterval(async () => {
-    if (!document.hidden && active === id) {
+    if (!document.hidden && active === id && navigator.onLine) {
       await loadMessages(true);
       refreshCycle += 1;
-      if (refreshCycle % 3 === 0) await loadConversations();
+      if (refreshCycle % 6 === 0) await loadConversations();
     }
-  }, 20000);
+  }, 5000);
 }
 
 async function sendPendingTextMessage() {
@@ -398,7 +437,26 @@ document.getElementById("backToChats")?.addEventListener("click", () => {
 });
 loadConversations();
 loadChatNotifications();
-setInterval(()=>{if(!document.hidden)loadChatNotifications()},45000);
+const notificationTimer = setInterval(() => {
+  if (!document.hidden && navigator.onLine) loadChatNotifications();
+}, 60000);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    if (refreshTimer) clearInterval(refreshTimer);
+    refreshTimer = null;
+    clearInterval(notificationTimer);
+  } else {
+    if (active) {
+      if (refreshTimer) clearInterval(refreshTimer);
+      refreshTimer = setInterval(() => {
+        if (active && !document.hidden && navigator.onLine) loadMessages(true);
+      }, 5000);
+      loadMessages(true);
+    }
+    loadConversations();
+    loadChatNotifications();
+  }
+});
 const initialConversation = new URLSearchParams(location.search).get("conversation");
 if (initialConversation) openConversation(initialConversation);
 if (!token()) window.KM_SESSION?.requireLogin("Masuk untuk menggunakan Pesan KerjaMudah.");
