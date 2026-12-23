@@ -86,7 +86,7 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     if(!key.startsWith("feed-media/"+user.sub+"/")||key.includes("..")||!uploadId)return fail("Data unggahan tidak valid.",403);
     const normalized=(await storageListParts(env,key,uploadId)).sort((a,b)=>a.part_number-b.part_number);
     if(normalized.length<1||normalized.length>50||normalized.some((p,i)=>p.part_number!==i+1||!p.etag))return fail("Daftar bagian unggahan tidak lengkap.");
-    await storageCompleteMultipart(env,key,uploadId,normalized);
+    try{await storageCompleteMultipart(env,key,uploadId,normalized)}catch(error){return fail("Object Storage gagal menyelesaikan unggahan: "+String(error?.message||"").slice(0,300),502);}
     const mediaType=(key.endsWith(".thumb.jpg")||/\.(jpg|png|webp)$/i.test(key))?"image":"video";
     return json({ok:true,data:{media_key:key,media_type:mediaType}},201);
   }
