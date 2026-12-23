@@ -67,6 +67,7 @@ jobs:
           permissions = """
               <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
               <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+              <uses-permission android:name="android.permission.CAMERA" />
           """
           if "android.permission.ACCESS_FINE_LOCATION" not in content:
               content = content[:index + 1] + permissions + content[index + 1:]
@@ -85,6 +86,7 @@ jobs:
           required = {
               "android.permission.ACCESS_COARSE_LOCATION",
               "android.permission.ACCESS_FINE_LOCATION",
+              "android.permission.CAMERA",
           }
           if not required.issubset(permissions):
               raise SystemExit("Foreground GPS permissions are missing from the Android manifest")
@@ -151,13 +153,14 @@ jobs:
         working-directory: android
         run: ./gradlew --no-daemon assembleDebug
 
-      - name: Verify APK package identity and GPS permissions
+      - name: Verify APK package identity, GPS and camera permissions
         run: |
           APK="android/app/build/outputs/apk/debug/app-debug.apk"
           AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
           "$AAPT" dump badging "$APK" | grep -F "package: name='id.kerjamudah.app'"
           "$AAPT" dump permissions "$APK" | grep -F "android.permission.ACCESS_COARSE_LOCATION"
           "$AAPT" dump permissions "$APK" | grep -F "android.permission.ACCESS_FINE_LOCATION"
+          "$AAPT" dump permissions "$APK" | grep -F "android.permission.CAMERA"
 
       - name: Enable KVM when available
         run: |
