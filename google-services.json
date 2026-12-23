@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "771723837969",
+    "project_id": "kerjamudah",
+    "storage_bucket": "kerjamudah.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:771723837969:android:96ca24807642bc92a067b0",
+        "android_client_info": {
+          "package_name": "id.kerjamudah.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAabv2co67g_-D1E3O9USPfCK2I2Xyr8bc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
