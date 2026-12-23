@@ -14,7 +14,7 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
       CASE WHEN p.public_skills THEN p.skills ELSE ARRAY[]::text[] END AS skills,
       (SELECT COUNT(*)::int FROM user_follows f WHERE f.followed_id=u.id) AS followers_count,
       (SELECT COUNT(*)::int FROM user_follows f WHERE f.follower_id=u.id) AS following_count,
-      (SELECT COUNT(*)::int FROM user_friendships fr WHERE fr.user_low_id=LEAST(u.id,${user.sub}) AND fr.user_high_id=GREATEST(u.id,${user.sub})) AS friend_count,
+      (SELECT COUNT(*)::int FROM user_friendships fr WHERE fr.user_low_id=u.id OR fr.user_high_id=u.id) AS friend_count,
       CASE WHEN EXISTS(SELECT 1 FROM user_friendships fr WHERE fr.user_low_id=LEAST(u.id,${user.sub}) AND fr.user_high_id=GREATEST(u.id,${user.sub})) THEN 'friends'
         WHEN EXISTS(SELECT 1 FROM friend_requests fr WHERE fr.requester_id=${user.sub} AND fr.recipient_id=u.id AND fr.status='pending') THEN 'outgoing_pending'
         WHEN EXISTS(SELECT 1 FROM friend_requests fr WHERE fr.requester_id=u.id AND fr.recipient_id=${user.sub} AND fr.status='pending') THEN 'incoming_pending'
@@ -160,7 +160,7 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
       COALESCE(p.public_posts,false) AS public_posts,
       (SELECT COUNT(*)::int FROM user_follows f WHERE f.followed_id=u.id) AS followers_count,
       (SELECT COUNT(*)::int FROM user_follows f WHERE f.follower_id=u.id) AS following_count,
-      (SELECT COUNT(*)::int FROM user_friendships fr WHERE fr.user_low_id=LEAST(u.id,${viewer?.sub||"00000000-0000-0000-0000-000000000000"}::uuid) AND fr.user_high_id=GREATEST(u.id,${viewer?.sub||"00000000-0000-0000-0000-000000000000"}::uuid)) AS friend_count,
+      (SELECT COUNT(*)::int FROM user_friendships fr WHERE fr.user_low_id=u.id OR fr.user_high_id=u.id) AS friend_count,
       CASE WHEN ${viewer?.sub||null} IS NULL THEN 'none'
         WHEN EXISTS(SELECT 1 FROM user_friendships fr WHERE fr.user_low_id=LEAST(u.id,${viewer?.sub||"00000000-0000-0000-0000-000000000000"}::uuid) AND fr.user_high_id=GREATEST(u.id,${viewer?.sub||"00000000-0000-0000-0000-000000000000"}::uuid)) THEN 'friends'
         WHEN EXISTS(SELECT 1 FROM friend_requests fr WHERE fr.requester_id=${viewer?.sub||null} AND fr.recipient_id=u.id AND fr.status='pending') THEN 'outgoing_pending'
