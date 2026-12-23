@@ -105,6 +105,9 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
       )
       SELECT reviewed.user_id,reviewed.status,changed.is_verified FROM reviewed JOIN changed ON changed.id=reviewed.user_id`;
     if(!rows.length)return fail("Permohonan tidak ditemukan atau sudah diproses.",404);
+    const title=status==="approved"?"Akun berhasil diverifikasi":"Permohonan verifikasi belum disetujui";
+    const message=status==="approved"?"Akunmu sekarang memiliki tanda terverifikasi.":(note||"Permohonan verifikasi belum disetujui. Kamu dapat memperbaiki informasi lalu mengajukan kembali.");
+    await sql`INSERT INTO notifications(user_id,type,title,body,reference_type,reference_id) VALUES(${rows[0].user_id},'verification_status',${title},${message},'verification_request',${adminVerification[1]})`;
     return json({ok:true,data:rows[0]});
   }
   const userSearch=path==="/api/users/search"&&req.method==="GET";
