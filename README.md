@@ -17,7 +17,7 @@ Cloudflare D1 dan Cloudflare R2 bukan bagian dari arsitektur proyek ini.
 **Sumber pengerjaan aktif:** branch `feat/social-purple-redesign`, melalui Pull Request [#3 — KerjaMudah Social Redesign](https://github.com/haryantobagus13-hue/kerjamudah/pull/3).
 
 - PR #3 masih berstatus draft dan belum digabung ke `main`.
-- Commit kode terakhir yang telah divalidasi otomatis: `60a4764f2b6906697c7629d7f5451f38f1966bf3`.
+- Commit terakhir yang telah divalidasi otomatis, termasuk smoke test Android emulator: `77d0311cb2baa6c75454a73c3d2cae8494d3f5c5`.
 - Perubahan dan deployment dilakukan pada lingkungan TEST. Workflow deployment hanya menargetkan Worker `kerjamudah-api-test`; produksi tidak menjadi target.
 - Branch lama dan PR #2 bukan lagi sumber pengerjaan aktif.
 
@@ -28,6 +28,7 @@ Pada commit tersebut, GitHub Actions berhasil menjalankan:
 - Pemeriksaan API TEST, termasuk verifikasi environment/CORS, alur autentikasi QA, profil dan privasi data, pertemanan, blokir/laporan, verifikasi akun, postingan tersimpan/draf, preferensi notifikasi, sesi dan keamanan akun, moderasi, ekspor/pengajuan penghapusan akun, serta endpoint CV khusus yang harus sudah tidak tersedia.
 - Validasi backend dan konfigurasi Wrangler, deployment Worker TEST, serta rangkaian API checks setelah deployment.
 - Browser Playwright pada preview, termasuk feed/filter, komposer, Jelajahi, profil, pertemanan, blokir/laporan, retry chat dengan ID idempotensi yang sama, penyimpanan, preferensi notifikasi, pusat keamanan, dan responsivitas 320–1440 piksel.
+- Build debug APK, pemeriksaan identitas paket dan izin kamera/lokasi, pemasangan serta peluncuran di Android emulator; tombol Back menampilkan dialog konfirmasi keluar dan pembatalan menjaga aplikasi tetap berjalan.
 
 Pengujian browser memakai data tiruan untuk mensimulasikan interaksi UI; API checks memakai satu akun admin QA. Hasil ini **belum membuktikan seluruh fitur aplikasi telah berfungsi di penggunaan nyata** dan bukan pengganti pengujian dua akun TEST, media/lokasi dengan perangkat nyata, maupun pengujian Android pada APK terbaru.
 
@@ -42,8 +43,9 @@ Hal-hal berikut masih harus diperiksa pada versi terbaru branch ini sebelum apli
 - Audit validasi input, hak akses, sesi login/logout, dan perlindungan endpoint.
 - Pengujian browser/responsivitas pada ukuran layar utama dan pemeriksaan error JavaScript.
 - Pengujian dua akun TEST sungguhan untuk follow/pertemanan, percakapan dua arah, status baca, blokir/laporan, dan privasi lintas akun.
-- Pengujian kamera, GPS/lokasi, unggah foto/video/file, navigasi Android, izin runtime, dan kestabilan pada perangkat nyata.
-- Jalankan workflow build APK + Android emulator untuk HEAD terbaru, lalu instal dan lakukan pengujian manual di HP Android. Build lama atau APK debug tidak boleh dianggap sebagai APK rilis.
+- Pengujian dua akun TEST sungguhan untuk follow/pertemanan, percakapan dua arah, status baca, blokir/laporan, dan privasi lintas akun.
+- Pengujian kamera, GPS/lokasi, unggah foto/video/file, izin runtime, dan kestabilan pada HP Android nyata.
+- APK yang dihasilkan saat ini adalah **debug APK**, bukan APK release yang ditandatangani untuk distribusi publik. Build debug lama atau APK debug tidak boleh dianggap sebagai APK rilis.
 - Pemeriksaan optimasi ukuran APK, izin Android, performa, dan kesiapan rilis.
 
 ### Keputusan desain yang berlaku
