@@ -141,7 +141,7 @@ async function loadPostComments(postId,showAll=false){
    event.preventDefault();if(!requireAuth())return;
    const form=event.currentTarget,field=form.elements.body,button=form.querySelector("button[type=submit]"),body=field.value.trim();
    if(!body)return;button.disabled=true;
-   try{await api("/api/feed/posts/"+encodeURIComponent(postId)+"/comments",{method:"POST",body:JSON.stringify({body})});await loadPostComments(postId,false);const card=document.querySelector('.post-card[data-post-id="'+CSS.escape(postId)+'"]');const action=card?.querySelector('[data-action="comment"]');if(action){const count=Number((action.textContent.match(/(\\d+)/)||[])[1]||0)+1;action.textContent="Komentar · "+count;} }
+   try{await api("/api/feed/posts/"+encodeURIComponent(postId)+"/comments",{method:"POST",body:JSON.stringify({body})});await loadPostComments(postId,false);const card=document.querySelector('.post-card[data-post-id="'+CSS.escape(postId)+'"]');const action=card?.querySelector('[data-action="comment"]');if(action){const count=Number((action.textContent.match(/(\d+)/)||[])[1]||0)+1;action.textContent="Komentar · "+count;} }
    catch(error){toast(error.message||"Komentar belum berhasil dikirim.");button.disabled=false;}
   });
  }catch(error){section.innerHTML='<p class="comments-error">'+esc(error.message||"Komentar belum dapat dimuat.")+'</p><button type="button" class="comments-retry">Coba lagi</button>';section.querySelector(".comments-retry")?.addEventListener("click",()=>loadPostComments(postId,showAll));}
