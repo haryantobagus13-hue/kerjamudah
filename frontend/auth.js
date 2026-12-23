@@ -64,6 +64,20 @@ forgotButton?.addEventListener("click",async()=>{
  }finally{forgotButton.disabled=false}
 });
 const resendButton=document.getElementById("resendVerification");
+const resendCooldownKey="km_verify_resend_after";
+let resendTimer=null;
+function startResendCooldown(seconds=60){
+ const until=Date.now()+seconds*1000;
+ try{localStorage.setItem(resendCooldownKey,String(until))}catch{}
+ if(resendTimer)clearInterval(resendTimer);
+ const tick=()=>{
+  let remaining=0;try{remaining=Math.max(0,Math.ceil((Number(localStorage.getItem(resendCooldownKey)||0)-Date.now())/1000))}catch{}
+  if(resendButton){resendButton.disabled=remaining>0;resendButton.textContent=remaining>0?("Kirim lagi dalam "+remaining+" detik"):"Kirim verifikasi";}
+  if(!remaining&&resendTimer){clearInterval(resendTimer);resendTimer=null}
+ };
+ tick();if(!resendTimer)resendTimer=setInterval(tick,1000);
+}
+if(resendButton)startResendCooldown(0);
 resendButton?.addEventListener("click",async()=>{
  const email=String(document.getElementById("resendEmail")?.value||form?.elements.namedItem("email")?.value||"").trim().toLowerCase();
  const password=String(document.getElementById("resendPassword")?.value||form?.elements.namedItem("password")?.value||"");
@@ -77,9 +91,9 @@ resendButton?.addEventListener("click",async()=>{
   if(!user)throw new Error("Akun tidak ditemukan. Periksa kembali email dan kata sandi.");
   if(user.emailVerified){if(statusEl)statusEl.textContent="Email ini sudah terverifikasi. Silakan tekan Masuk ke akun.";return;}
   await firebase("accounts:sendOobCode",{requestType:"VERIFY_EMAIL",idToken:signed.idToken});
-  if(statusEl)statusEl.textContent="Tautan verifikasi baru sudah diminta. Periksa Inbox, Spam, dan folder Promosi.";
- }catch(error){if(statusEl)statusEl.textContent=error.message||"Email verifikasi belum dapat dikirim. Periksa email dan kata sandi."}
- finally{resendButton.disabled=false}
+  startResendCooldown(60);
+  if(statusEl)statusEl.textContent="Tautan verifikasi sudah diminta. Tunggu 60 detik sebelum meminta lagi. Periksa Inbox, Spam, dan folder Promosi.";
+ }catch(error){if(statusEl)statusEl.textContent=error.message||"Email verifikasi belum dapat dikirim. Periksa email dan kata sandi.";resendButton.disabled=false;resendButton.textContent="Kirim verifikasi"}
 });
 if(kind==="register"&&form){
  try{const old=JSON.parse(sessionStorage.getItem("km_register_draft")||"{}");fields.forEach(name=>{const input=form.elements.namedItem(name);if(input&&old[name])input.value=old[name];})}catch{}
@@ -102,6 +116,7 @@ form?.addEventListener("submit",async event=>{
    const resendEmail=document.getElementById("resendEmail");
    if(resendEmail)resendEmail.value=email;
    await firebase("accounts:sendOobCode",{requestType:"VERIFY_EMAIL",idToken:created.idToken});
+   startResendCooldown(60);
    const draft={full_name:String(values.get("full_name")||"").trim(),email,phone:String(values.get("phone")||"").trim()};
    localStorage.setItem(draftKey,JSON.stringify(draft));
    if(statusEl)statusEl.textContent="Email verifikasi sudah dikirim. Buka tautan di email, lalu masuk kembali ke KerjaMudah. Jika belum masuk, isi kata sandi pada bagian Verifikasi Email dan tekan Kirim verifikasi.";
@@ -139,6 +154,7 @@ form?.addEventListener("submit",async event=>{
  if(kind==="register"&&String(error.message||"").includes("EMAIL_EXISTS")){
   const panel=document.getElementById("verificationPanel");
   if(panel)panel.hidden=false;
+  startResendCooldown(0);
   const resendEmail=document.getElementById("resendEmail");
   if(resendEmail)resendEmail.value=email;
   if(statusEl)statusEl.textContent="Email ini sudah terdaftar. Jika belum diverifikasi, isi kata sandi pada bagian Verifikasi Email lalu tekan Kirim verifikasi.";
