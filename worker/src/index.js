@@ -3,6 +3,7 @@ import { neon } from "@neondatabase/serverless";
 import { AwsClient } from "aws4fetch";
 import { handleFeedRoutes } from "./feed.js";
 import { handleSocialRoutes } from "./social.js";
+import { handleAdvancedRoutes } from "./advanced.js";
 
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer"}});
 const MAX_BODY_BYTES=16*1024;
@@ -65,6 +66,8 @@ async function consumeLoginAttempt(sql,keyHash,limit){
 async function handle(req,env){
  if(req.method==="OPTIONS")return new Response(null,{status:204});
  const url=new URL(req.url),path=url.pathname,sql=sqlFor(env);
+ const advancedResponse=await handleAdvancedRoutes({req,env,url,path,sql,auth,json,fail,readJson});
+ if(advancedResponse)return advancedResponse;
  const socialResponse=await handleSocialRoutes({req,env,url,path,sql,auth,json,fail,readJson,avatarReadUrl,storageReadUrl,storagePut,readLimitedBody,imageExtension});
  if(socialResponse)return socialResponse;
  const feedResponse=await handleFeedRoutes({req,env,url,path,sql,auth,json,fail,readJson,avatarReadUrl,storagePut,storageDelete,readLimitedBody,imageExtension});
