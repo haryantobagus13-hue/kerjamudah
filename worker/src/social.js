@@ -378,7 +378,7 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
     if(req.method==="GET"){
       await sql`UPDATE direct_messages SET read_at=now() WHERE conversation_id=${c[0].id} AND sender_id<>${user.sub} AND read_at IS NULL`;
       const rows=await sql`SELECT m.id,m.sender_id,m.body,m.message_type,m.media_mime_type,m.media_file_name,m.location_latitude,m.location_longitude,m.created_at,m.read_at,u.full_name AS sender_name
-        ,m.media_key FROM direct_messages m JOIN users u ON u.id=m.sender_id
+        ,m.media_key,m.reply_to_message_id,parent.body AS reply_to_body FROM direct_messages m JOIN users u ON u.id=m.sender_id LEFT JOIN direct_messages parent ON parent.id=m.reply_to_message_id
         WHERE m.conversation_id=${c[0].id} ORDER BY m.created_at ASC LIMIT 300`;
       return json({ok:true,data:await Promise.all(rows.map(async m=>({...m,media_url:m.media_key?await storageReadUrl(env,m.media_key):null,media_key:undefined})))});
     }
@@ -387,13 +387,15 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
     const body=String(b.body||"").trim().slice(0,4000);
     const mediaKey=String(b.media_key||"").trim(),mime=String(b.media_mime_type||"").slice(0,120),fileName=String(b.media_file_name||"").replace(/[\/\r\n]/g,"").slice(0,160);
     const lat=b.location_latitude==null?null:Number(b.location_latitude),lon=b.location_longitude==null?null:Number(b.location_longitude);
+    const replyTo=b.reply_to_message_id?String(b.reply_to_message_id):null;
+    if(replyTo){if(!uuid.test(replyTo))return fail("Referensi balasan tidak valid.");const parent=await sql`SELECT id FROM direct_messages WHERE id=${replyTo} AND conversation_id=${c[0].id} LIMIT 1`;if(!parent.length)return fail("Pesan yang dibalas tidak ditemukan.",404)}
     if(type==="text"&&!body)return fail("Pesan tidak boleh kosong.");
     if(["image","video","file"].includes(type)&&(!mediaKey.startsWith("chat-media/"+user.sub+"/")||mediaKey.includes("..")||!mime))return fail("Lampiran tidak valid atau bukan milik akunmu.",403);
     if(type==="location"&&(!Number.isFinite(lat)||lat< -90||lat>90||!Number.isFinite(lon)||lon< -180||lon>180))return fail("Titik lokasi tidak valid.");
     if(type==="text"&&(mediaKey||lat!==null||lon!==null))return fail("Isi pesan tidak konsisten.");
-    const rows=await sql`INSERT INTO direct_messages(conversation_id,sender_id,body,message_type,media_key,media_mime_type,media_file_name,location_latitude,location_longitude)
-      VALUES(${c[0].id},${user.sub},${type==="text"?body:null},${type},${["image","video","file"].includes(type)?mediaKey:null},${["image","video","file"].includes(type)?mime:null},${["image","video","file"].includes(type)?(fileName||"Lampiran"):null},${type==="location"?lat:null},${type==="location"?lon:null})
-      RETURNING id,sender_id,body,message_type,media_mime_type,media_file_name,location_latitude,location_longitude,created_at,read_at,media_key`;
+    const rows=await sql`INSERT INTO direct_messages(conversation_id,sender_id,body,message_type,media_key,media_mime_type,media_file_name,location_latitude,location_longitude,reply_to_message_id)
+      VALUES(${c[0].id},${user.sub},${type==="text"?body:null},${type},${["image","video","file"].includes(type)?mediaKey:null},${["image","video","file"].includes(type)?mime:null},${["image","video","file"].includes(type)?(fileName||"Lampiran"):null},${type==="location"?lat:null},${type==="location"?lon:null},${replyTo})
+      RETURNING id,sender_id,body,message_type,media_mime_type,media_file_name,location_latitude,location_longitude,created_at,read_at,media_key,reply_to_message_id`;
     await sql`UPDATE direct_conversations SET updated_at=now() WHERE id=${c[0].id}`;
     const other=c[0].user_low_id===user.sub?c[0].user_high_id:c[0].user_low_id;
     if(await notificationEnabled(sql,other,"messages"))await sql`INSERT INTO notifications(user_id,type,title,body,reference_type,reference_id) VALUES(${other},'message','Pesan baru','Kamu menerima pesan baru.','conversation',${c[0].id})`;
