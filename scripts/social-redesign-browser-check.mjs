@@ -25,6 +25,7 @@ let draftRows=[];
 function json(data,status=200){return {status,contentType:"application/json",headers:{"access-control-allow-origin":base,"access-control-allow-headers":"authorization,content-type,x-upload-id","access-control-allow-methods":"GET,POST,PUT,PATCH,DELETE,OPTIONS"},body:JSON.stringify({ok:true,data})}}
 function feedRows(url){const p=new URL(url).searchParams;let rows=[...posts];if(p.get("post_type"))rows=rows.filter(x=>x.post_kind===p.get("post_type"));if(p.get("type"))rows=rows.filter(x=>x.category===p.get("type")||(p.get("type")==="skill"&&x.post_kind==="skill"));if(p.get("city"))rows=rows.filter(x=>(x.city||"").toLowerCase().includes(p.get("city").toLowerCase()));return rows}
 page.on("pageerror",e=>errors.push(e.message));
+page.on("dialog",dialog=>dialog.type()==="prompt"?dialog.accept("Isi postingan diperbarui"):dialog.accept());
 await page.addInitScript(()=>{window.alert=()=>{};window.confirm=()=>true;window.prompt=(message)=>{const m=String(message||"").toLowerCase();if(m.includes("angka")||m.includes("alasan"))return "1";if(m.includes("posting"))return "Isi postingan diperbarui";return "Keterangan uji otomatis";};});
 page.on("console",m=>{if(m.type()==="error")errors.push(m.text())});
 await page.addInitScript(user=>{const payload=btoa(JSON.stringify({exp:Math.floor(Date.now()/1000)+86400}));localStorage.setItem("km_token","header."+payload+".signature");localStorage.setItem("km_user",JSON.stringify(user))},me);
