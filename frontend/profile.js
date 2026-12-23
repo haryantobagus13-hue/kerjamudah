@@ -244,14 +244,8 @@ fileInput.addEventListener("change", async () => {
   showMessage("Mengunggah foto profil. Jangan tutup halaman dulu.");
 
   try {
-    const response = await fetch(API_BASE + "/api/profile/avatar", {
-      method: "POST",
-      headers: {
-        authorization: "Bearer " + token,
-        "content-type": file.type
-      },
-      body: file
-    });
+    const uploadOptions={method:"POST",headers:{authorization:"Bearer "+token,"content-type":file.type,"x-upload-id":crypto.randomUUID()},body:file};
+    const response=await (window.KM_UPLOAD?window.KM_UPLOAD(API_BASE+"/api/profile/avatar",uploadOptions):fetch(API_BASE+"/api/profile/avatar",uploadOptions));
     const result = await readResponse(response);
     if (!result.data?.avatar_url) {
       throw new Error("Server belum mengembalikan alamat foto yang tersimpan.");
