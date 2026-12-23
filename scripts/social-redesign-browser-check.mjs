@@ -105,7 +105,7 @@ try{
  const reportStatusText=await page.locator("#reportStatus").innerText();
  const reportCalls=calls.filter(x=>x.path==="/api/users/"+ownerId+"/report"&&x.method==="POST");
  console.log("REPORT_FLOW_DIAGNOSTIC",JSON.stringify({status:reportStatusText,requests:reportCalls.length,dialogOpen:await page.locator("#reportDialog").evaluate(el=>el.open)}));
- assert(reportCalls.length>0,"Laporan pengguna tidak terpanggil. Status: "+reportStatusText);
+ assert(reportCalls.length===1,"Satu klik laporkan harus menghasilkan tepat satu permintaan. Ditemukan: "+reportCalls.length+"; status: "+reportStatusText);
  await page.locator("#reportDialog").waitFor({state:"hidden"});
  await page.locator("#blockUser").click();
  assert(calls.some(x=>x.path==="/api/users/"+ownerId+"/block"&&x.method==="POST"),"Blokir pengguna tidak terpanggil.");
