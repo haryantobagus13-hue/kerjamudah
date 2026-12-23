@@ -1,0 +1,24 @@
+(function(){
+ const host=location.hostname,testing=host.includes("feat-")||host==="localhost"||location.protocol==="capacitor:";
+ const apiBase=window.KERJAMUDAH_API_BASE||(testing?"https://kerjamudah-api-test.haryantobagus13.workers.dev":"https://kerjamudah-api.haryantobagus13.workers.dev");
+ const style=document.createElement("style");style.textContent=".km-network-status{display:none;position:sticky;top:0;z-index:1000;padding:8px 14px;text-align:center;font:600 13px/1.4 system-ui,sans-serif;background:#fff3d6;color:#7a4b00;border-bottom:1px solid #efd69a}.km-network-status.is-offline{display:block;background:#ffe7e7;color:#9b1c1c;border-color:#f3b8b8}.km-network-status.is-degraded{display:block;background:#fff3d6;color:#7a4b00;border-color:#efd69a}.km-network-status.is-online{display:none}";document.head.appendChild(style);
+ const bar=document.createElement("div");bar.id="kmNetworkStatus";bar.className="km-network-status";bar.setAttribute("role","status");bar.setAttribute("aria-live","polite");
+ const header=document.querySelector("header");if(header&&header.parentNode)header.insertAdjacentElement("afterend",bar);else document.body.prepend(bar);
+ let checking=false,lastCheck=0;
+ function show(state,message){bar.className="km-network-status "+state;bar.textContent=message;}
+ async function check(force=false){
+  if(checking||(!force&&Date.now()-lastCheck<20000))return;checking=true;lastCheck=Date.now();
+  if(!navigator.onLine){show("is-offline","Tidak ada koneksi internet. Periksa Wi-Fi atau data seluler.");checking=false;return;}
+  try{
+   const response=await fetch(apiBase+"/api/health",{cache:"no-store",signal:AbortSignal.timeout(7000)});
+   const payload=await response.json().catch(()=>null);
+   if(response.ok&&payload?.ok){show("is-online","");}
+   else show("is-degraded","Internet tersedia, tetapi layanan KerjaMudah sedang sulit dijangkau.");
+  }catch{show("is-degraded","Internet tersedia, tetapi server KerjaMudah belum dapat dijangkau. Coba lagi sebentar.");}
+  finally{checking=false;}
+ }
+ window.addEventListener("online",()=>check(true));window.addEventListener("offline",()=>show("is-offline","Tidak ada koneksi internet. Periksa Wi-Fi atau data seluler."));
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)check(true)});
+ window.addEventListener("focus",()=>check(true));
+ check(true);setInterval(()=>{if(!document.hidden)check()},45000);
+})();
