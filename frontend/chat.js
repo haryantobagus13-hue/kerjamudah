@@ -444,7 +444,6 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     if (refreshTimer) clearInterval(refreshTimer);
     refreshTimer = null;
-    clearInterval(notificationTimer);
   } else {
     if (active) {
       if (refreshTimer) clearInterval(refreshTimer);
