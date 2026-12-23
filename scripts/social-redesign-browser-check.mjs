@@ -204,6 +204,7 @@ try{
  assert(calls.some(x=>x.path==="/api/feed/saved"&&x.method==="GET"),"Halaman postingan tersimpan tidak memuat API simpanan.");
  console.log("PASS postingan tersimpan, draf akun, ekspor data dan kontrol penghapusan akun.");
  await page.locator("[data-collection-for]").first().selectOption("88888888-8888-4888-8888-888888888888");
+ for(let n=0;n<20&&!calls.some(x=>x.path==="/api/saved-posts/collection"&&x.method==="POST");n++)await page.waitForTimeout(50);
  assert(calls.some(x=>x.path==="/api/saved-posts/collection"&&x.method==="POST"),"Penempatan postingan ke koleksi tidak terpanggil.");
  await page.goto(base+"/enhancements.html",{waitUntil:"domcontentloaded"});
  await page.locator("#notificationPreferences").waitFor({state:"visible"});
