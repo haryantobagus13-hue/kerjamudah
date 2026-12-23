@@ -37,6 +37,7 @@ await page.route(apiBase+"/**",async route=>{
  if(path==="/api/users/"+ownerId+"/profile"&&method==="GET")return route.fulfill(json({id:ownerId,username:"pemilik-lowongan",full_name:"Pemilik Lowongan",avatar_url:null,bio:"Membuka peluang kerja",city:"Jakarta",province:"DKI Jakarta",skills:["Administrasi"],experience_summary:"",education_level:null,education_detail:null,public_posts:true,followers_count:12,following_count:7,friend_count:8,friend_status:"none",is_following:false,is_verified:true,posts:posts.slice(0,1)}));
  if(path==="/api/users/"+ownerId+"/follow"&&(method==="POST"||method==="DELETE"))return route.fulfill(json({is_following:method==="POST",followers_count:13,following_count:7}));
   if(path==="/api/users/"+ownerId+"/friend-request"&&method==="POST")return route.fulfill(json({status:"outgoing_pending",request_id:"req-qa"}));
+ if(path==="/api/users/"+ownerId+"/report"&&method==="POST")return route.fulfill(json({id:"report-qa",status:"pending"},201));
   if(path==="/api/friend-requests"&&method==="GET")return route.fulfill(json([{request_id:"req-qa",id:ownerId,username:"pemilik-lowongan",full_name:"Pemilik Lowongan"}]));
   if(path==="/api/friend-requests/req-qa"&&method==="DELETE")return route.fulfill(json({cancelled:true}));
   if(path==="/api/friend-requests/req-qa/accept"&&method==="POST")return route.fulfill(json({status:"friends"}));
@@ -101,6 +102,7 @@ try{
  await page.locator("#reportForm textarea[name=details]").fill("Uji laporan otomatis.");
  await page.locator("#reportForm [type=submit]").click();
  await page.locator("#closeReport").click();
+ await page.waitForFunction(()=>document.querySelector("#reportStatus")?.textContent.includes("Laporan berhasil dikirim untuk ditinjau admin."));
  await page.locator("#reportDialog").waitFor({state:"hidden"});
  assert(calls.some(x=>x.path==="/api/users/"+ownerId+"/report"&&x.method==="POST"),"Laporan pengguna tidak terpanggil.");
  await page.locator("#blockUser").click();
