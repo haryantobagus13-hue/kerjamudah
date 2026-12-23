@@ -14,6 +14,17 @@ const otpGroup=document.getElementById("emailOtpCodeGroup");
 const otpInput=loginForm?.elements.namedItem("otp");
 const otpResend=document.getElementById("emailOtpResend");
 const otpSubmit=document.getElementById("emailOtpSubmit");
+const otpEmailInput=loginForm?.elements.namedItem("email");
+otpEmailInput?.addEventListener("input",()=>{
+ if(!otpRequested)return;
+ otpRequested=false;
+ if(otpGroup)otpGroup.hidden=true;
+ if(otpInput)otpInput.value="";
+ if(otpSubmit)otpSubmit.textContent="Kirim OTP";
+ if(otpResend)otpResend.hidden=true;
+ if(otpCountdown){clearInterval(otpCountdown);otpCountdown=null;}
+});
+
 async function requestEmailOtp(email){
  if(otpSubmit)otpSubmit.disabled=true;
  if(statusEl)statusEl.textContent="Mengirim kode OTP ke email...";
