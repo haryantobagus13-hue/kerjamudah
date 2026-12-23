@@ -393,16 +393,25 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
     if(["image","video","file"].includes(type)&&(!mediaKey.startsWith("chat-media/"+user.sub+"/")||mediaKey.includes("..")||!mime))return fail("Lampiran tidak valid atau bukan milik akunmu.",403);
     if(type==="location"&&(!Number.isFinite(lat)||lat< -90||lat>90||!Number.isFinite(lon)||lon< -180||lon>180))return fail("Titik lokasi tidak valid.");
     if(type==="text"&&(mediaKey||lat!==null||lon!==null))return fail("Isi pesan tidak konsisten.");
-    const rows=await sql`INSERT INTO direct_messages(conversation_id,sender_id,body,message_type,media_key,media_mime_type,media_file_name,location_latitude,location_longitude,reply_to_message_id)
-      VALUES(${c[0].id},${user.sub},${type==="text"?body:null},${type},${["image","video","file"].includes(type)?mediaKey:null},${["image","video","file"].includes(type)?mime:null},${["image","video","file"].includes(type)?(fileName||"Lampiran"):null},${type==="location"?lat:null},${type==="location"?lon:null},${replyTo})
+    const clientMessageId=b.client_message_id==null?"":String(b.client_message_id).trim();
+    if(clientMessageId&&!uuid.test(clientMessageId))return fail("ID pesan tidak valid.");
+    const rows=await sql`INSERT INTO direct_messages(conversation_id,sender_id,body,message_type,media_key,media_mime_type,media_file_name,location_latitude,location_longitude,reply_to_message_id,client_message_id)
+      VALUES(${c[0].id},${user.sub},${type==="text"?body:null},${type},${["image","video","file"].includes(type)?mediaKey:null},${["image","video","file"].includes(type)?mime:null},${["image","video","file"].includes(type)?(fileName||"Lampiran"):null},${type==="location"?lat:null},${type==="location"?lon:null},${replyTo},${clientMessageId||null})
+      ON CONFLICT (conversation_id,sender_id,client_message_id) WHERE client_message_id IS NOT NULL DO NOTHING
       RETURNING id,sender_id,body,message_type,media_mime_type,media_file_name,location_latitude,location_longitude,created_at,read_at,media_key,reply_to_message_id`;
+    const inserted=rows.length>0;
+    if(!inserted){
+      const existing=await sql`SELECT id,sender_id,body,message_type,media_mime_type,media_file_name,location_latitude,location_longitude,created_at,read_at,media_key,reply_to_message_id FROM direct_messages WHERE conversation_id=${c[0].id} AND sender_id=${user.sub} AND client_message_id=${clientMessageId} LIMIT 1`;
+      if(!existing.length)return fail("Pesan belum tersimpan. Silakan coba lagi.",503);
+      rows.push(existing[0]);
+    }
     await sql`UPDATE direct_conversations SET updated_at=now() WHERE id=${c[0].id}`;
     const other=c[0].user_low_id===user.sub?c[0].user_high_id:c[0].user_low_id;
-    if(await notificationEnabled(sql,other,"messages"))await sql`INSERT INTO notifications(user_id,type,title,body,reference_type,reference_id) VALUES(${other},'message','Pesan baru','Kamu menerima pesan baru.','conversation',${c[0].id})`;
+    if(inserted&&await notificationEnabled(sql,other,"messages"))await sql`INSERT INTO notifications(user_id,type,title,body,reference_type,reference_id) VALUES(${other},'message','Pesan baru','Kamu menerima pesan baru.','conversation',${c[0].id})`;
     await sql`INSERT INTO direct_conversation_user_state(conversation_id,user_id,hidden_at) VALUES(${c[0].id},${user.sub},NULL),(${c[0].id},${other},NULL)
       ON CONFLICT(conversation_id,user_id) DO UPDATE SET hidden_at=NULL`;
     const created=rows[0];
-    return json({ok:true,data:{...created,media_url:created.media_key?await storageReadUrl(env,created.media_key):null,media_key:undefined}},201);
+    return json({ok:true,data:{...created,media_url:created.media_key?await storageReadUrl(env,created.media_key):null,media_key:undefined}},inserted?201:200);
   }
   return null;
 }
