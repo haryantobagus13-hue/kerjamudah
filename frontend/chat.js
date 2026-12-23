@@ -97,7 +97,7 @@ async function loadConversations(query = "") {
     const unread = rows.reduce((total, conversation) => total + Number(conversation.unread_count || 0), 0);
     $("chatBadge").hidden = !unread;
     $("chatBadge").textContent = unread > 99 ? "99+" : String(unread);
-    document.querySelectorAll("[data-profile-link]").forEach(link => link.addEventListener("click", event => event.stopPropagation()));
+    
     document.querySelectorAll("[data-open-chat]").forEach(element => {
       element.onclick = () => openConversation(element.dataset.openChat);
     });
