@@ -109,6 +109,7 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     if(exists[0].owner_id!==user.sub&&await isBlocked(user.sub,exists[0].owner_id))return fail("Postingan tidak tersedia.",404);
     const prior=await sql`DELETE FROM feed_post_likes WHERE post_id=${postLikeMatch[1]} AND user_id=${user.sub} RETURNING post_id`;
     if(!prior.length)await sql`INSERT INTO feed_post_likes(post_id,user_id) VALUES(${postLikeMatch[1]},${user.sub}) ON CONFLICT DO NOTHING`;
+    if(!prior.length&&exists[0].owner_id!==user.sub)await sql`INSERT INTO notifications(user_id,type,title,body,reference_type,reference_id) VALUES(${exists[0].owner_id},'post_like','Postinganmu mendapat suka baru','Seseorang menyukai postinganmu.','post',${postLikeMatch[1]})`;
     const count=await sql`SELECT COUNT(*)::int AS like_count FROM feed_post_likes WHERE post_id=${postLikeMatch[1]}`;
     return json({ok:true,data:{liked:!prior.length,like_count:count[0].like_count}});
   }
@@ -129,6 +130,7 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     if(!exists.length)return fail("Postingan tidak ditemukan.",404);
     if(exists[0].owner_id!==user.sub&&await isBlocked(user.sub,exists[0].owner_id))return fail("Postingan tidak tersedia.",404);
     const rows=await sql`INSERT INTO feed_post_comments(post_id,user_id,body) VALUES(${postCommentsMatch[1]},${user.sub},${body}) RETURNING id,body,created_at`;
+    if(exists[0].owner_id!==user.sub)await sql`INSERT INTO notifications(user_id,type,title,body,reference_type,reference_id) VALUES(${exists[0].owner_id},'post_comment','Komentar baru pada postinganmu','Seseorang mengomentari postinganmu.','post',${postCommentsMatch[1]})`;
     return json({ok:true,data:rows[0]},201);
   }
   const conversationStart = path.match(/^\/api\/feed\/posts\/([0-9a-f-]{36})\/conversation$/i);
