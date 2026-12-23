@@ -31,7 +31,7 @@ async function requestEmailOtp(email){
   startOtpCountdown(Number(data.data?.resend_after)||60);
   if(statusEl)statusEl.textContent="Kode OTP dikirim jika email dapat menerima pesan. Periksa Inbox, Spam, atau Promosi.";
   otpInput?.focus();
- }catch(error){if(statusEl)statusEl.textContent=error.message||"Pengiriman OTP gagal. Tekan Coba lagi.";}
+ }catch(error){if(statusEl)statusEl.textContent=error.message||"Pengiriman OTP gagal. Tekan Coba lagi.";if(!otpRequested&&otpSubmit)otpSubmit.textContent="Coba lagi";if(otpRequested&&otpResend){otpResend.hidden=false;otpResend.disabled=false;otpResend.textContent="Coba lagi";}}
  finally{if(otpSubmit)otpSubmit.disabled=false;}
 }
 function startOtpCountdown(seconds){
