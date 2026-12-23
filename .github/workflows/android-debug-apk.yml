@@ -2,6 +2,14 @@ name: Build KerjaMudah Android Debug APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feat/social-purple-redesign
+    paths:
+      - "frontend/**"
+      - "scripts/android/**"
+      - "capacitor.config.json"
+      - ".github/workflows/android-debug-apk.yml"
 
 permissions:
   contents: read
@@ -14,7 +22,7 @@ jobs:
       - name: Checkout development branch
         uses: actions/checkout@v4
         with:
-          ref: feat/beranda-final-rebuild
+          ref: feat/social-purple-redesign
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -84,6 +92,41 @@ jobs:
 
       - name: Sync web assets and native plugins
         run: npx cap sync android
+
+      - name: Apply the new social logo to native Android launcher icons
+        run: |
+          python3 -m pip install --user cairosvg pillow
+          python3 - <<'PY'
+          from io import BytesIO
+          from pathlib import Path
+          import cairosvg
+          from PIL import Image
+          svg = Path("frontend/icon.svg").read_bytes()
+          source = Image.open(BytesIO(cairosvg.svg2png(bytestring=svg, output_width=1024, output_height=1024))).convert("RGBA")
+          resources = Path("android/app/src/main/res")
+          density_sizes = {"mdpi":48,"hdpi":72,"xhdpi":96,"xxhdpi":144,"xxxhdpi":192}
+          updated = 0
+          for density, size in density_sizes.items():
+              folder = resources / f"mipmap-{density}"
+              if not folder.exists():
+                  continue
+              icon = source.resize((size,size),Image.Resampling.LANCZOS)
+              for name in ("ic_launcher.png","ic_launcher_round.png"):
+                  target = folder / name
+                  if target.exists():
+                      icon.save(target)
+                      updated += 1
+              foreground = Image.new("RGBA",(size,size),(0,0,0,0))
+              safe = source.resize((int(size*0.78),int(size*0.78)),Image.Resampling.LANCZOS)
+              foreground.alpha_composite(safe,((size-safe.width)//2,(size-safe.height)//2))
+              target = folder / "ic_launcher_foreground.png"
+              if target.exists():
+                  foreground.save(target)
+                  updated += 1
+          if updated == 0:
+              raise SystemExit("No native launcher icon resources were updated.")
+          print(f"Updated {updated} native launcher icon files from frontend/icon.svg.")
+          PY
 
       - name: Route Maven Central dependencies through a mirror
         run: |
