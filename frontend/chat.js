@@ -208,7 +208,7 @@ function realtimeSocketUrl() {
   return API_BASE.replace(/^https:/i, "wss:").replace(/^http:/i, "ws:").replace(/\/$/, "") + "/api/chat/realtime";
 }
 function startRealtimeFallback() {
-  if (refreshTimer) return;
+  if (refreshTimer || document.hidden || realtimeSocket?.readyState === WebSocket.OPEN) return;
   refreshTimer = setInterval(() => {
     if (document.hidden || !navigator.onLine || realtimeSocket?.readyState === WebSocket.OPEN) return;
     if (active) loadMessages(true);
@@ -490,8 +490,6 @@ $("newConversationSearch").addEventListener("input", () => {
 
 document.getElementById("backToChats")?.addEventListener("click", () => {
   document.querySelector(".messenger-layout")?.classList.remove("chat-open");
-  if (refreshTimer) clearInterval(refreshTimer);
-  refreshTimer = null;
 });
 loadConversations();
 loadChatNotifications();

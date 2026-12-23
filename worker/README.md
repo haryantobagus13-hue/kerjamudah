@@ -108,3 +108,13 @@ Semua endpoint tambahan dijalankan melalui autentikasi yang sama. Endpoint admin
 ## Belum siap menerima transaksi sungguhan
 
 Payment gateway, split settlement, webhook terverifikasi, refund, payout, verifikasi kontak, pemulihan akun, rate limiting, perlindungan penyalahgunaan, audit log lengkap, serta peninjauan hukum dan privasi harus diselesaikan sebelum peluncuran publik.
+
+
+## Chat realtime (TEST rollout)
+
+- Chat memakai WebSocket terautentikasi melalui Durable Objects SQLite-backed, satu inbox actor per pengguna.
+- Neon PostgreSQL tetap menjadi sumber utama riwayat pesan, status baca, dan notifikasi; Durable Objects hanya meneruskan event realtime dan tidak menggandakan isi pesan.
+- WebSocket Hibernation dipakai agar koneksi idle dapat hibernasi. Saat koneksi realtime terputus, klien memakai polling cadangan 30 detik dan mencoba menyambung kembali dengan jeda bertahap.
+- Neon Realtime tidak diaktifkan.
+- Namespace dan binding pada konfigurasi ini hanya untuk Worker TEST. Jangan menyalin binding atau melakukan deploy ke Worker produksi tanpa audit dan persetujuan.
+- Batas gratis Durable Objects pada Workers Free mencakup 100.000 request/hari, 13.000 GB-s/hari, 5 juta row reads/hari, 100.000 row writes/hari, dan 5 GB data tersimpan. Pada Free plan, operasi dapat gagal setelah batas harian terlampaui; periksa penggunaan sebelum peluncuran publik.
