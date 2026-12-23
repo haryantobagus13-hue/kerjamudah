@@ -19,7 +19,7 @@ Cloudflare D1 dan Cloudflare R2 bukan bagian dari arsitektur proyek ini.
 - PR #3 telah digabung ke `main` melalui squash merge pada 23 Desember 2026.
 - Commit merge: `7f68fe0a3e111816729969f3e24b07a3efee1905`.
 - Perubahan lanjutan dan deployment tetap dibatasi pada lingkungan TEST. Workflow deployment hanya menargetkan Worker `kerjamudah-api-test`; produksi bukan target.
-- Audit otomatis yang pernah lulus adalah bukti pada commit sebelum merge; perubahan setelahnya harus menjalankan ulang pemeriksaan terkait.
+- Pada commit terbaru `e5d1424d857ebc3dc617775a3e28d2da3dd55eaf` (23 Desember 2026), pemeriksaan API, browser, deployment TEST Worker, dan build APK debug kembali lulus. Hasil ini hanya berlaku untuk commit tersebut.
 - Branch lama dan PR #2 bukan lagi sumber pengerjaan aktif.
 
 ### Pemeriksaan yang sudah terkonfirmasi
@@ -31,7 +31,7 @@ Pada commit tersebut, GitHub Actions berhasil menjalankan:
 - Browser Playwright pada preview, termasuk feed/filter, komposer, Jelajahi, profil, pertemanan, blokir/laporan, retry chat dengan ID idempotensi yang sama, penyimpanan, preferensi notifikasi, pusat keamanan, dan responsivitas 320–1440 piksel.
 - Build debug APK, pemeriksaan identitas paket dan izin kamera/lokasi, pemasangan serta peluncuran di Android emulator; tombol Back menampilkan dialog konfirmasi keluar dan pembatalan menjaga aplikasi tetap berjalan.
 
-Pengujian browser memakai data tiruan untuk mensimulasikan interaksi UI; API checks memakai satu akun admin QA. Hasil ini **belum membuktikan seluruh fitur aplikasi telah berfungsi di penggunaan nyata** dan bukan pengganti pengujian dua akun TEST, media/lokasi dengan perangkat nyata, maupun pengujian Android pada APK terbaru.
+Pengujian browser memakai data tiruan untuk mensimulasikan interaksi UI; API checks memakai satu akun admin QA dan membuktikan handshake WebSocket terautentikasi, bukan pengiriman pesan lintas dua akun. Chat menggunakan WebSocket Cloudflare Durable Objects dengan polling 30 detik sebagai fallback. Hasil ini **belum membuktikan seluruh fitur aplikasi telah berfungsi di penggunaan nyata** dan bukan pengganti pengujian dua akun TEST, media/lokasi dengan perangkat nyata, maupun pengujian Android pada APK terbaru. Status online/terakhir aktif dan push native saat aplikasi tertutup belum tersedia.
 
 ### Belum dinyatakan lulus
 
@@ -43,8 +43,7 @@ Hal-hal berikut masih harus diperiksa pada versi terbaru branch ini sebelum apli
 - Audit notifikasi, preferensi notifikasi, serta keamanan dan privasi data.
 - Audit validasi input, hak akses, sesi login/logout, dan perlindungan endpoint.
 - Pengujian browser/responsivitas pada ukuran layar utama dan pemeriksaan error JavaScript.
-- Pengujian dua akun TEST sungguhan untuk follow/pertemanan, percakapan dua arah, status baca, blokir/laporan, dan privasi lintas akun.
-- Pengujian dua akun TEST sungguhan untuk follow/pertemanan, percakapan dua arah, status baca, blokir/laporan, dan privasi lintas akun.
+- Pengujian dua akun TEST sungguhan untuk follow/pertemanan, pesan WebSocket dua arah, status baca, blokir/laporan, notifikasi, dan privasi lintas akun.
 - Pengujian kamera, GPS/lokasi, unggah foto/video/file, izin runtime, dan kestabilan pada HP Android nyata.
 - APK yang dihasilkan saat ini adalah **debug APK**, bukan APK release yang ditandatangani untuk distribusi publik. Build debug lama atau APK debug tidak boleh dianggap sebagai APK rilis.
 - Pemeriksaan optimasi ukuran APK, izin Android, performa, dan kesiapan rilis.
