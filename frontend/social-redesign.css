@@ -485,3 +485,8 @@ body.social-page:has(.messenger-layout){background:#f5f3f9!important}
 .chat-list-filters button.active{background:#6842c7;color:#fff}
 
 /* Keep the retry control's native hidden state authoritative for chat UI and browser checks. */
+
+/* Live chat presence indicator */
+.messenger-layout .room-presence{display:block!important;font-size:11px!important;line-height:1.2;color:#8b8795!important;margin-top:2px}
+.messenger-layout .room-presence.online{color:#16834a!important}
+.messenger-layout .room-presence.online::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#20b66a;margin-right:5px;vertical-align:1px}
