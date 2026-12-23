@@ -34,11 +34,14 @@ async function hashRateLimitKey(value){
  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));
  return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,"0")).join("");
 }
-async function createPersistentSession(sql,user){
+async function createPersistentSession(sql,user,req){
  const bytes=crypto.getRandomValues(new Uint8Array(32));
  const refreshToken=Array.from(bytes,byte=>byte.toString(16).padStart(2,"0")).join("");
  const tokenHash=await hashRateLimitKey(refreshToken);
- const rows=await sql`INSERT INTO user_sessions(user_id,refresh_token_hash) VALUES(${user.id},${tokenHash}) RETURNING id`;
+ const userAgent=(req?.headers.get("user-agent")||"").slice(0,500);
+ const ip=req?.headers.get("CF-Connecting-IP")||"";
+ const ipHash=ip?await hashRateLimitKey("session-ip:"+ip):null;
+ const rows=await sql`INSERT INTO user_sessions(user_id,refresh_token_hash,device_label,user_agent,ip_hash) VALUES(${user.id},${tokenHash},${userAgent.slice(0,120)||null},${userAgent||null},${ipHash}) RETURNING id`;
  return {id:rows[0].id,refreshToken};
 }
 async function activeSession(sql,payload){
@@ -92,7 +95,7 @@ async function handle(req,env){
    )
    SELECT id,email,full_name,role FROM new_user`;
    const user=rows[0];
-   const session=await createPersistentSession(sql,user);
+   const session=await createPersistentSession(sql,user,req);
    const token=await issueToken(user,env,session.id);
    return json({ok:true,data:{token,refresh_token:session.refreshToken,user}},201);
   }catch(err){if(String(err?.message||"").toLowerCase().includes("duplicate")||String(err?.message||"").includes("users_email_key"))return fail("Email sudah digunakan.",409);throw err}
