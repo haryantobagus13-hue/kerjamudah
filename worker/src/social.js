@@ -360,9 +360,9 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
     if(!bytes.length)return fail("File kosong.");
     const zip=bytes[0]===0x50&&bytes[1]===0x4b&&bytes[2]===0x03&&bytes[3]===0x04;
     const ole=bytes.slice(0,8).join(",")==="208,207,17,224,161,177,26,225";
-    const csvValid=()=>{try{return !new TextDecoder("utf-8",{fatal:true}).decode(bytes).includes("\\0")}catch{return false}};
+    const textValid=()=>{try{const value=new TextDecoder("utf-8",{fatal:true}).decode(bytes);return !value.includes("\u0000")}catch{return false}};
     const rtfValid=()=>new TextDecoder().decode(bytes.slice(0,6)).startsWith("{\\\\rtf");
-    let ext=image?imageExtension(bytes,mime):video?(mime==="video/webm"&&bytes[0]===0x1a&&bytes[1]===0x45&&bytes[2]===0xdf&&bytes[3]===0xa3?"webm":(["video/mp4","video/quicktime"].includes(mime)&&String.fromCharCode(...bytes.slice(4,8))==="ftyp"?(mime==="video/mp4"?"mp4":"mov"):null)):mime==="application/pdf"?(new TextDecoder().decode(bytes.slice(0,5))==="%PDF-"?"pdf":null):mime==="text/plain"?"txt":mime==="text/csv"?(csvValid()?"csv":null):(["application/rtf","text/rtf"].includes(mime)?(rtfValid()?"rtf":null):officeTypes.includes(mime)&&zip?({"application/vnd.openxmlformats-officedocument.wordprocessingml.document":"docx","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":"xlsx","application/vnd.openxmlformats-officedocument.presentationml.presentation":"pptx"}[mime]):legacyOffice.includes(mime)&&ole?({"application/msword":"doc","application/vnd.ms-excel":"xls","application/vnd.ms-powerpoint":"ppt"}[mime]):null);
+    let ext=image?imageExtension(bytes,mime):video?(mime==="video/webm"&&bytes[0]===0x1a&&bytes[1]===0x45&&bytes[2]===0xdf&&bytes[3]===0xa3?"webm":(["video/mp4","video/quicktime"].includes(mime)&&String.fromCharCode(...bytes.slice(4,8))==="ftyp"?(mime==="video/mp4"?"mp4":"mov"):null)):mime==="application/pdf"?(new TextDecoder().decode(bytes.slice(0,5))==="%PDF-"?"pdf":null):mime==="text/plain"?(textValid()?"txt":null):mime==="text/csv"?(textValid()?"csv":null):(["application/rtf","text/rtf"].includes(mime)?(rtfValid()?"rtf":null):officeTypes.includes(mime)&&zip?({"application/vnd.openxmlformats-officedocument.wordprocessingml.document":"docx","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":"xlsx","application/vnd.openxmlformats-officedocument.presentationml.presentation":"pptx"}[mime]):legacyOffice.includes(mime)&&ole?({"application/msword":"doc","application/vnd.ms-excel":"xls","application/vnd.ms-powerpoint":"ppt"}[mime]):null);
     if(!ext)return fail("Isi file tidak cocok dengan format yang dipilih.");
     const uploadId=req.headers.get("x-upload-id")||"";const stableId=/^[0-9a-f-]{36}$/i.test(uploadId)?uploadId:crypto.randomUUID();const key="chat-media/"+user.sub+"/"+stableId+"."+ext;
     await storagePut(env,key,bytes,mime);
@@ -377,20 +377,24 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
     if(await isBlocked(user.sub,blockedPeer))return fail("Percakapan tidak tersedia karena ada pemblokiran.",403);
     if(req.method==="GET"){
       await sql`UPDATE direct_messages SET read_at=now() WHERE conversation_id=${c[0].id} AND sender_id<>${user.sub} AND read_at IS NULL`;
-      const rows=await sql`SELECT m.id,m.sender_id,m.body,m.message_type,m.media_mime_type,m.media_file_name,m.location_latitude,m.location_longitude,m.created_at,m.read_at,u.full_name AS sender_name
-        ,m.media_key,m.reply_to_message_id,parent.body AS reply_to_body FROM direct_messages m JOIN users u ON u.id=m.sender_id LEFT JOIN direct_messages parent ON parent.id=m.reply_to_message_id
-        WHERE m.conversation_id=${c[0].id} ORDER BY m.created_at ASC LIMIT 300`;
+      const rows=await sql`SELECT * FROM (
+        SELECT m.id,m.sender_id,m.body,m.message_type,m.media_mime_type,m.media_file_name,m.location_latitude,m.location_longitude,m.created_at,m.read_at,u.full_name AS sender_name
+          ,m.media_key,m.reply_to_message_id,parent.body AS reply_to_body
+        FROM direct_messages m JOIN users u ON u.id=m.sender_id LEFT JOIN direct_messages parent ON parent.id=m.reply_to_message_id
+        WHERE m.conversation_id=${c[0].id} ORDER BY m.created_at DESC LIMIT 100
+      ) recent_messages ORDER BY created_at ASC`;
       return json({ok:true,data:await Promise.all(rows.map(async m=>({...m,media_url:m.media_key?await storageReadUrl(env,m.media_key):null,media_key:undefined})))});
     }
     let b;try{b=await readJson(req)}catch{return fail("Format pesan tidak valid.");}
     const type=["text","image","video","file","location"].includes(b.message_type)?b.message_type:"text";
     const body=String(b.body||"").trim().slice(0,4000);
-    const mediaKey=String(b.media_key||"").trim(),mime=String(b.media_mime_type||"").slice(0,120),fileName=String(b.media_file_name||"").replace(/[\/\r\n]/g,"").slice(0,160);
+    const mediaKey=String(b.media_key||"").trim(),mime=String(b.media_mime_type||"").trim().toLowerCase().slice(0,120),fileName=String(b.media_file_name||"").replace(/[\/\x00-\x1f\x7f]/g,"").slice(0,160);
+    const allowedMimeByType={image:["image/jpeg","image/png","image/webp"],video:["video/mp4","video/webm","video/quicktime"],file:["application/pdf","text/plain","text/csv","application/rtf","text/rtf","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/vnd.openxmlformats-officedocument.presentationml.presentation","application/msword","application/vnd.ms-excel","application/vnd.ms-powerpoint"]};
     const lat=b.location_latitude==null?null:Number(b.location_latitude),lon=b.location_longitude==null?null:Number(b.location_longitude);
     const replyTo=b.reply_to_message_id?String(b.reply_to_message_id):null;
     if(replyTo){if(!uuid.test(replyTo))return fail("Referensi balasan tidak valid.");const parent=await sql`SELECT id FROM direct_messages WHERE id=${replyTo} AND conversation_id=${c[0].id} LIMIT 1`;if(!parent.length)return fail("Pesan yang dibalas tidak ditemukan.",404)}
     if(type==="text"&&!body)return fail("Pesan tidak boleh kosong.");
-    if(["image","video","file"].includes(type)&&(!mediaKey.startsWith("chat-media/"+user.sub+"/")||mediaKey.includes("..")||!mime))return fail("Lampiran tidak valid atau bukan milik akunmu.",403);
+    if(["image","video","file"].includes(type)&&(!mediaKey.startsWith("chat-media/"+user.sub+"/")||mediaKey.includes("..")||!allowedMimeByType[type].includes(mime)))return fail("Lampiran tidak valid, formatnya tidak cocok, atau bukan milik akunmu.",403);
     if(type==="location"&&(!Number.isFinite(lat)||lat< -90||lat>90||!Number.isFinite(lon)||lon< -180||lon>180))return fail("Titik lokasi tidak valid.");
     if(type==="text"&&(mediaKey||lat!==null||lon!==null))return fail("Isi pesan tidak konsisten.");
     const clientMessageId=b.client_message_id==null?"":String(b.client_message_id).trim();

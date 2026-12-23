@@ -16,6 +16,18 @@ let pendingTextMessage = null;
 let pendingAttachment = null;
 let pendingLocation = null;
 let sendingMessage = false;
+let refreshCycle = 0;
+let conversationSearchTimer = null;
+let messagesLoading = false;
+
+window.addEventListener("offline", () => {
+  const status = $("messageStatus");
+  if (status) status.textContent = "Koneksi internet terputus. Pesan yang belum terkirim dapat dicoba ulang saat online.";
+});
+window.addEventListener("online", () => {
+  const status = $("messageStatus");
+  if (status && /koneksi internet terputus/i.test(status.textContent)) status.textContent = "Koneksi kembali. Kamu dapat mencoba mengirim pesan lagi.";
+});
 
 async function api(path, options = {}) {
   const headers = {
@@ -23,10 +35,24 @@ async function api(path, options = {}) {
     ...(options.headers || {}),
     authorization: "Bearer " + token()
   };
-  const response = await fetch(API_BASE + path, { ...options, headers });
-  const result = await response.json().catch(() => null);
-  if (!response.ok || !result?.ok) throw new Error(result?.message || "Permintaan gagal.");
-  return result.data;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 25000);
+  try {
+    const response = await fetch(API_BASE + path, { ...options, headers, signal: options.signal || controller.signal });
+    const result = await response.json().catch(() => null);
+    if (!response.ok || !result?.ok) {
+      const error = new Error(result?.message || (response.status === 429 ? "Terlalu banyak permintaan. Coba beberapa saat lagi." : "Permintaan gagal."));
+      error.status = response.status;
+      throw error;
+    }
+    return result.data;
+  } catch (error) {
+    if (error.name === "AbortError") throw new Error("Koneksi terlalu lama. Periksa jaringan lalu coba kirim ulang.");
+    if (!navigator.onLine || error instanceof TypeError) throw new Error("Koneksi internet terputus. Pesan atau lampiran tetap menunggu untuk dikirim ulang.");
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 function initials(name) {
@@ -84,16 +110,17 @@ async function loadConversations(query = "") {
 
 async function loadMessages(quiet = false) {
   const conversationId = active;
-  if (!conversationId) return;
+  if (!conversationId || messagesLoading) return;
+  messagesLoading = true;
   try {
     const rows = await api("/api/conversations/" + encodeURIComponent(conversationId) + "/messages");
     if (active !== conversationId) return;
     $("messageList").innerHTML = rows.map(message => {
       let content;
       if (message.message_type === "image") {
-        content = '<img src="' + esc(message.media_url) + '" alt="Foto lampiran">';
+        content = '<img src="' + esc(message.media_url) + '" alt="Foto lampiran" loading="lazy">';
       } else if (message.message_type === "video") {
-        content = '<video controls preload="metadata" src="' + esc(message.media_url) + '"></video>';
+        content = '<video controls preload="none" data-video-src="' + esc(message.media_url) + '" aria-label="Video lampiran"></video>';
       } else if (message.message_type === "file") {
         content = '<a href="' + esc(message.media_url) + '" target="_blank" rel="noopener">📎 ' +
           esc(message.media_file_name || "Buka file") + '</a>';
@@ -107,9 +134,12 @@ async function loadMessages(quiet = false) {
       return '<div class="message-bubble ' + (message.sender_id === getUserId() ? "mine" : "") +
         '">' + (message.reply_to_body?'<small class="reply-preview">Balasan untuk: '+esc(message.reply_to_body)+'</small>':"") + content + '<time>' + esc(fmt(message.created_at)) + '</time>' + (message.sender_id===getUserId()?'<small class="message-read-status">'+(message.read_at?"✓ Dibaca":"✓ Terkirim")+'</small>':"") + '<button type="button" data-reply-message="' + esc(message.id) + '">Balas</button><button type="button" data-pin-message="' + esc(message.id) + '">☆ Penting</button></div>';
     }).join("") || '<div class="social-empty">Belum ada pesan. Mulai percakapan sekarang.</div>';
+    $("messageList").querySelectorAll("video[data-video-src]").forEach(video=>{if(video.dataset.lazyBound)return;video.dataset.lazyBound="true";const load=()=>{if(video.dataset.loaded)return;video.src=video.dataset.videoSrc;video.dataset.loaded="true";video.load()};if("IntersectionObserver" in window){const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){load();observer.disconnect()}},{rootMargin:"250px 0px"});observer.observe(video)}else load()});
     if (!quiet) $("messageList").scrollTop = $("messageList").scrollHeight;
   } catch (error) {
     if (active === conversationId) $("messageStatus").textContent = error.message;
+  } finally {
+    messagesLoading = false;
   }
 }
 
@@ -143,12 +173,14 @@ async function openConversation(id) {
   }
   await loadMessages();
   if (refreshTimer) clearInterval(refreshTimer);
+  refreshCycle = 0;
   refreshTimer = setInterval(async () => {
     if (!document.hidden && active === id) {
       await loadMessages(true);
-      await loadConversations($("conversationSearch").value.trim());
+      refreshCycle += 1;
+      if (refreshCycle % 3 === 0) await loadConversations($("conversationSearch").value.trim());
     }
-  }, 5000);
+  }, 20000);
 }
 
 async function sendPendingTextMessage() {
@@ -296,7 +328,8 @@ $("conversationSearchForm").addEventListener("submit", event => {
   loadConversations($("conversationSearch").value.trim());
 });
 $("conversationSearch").addEventListener("input", () => {
-  loadConversations($("conversationSearch").value.trim());
+  clearTimeout(conversationSearchTimer);
+  conversationSearchTimer = setTimeout(() => loadConversations($("conversationSearch").value.trim()), 350);
 });
 
 loadConversations();

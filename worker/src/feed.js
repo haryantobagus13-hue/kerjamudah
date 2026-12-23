@@ -8,6 +8,8 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     const city = String(url.searchParams.get("city") || "").trim().slice(0,100);
     const postType = String(url.searchParams.get("post_type") || "");
     const sharedPost = String(url.searchParams.get("post") || "");
+    const limit = Math.min(30, Math.max(1, Number.parseInt(url.searchParams.get("limit") || "20", 10) || 20));
+    const offset = Math.max(0, Number.parseInt(url.searchParams.get("offset") || "0", 10) || 0);
     const validPostId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sharedPost) ? sharedPost : "";
     const validType = ["offline","online","skill"].includes(type) ? type : "";
     const validPostType = ["job","service","skill","info"].includes(postType) ? postType : "";
@@ -28,7 +30,8 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
         AND (${validPostType}='' OR p.post_type=${validPostType})
         AND (${validPostId}='' OR p.id::text=${validPostId})
         AND (${viewer?.sub||null}::uuid IS NULL OR NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_id=${viewer?.sub||null} AND b.blocked_id=p.owner_id) OR (b.blocker_id=p.owner_id AND b.blocked_id=${viewer?.sub||null})))
-      ORDER BY p.created_at DESC`;
+      ORDER BY p.created_at DESC
+      LIMIT ${limit} OFFSET ${offset}`;
     const data = await Promise.all(rows.map(async r => ({
       ...r, avatar_url: await avatarReadUrl(env,r.avatar_url), media_url: r.media_url ? await avatarReadUrl(env,r.media_url) : null,
       post_kind: r.post_type, post_type: ({job:"LOWONGAN",service:"JASA",skill:"KEAHLIAN",info:"INFORMASI"})[r.post_type] || String(r.category||"").toUpperCase()

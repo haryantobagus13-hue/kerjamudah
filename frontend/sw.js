@@ -1,4 +1,4 @@
-const CACHE = "kerjamudah-preview-v29";
+const CACHE = "kerjamudah-preview-v30";
 const CORE_FILES = [
   "./index.html",
   "./services.html",
@@ -93,28 +93,21 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Cache exact static files only. Never substitute the homepage for a
-  // missing stylesheet, script, image, or other request.
+  // Cache-first for same-origin static assets. Cache version changes on releases.
   event.respondWith((async () => {
     const cached = await caches.match(request, { ignoreSearch: true });
-    const network = fetch(request).then(async (response) => {
-      if (response.ok) {
+    if (cached) return cached;
+    try {
+      const response = await fetch(request);
+      if (response.ok && response.type === "basic") {
         const cache = await caches.open(CACHE);
         await cache.put(request, response.clone());
       }
       return response;
-    });
-    if (cached) {
-      event.waitUntil(network.catch(() => undefined));
-      return cached;
-    }
-    try {
-      return await network;
     } catch {
       return new Response("Konten belum tersedia. Periksa koneksi lalu muat ulang.", {
         status: 503,
         headers: { "Content-Type": "text/plain; charset=utf-8" }
       });
     }
-  })());
-});
+  })());});
