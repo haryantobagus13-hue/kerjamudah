@@ -161,11 +161,11 @@ $("messageFile").addEventListener("change", async () => {
   if (!file || !conversationId) return;
   try {
     $("messageStatus").textContent = "Mengunggah lampiran...";
-    const upload = await api("/api/conversations/" + encodeURIComponent(conversationId) + "/media", {
-      method: "POST",
-      headers: { "content-type": file.type },
-      body: file
-    });
+    const uploadOptions = {method:"POST",headers:{"content-type":file.type,"x-upload-id":crypto.randomUUID()},body:file};
+    const uploadResponse = await (window.KM_UPLOAD ? window.KM_UPLOAD(API_BASE+"/api/conversations/"+encodeURIComponent(conversationId)+"/media",{...uploadOptions,headers:{...uploadOptions.headers,authorization:"Bearer "+token()}}) : fetch(API_BASE+"/api/conversations/"+encodeURIComponent(conversationId)+"/media",{...uploadOptions,headers:{...uploadOptions.headers,authorization:"Bearer "+token()}}));
+    const uploadPayload=await uploadResponse.json().catch(()=>null);
+    if(!uploadResponse.ok||!uploadPayload?.ok)throw new Error(uploadPayload?.message||"Lampiran gagal diunggah.");
+    const upload=uploadPayload.data;
     await api("/api/conversations/" + encodeURIComponent(conversationId) + "/messages", {
       method: "POST",
       body: JSON.stringify({
