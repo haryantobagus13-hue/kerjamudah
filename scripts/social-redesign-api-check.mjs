@@ -10,6 +10,15 @@ console.log("PASS isolated TEST API health and preview CORS.");
 const feed=await request("/api/feed?post_type=info");
 assert(feed.r.ok&&feed.data?.ok===true&&Array.isArray(feed.data.data),"Information feed endpoint failed: HTTP "+feed.r.status+" "+JSON.stringify(feed.data));
 console.log("PASS information feed endpoint.");
+const firstFeedPage=await request("/api/feed?limit=1");
+assert(firstFeedPage.r.ok&&firstFeedPage.data?.ok&&Array.isArray(firstFeedPage.data.data),"Feed cursor first page failed.");
+if(firstFeedPage.data.data.length){
+ const last=firstFeedPage.data.data[firstFeedPage.data.data.length-1];
+ const nextFeedPage=await request("/api/feed?limit=1&before="+encodeURIComponent(last.created_at)+"&before_id="+encodeURIComponent(last.id));
+ assert(nextFeedPage.r.ok&&nextFeedPage.data?.ok&&Array.isArray(nextFeedPage.data.data),"Feed cursor next page failed.");
+ assert(!nextFeedPage.data.data.some(row=>row.id===last.id),"Feed cursor repeated the last post from the previous page.");
+}
+console.log("PASS feed cursor pagination.");
 const jobCategories=await request("/api/job-categories");
 const jobs=await request("/api/jobs");
 const serviceCategories=await request("/api/categories");
