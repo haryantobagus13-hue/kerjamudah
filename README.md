@@ -17,15 +17,19 @@ Cloudflare D1 dan Cloudflare R2 bukan bagian dari arsitektur proyek ini.
 **Sumber pengerjaan aktif:** branch `feat/social-purple-redesign`, melalui Pull Request [#3 — KerjaMudah Social Redesign](https://github.com/haryantobagus13-hue/kerjamudah/pull/3).
 
 - PR #3 masih berstatus draft dan belum digabung ke `main`.
-- Commit terakhir yang tercatat saat pembaruan status ini: `1200156b5b47b94089fe8a7a05fcdd3ad6256456`.
-- Perubahan dan validasi dilakukan pada lingkungan TEST. Produksi tidak menjadi target deployment dalam tahap ini.
+- Commit kode terakhir yang telah divalidasi otomatis: `60a4764f2b6906697c7629d7f5451f38f1966bf3`.
+- Perubahan dan deployment dilakukan pada lingkungan TEST. Workflow deployment hanya menargetkan Worker `kerjamudah-api-test`; produksi tidak menjadi target.
 - Branch lama dan PR #2 bukan lagi sumber pengerjaan aktif.
 
 ### Pemeriksaan yang sudah terkonfirmasi
 
-Pada commit tersebut, pemeriksaan **API checks** dan validasi/deployment **isolated TEST Worker** di GitHub Actions tercatat berhasil.
+Pada commit tersebut, GitHub Actions berhasil menjalankan:
 
-Hasil ini hanya membuktikan workflow pemeriksaan backend dan validasi Worker TEST yang dijalankan pada commit tersebut berhasil. Hasil tersebut **belum membuktikan seluruh fitur aplikasi telah berfungsi**, dan bukan pengganti pengujian browser menyeluruh, pengujian dua akun, maupun pengujian perangkat Android nyata.
+- Pemeriksaan API TEST, termasuk verifikasi environment/CORS, alur autentikasi QA, profil dan privasi data, pertemanan, blokir/laporan, verifikasi akun, postingan tersimpan/draf, preferensi notifikasi, sesi dan keamanan akun, moderasi, ekspor/pengajuan penghapusan akun, serta endpoint CV khusus yang harus sudah tidak tersedia.
+- Validasi backend dan konfigurasi Wrangler, deployment Worker TEST, serta rangkaian API checks setelah deployment.
+- Browser Playwright pada preview, termasuk feed/filter, komposer, Jelajahi, profil, pertemanan, blokir/laporan, retry chat dengan ID idempotensi yang sama, penyimpanan, preferensi notifikasi, pusat keamanan, dan responsivitas 320–1440 piksel.
+
+Pengujian browser memakai data tiruan untuk mensimulasikan interaksi UI; API checks memakai satu akun admin QA. Hasil ini **belum membuktikan seluruh fitur aplikasi telah berfungsi di penggunaan nyata** dan bukan pengganti pengujian dua akun TEST, media/lokasi dengan perangkat nyata, maupun pengujian Android pada APK terbaru.
 
 ### Belum dinyatakan lulus
 
@@ -37,8 +41,9 @@ Hal-hal berikut masih harus diperiksa pada versi terbaru branch ini sebelum apli
 - Audit notifikasi, preferensi notifikasi, serta keamanan dan privasi data.
 - Audit validasi input, hak akses, sesi login/logout, dan perlindungan endpoint.
 - Pengujian browser/responsivitas pada ukuran layar utama dan pemeriksaan error JavaScript.
-- Pengujian kamera, GPS/lokasi, unggah media, navigasi Android, dan kestabilan pada perangkat nyata.
-- Build APK terbaru dari commit branch ini, instalasi, dan pengujian manual di Android. Build lama atau APK debug tidak boleh dianggap sebagai APK rilis.
+- Pengujian dua akun TEST sungguhan untuk follow/pertemanan, percakapan dua arah, status baca, blokir/laporan, dan privasi lintas akun.
+- Pengujian kamera, GPS/lokasi, unggah foto/video/file, navigasi Android, izin runtime, dan kestabilan pada perangkat nyata.
+- Jalankan workflow build APK + Android emulator untuk HEAD terbaru, lalu instal dan lakukan pengujian manual di HP Android. Build lama atau APK debug tidak boleh dianggap sebagai APK rilis.
 - Pemeriksaan optimasi ukuran APK, izin Android, performa, dan kesiapan rilis.
 
 ### Keputusan desain yang berlaku
