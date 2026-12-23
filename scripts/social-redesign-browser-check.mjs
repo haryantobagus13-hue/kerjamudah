@@ -44,6 +44,11 @@ await page.route(apiBase+"/**",async route=>{
  if(method==="OPTIONS")return route.fulfill({status:204,headers:{"access-control-allow-origin":base,"access-control-allow-headers":"authorization,content-type","access-control-allow-methods":"GET,POST,PUT,PATCH,DELETE,OPTIONS"}});
  calls.push({path,method,body:req.postData()});
  if(path==="/api/feed"&&method==="GET")return route.fulfill(json(feedRows(url)));
+ if(/^\/api\/feed\/posts\/[0-9a-f-]+\/comments$/.test(path)&&method==="GET"){
+  const rows=Array.from({length:7},(_,i)=>({id:"comment-"+i,user_id:ownerId,full_name:"Pengguna Komentar "+(i+1),avatar_url:null,body:"Komentar QA "+(i+1),created_at:new Date(Date.now()-(6-i)*60000).toISOString()}));
+  return route.fulfill(json(rows));
+ }
+ if(/^\/api\/feed\/posts\/[0-9a-f-]+\/comments$/.test(path)&&method==="POST")return route.fulfill(json({id:"comment-new",body:JSON.parse(req.postData()||"{}").body,created_at:new Date().toISOString()},201));
  if(path==="/api/feed/saved"&&method==="GET")return route.fulfill(json([{id:"77777777-7777-4777-8777-777777777777",owner_id:ownerId,post_type:"info",category:null,city:null,address:null,body:"Postingan tersimpan QA",wage_amount_idr:null,wage_negotiable:false,skill_name:null,media_url:null,media_type:null,created_at:new Date().toISOString(),full_name:"Pemilik Lowongan",username:"pemilik-lowongan",is_verified:false,avatar_url:null,like_count:0,comment_count:0,is_saved:true,collection_id:null}]));
  if(path==="/api/saved-collections"&&method==="GET")return route.fulfill(json([{id:"88888888-8888-4888-8888-888888888888",name:"Favorit QA",post_count:1}]));
  if(path==="/api/saved-collections"&&method==="POST")return route.fulfill(json({id:"99999999-9999-4999-8999-999999999998",name:"Koleksi QA"},201));
@@ -104,6 +109,18 @@ try{
  let response;for(let n=0;n<30;n++){try{response=await page.goto(base+"/",{waitUntil:"domcontentloaded",timeout:20000});if(response&&response.ok())break}catch{}await page.waitForTimeout(1500)}
  assert(response&&response.ok(),"Preview Beranda tidak dapat dibuka.");
  await page.locator("#feedList .post-card").first().waitFor({state:"visible",timeout:20000});
+ const firstComments=page.locator('.post-comments[data-comments-for="11111111-1111-4111-8111-111111111111"]');
+ await page.waitForFunction(()=>document.querySelectorAll('.post-comments[data-comments-for="11111111-1111-4111-8111-111111111111"] .post-comment').length===5);
+ assert(await firstComments.locator(".post-comment").count()===5,"Feed harus membatasi komentar awal menjadi lima.");
+ assert((await firstComments.locator(".comment-author").first().getAttribute("href"))?.includes("public-profile.html?id="),"Nama pemberi komentar harus membuka profil publik.");
+ await firstComments.locator("[data-show-all-comments]").click();
+ await page.waitForFunction(()=>document.querySelectorAll('.post-comments[data-comments-for="11111111-1111-4111-8111-111111111111"] .post-comment').length===7);
+ assert(await firstComments.locator(".post-comment").count()===7,"Tombol lihat semua harus menampilkan seluruh komentar.");
+ await firstComments.locator("[data-hide-comments]").click();
+ await page.waitForFunction(()=>document.querySelectorAll('.post-comments[data-comments-for="11111111-1111-4111-8111-111111111111"] .post-comment').length===5);
+ await firstComments.locator("textarea[name=body]").fill("Komentar dari pengujian");
+ await firstComments.locator("button[type=submit]").click();
+ assert(calls.some(x=>x.path.endsWith("/comments")&&x.method==="POST"),"Form komentar inline tidak mengirim komentar.");
  assert(await page.locator("#feedList .post-card").count()===4,"Feed tidak menampilkan empat jenis postingan.");
  await page.locator("#feedList [data-follow-owner]").first().click();
  assert(calls.some(x=>x.path==="/api/users/"+ownerId+"/follow"&&x.method==="POST"),"Follow dari feed tidak terpanggil.");
