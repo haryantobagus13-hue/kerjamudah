@@ -483,3 +483,5 @@ body.social-page:has(.messenger-layout){background:#f5f3f9!important}
 .chat-list-filters{display:flex;gap:7px;margin:0 0 9px}
 .chat-list-filters button{border:0;border-radius:18px;padding:8px 13px;background:#f3f1f7;color:#746d80;font-size:12px;font-weight:700}
 .chat-list-filters button.active{background:#6842c7;color:#fff}
+
+/* Keep the retry control's native hidden state authoritative for chat UI and browser checks. */
