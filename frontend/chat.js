@@ -332,6 +332,56 @@ $("conversationSearch").addEventListener("input", () => {
   conversationSearchTimer = setTimeout(() => loadConversations($("conversationSearch").value.trim()), 350);
 });
 
+
+const newConversationPanel = $("newConversationPanel");
+$("newConversationButton").addEventListener("click", () => {
+  newConversationPanel.hidden = !newConversationPanel.hidden;
+  if (!newConversationPanel.hidden) $("newConversationSearch").focus();
+});
+async function searchPeopleForChat(query) {
+  const q = String(query || "").trim();
+  if (q.length < 2) {
+    $("newConversationResults").innerHTML = '<div class="social-empty">Ketik minimal 2 karakter untuk mencari orang.</div>';
+    return;
+  }
+  $("newConversationResults").innerHTML = '<div class="social-empty">Mencari...</div>';
+  try {
+    const people = await api("/api/users/search?q=" + encodeURIComponent(q));
+    $("newConversationResults").innerHTML = people.length ? people.map(person =>
+      '<article class="conversation-card new-chat-person"><div class="conversation-avatar">' +
+      (person.avatar_url ? '<img class="conversation-avatar" src="' + esc(person.avatar_url) + '" alt="">' : esc(initials(person.full_name))) +
+      '</div><div class="conversation-main"><b>' + esc(person.full_name || "Pengguna") + '</b><small>@' + esc(person.username || "pengguna") + '</small></div>' +
+      '<button type="button" data-start-chat="' + esc(person.id) + '">Kirim pesan</button></article>'
+    ).join("") : '<div class="social-empty">Pengguna tidak ditemukan.</div>';
+    $("newConversationResults").querySelectorAll("[data-start-chat]").forEach(button => {
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        try {
+          const conversation = await api("/api/users/" + encodeURIComponent(button.dataset.startChat) + "/conversation", {method:"POST", body:"{}"});
+          newConversationPanel.hidden = true;
+          $("newConversationSearch").value = "";
+          await loadConversations();
+          await openConversation(conversation.id);
+        } catch (error) {
+          $("messageStatus").textContent = error.message;
+          button.disabled = false;
+        }
+      });
+    });
+  } catch (error) {
+    $("newConversationResults").innerHTML = '<div class="social-empty">' + esc(error.message) + '</div>';
+  }
+}
+$("newConversationForm").addEventListener("submit", event => {
+  event.preventDefault();
+  searchPeopleForChat($("newConversationSearch").value);
+});
+let newPeopleSearchTimer;
+$("newConversationSearch").addEventListener("input", () => {
+  clearTimeout(newPeopleSearchTimer);
+  newPeopleSearchTimer = setTimeout(() => searchPeopleForChat($("newConversationSearch").value), 300);
+});
+
 loadConversations();
 const initialConversation = new URLSearchParams(location.search).get("conversation");
 if (initialConversation) openConversation(initialConversation);
