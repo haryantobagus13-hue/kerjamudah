@@ -40,6 +40,7 @@ File SQL pada branch ini memiliki urutan nama yang unik:
 11. `20261223_enhancement_suite.sql`
 12. `20261223_security_events.sql`
 13. `20261223_follow_notifications.sql`
+14. `20261223_security_alerts.sql`
 
 Deployment Worker tidak menjalankan file SQL secara otomatis. Perubahan skema TEST yang sudah diterapkan tidak boleh dijalankan ulang secara manual tanpa memeriksa skema dan tujuan branch terlebih dahulu. Jangan menerapkan migrasi branch TEST ke database produksi.
 
