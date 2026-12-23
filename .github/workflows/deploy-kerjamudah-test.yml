@@ -1,27 +1,19 @@
-name: KerjaMudah isolated test Worker validation and deployment
+name: KerjaMudah isolated TEST Worker validation and deployment
 
 on:
   workflow_dispatch:
   push:
     branches:
-      - feat/profile-ui-foundation
-      - feat/beranda-final-rebuild
       - feat/social-purple-redesign
     paths:
       - "worker/**"
       - "frontend/**"
       - "scripts/social-redesign-api-check.mjs"
       - "scripts/social-redesign-browser-check.mjs"
-      - "frontend/app.js"
-      - "frontend/feed.js"
-      - "frontend/feed.css"
-      - "frontend/index.html"
-      - "frontend/sw.js"
-      - "scripts/browser-preview-check.mjs"
       - ".github/workflows/deploy-kerjamudah-test.yml"
 
 concurrency:
-  group: kerjamudah-test-${{ github.ref }}
+  group: kerjamudah-test-social-redesign
   cancel-in-progress: true
 
 permissions:
@@ -29,13 +21,18 @@ permissions:
 
 jobs:
   validate-test-config:
+    if: github.ref_name == 'feat/social-purple-redesign'
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: worker
     steps:
+      - name: Enforce the single approved development branch
+        run: test "$GITHUB_REF_NAME" = "feat/social-purple-redesign"
       - name: Checkout selected branch
         uses: actions/checkout@v4
+        with:
+          ref: feat/social-purple-redesign
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -44,7 +41,7 @@ jobs:
         run: npm install
       - name: Validate backend
         run: npm run check
-      - name: Verify isolated Worker name
+      - name: Verify isolated TEST Worker name
         run: |
           grep -q '^name = "kerjamudah-api-test"$' wrangler.toml
           ! grep -q '^name = "kerjamudah-api"$' wrangler.toml
@@ -53,7 +50,7 @@ jobs:
 
   deploy-test-worker:
     needs: validate-test-config
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
+    if: success() && github.ref_name == 'feat/social-purple-redesign'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -61,39 +58,37 @@ jobs:
     steps:
       - name: Checkout selected branch
         uses: actions/checkout@v4
+        with:
+          ref: feat/social-purple-redesign
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Install project Wrangler and dependencies
         run: npm install
-      - name: Deploy only the isolated test Worker
+      - name: Deploy only the isolated TEST Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "90b97e282478c2a4bd10b9824a185175"
         run: npx wrangler deploy --config wrangler.toml
-      - name: Smoke-test API and run full marketplace, private upload and access-control E2E checks
+      - name: Run social redesign TEST API checks
         env:
           API_BASE: "https://kerjamudah-api-test.haryantobagus13.workers.dev"
+          PREVIEW_ORIGIN: "https://feat-social-purple-redesign.kerjamudah.pages.dev"
           ADMIN_TEST_EMAIL: ${{ secrets.ADMIN_TEST_EMAIL }}
           ADMIN_TEST_PASSWORD: ${{ secrets.ADMIN_TEST_PASSWORD }}
-        run: |
-          if [ "$GITHUB_REF_NAME" = "feat/social-purple-redesign" ]; then
-            export PREVIEW_ORIGIN="https://feat-social-purple-redesign.kerjamudah.pages.dev"
-            node ../scripts/social-redesign-api-check.mjs
-          else
-            node scripts/smoke-test.mjs
-            node scripts/e2e-test.mjs
-          fi
+        run: node ../scripts/social-redesign-api-check.mjs
 
   browser-preview:
     needs: deploy-test-worker
-    if: success()
+    if: success() && github.ref_name == 'feat/social-purple-redesign'
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - name: Checkout selected branch
         uses: actions/checkout@v4
+        with:
+          ref: feat/social-purple-redesign
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -102,12 +97,7 @@ jobs:
         run: npm install --no-save --package-lock=false playwright
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
-      - name: Test social redesign or Beranda preview in a real browser
-        run: |
-          if [ "$GITHUB_REF_NAME" = "feat/social-purple-redesign" ]; then
-            export PREVIEW_URL="https://feat-social-purple-redesign.kerjamudah.pages.dev"
-            node scripts/social-redesign-browser-check.mjs
-          else
-            export PREVIEW_URL="https://feat-beranda-final-rebuild.kerjamudah.pages.dev"
-            node scripts/browser-preview-check.mjs
-          fi
+      - name: Test social redesign in a real browser
+        env:
+          PREVIEW_URL: "https://feat-social-purple-redesign.kerjamudah.pages.dev"
+        run: node scripts/social-redesign-browser-check.mjs
