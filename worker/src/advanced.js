@@ -60,7 +60,7 @@ export async function handleAdvancedRoutes({req,env,url,path,sql,auth,json,fail,
   }
   if (path === "/api/account/sessions" && req.method === "GET") {
     const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
-    const rows=await sql`SELECT id,device_label,user_agent,created_at,last_used_at,revoked_at,(id=${user.sid||null}) AS current FROM user_sessions WHERE user_id=${user.sub} AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 50`;
+    const rows=await sql`SELECT id,device_label,user_agent,created_at,last_used_at,expires_at,revoked_at,(id=${user.sid||null}) AS current FROM user_sessions WHERE user_id=${user.sub} AND revoked_at IS NULL AND expires_at>now() ORDER BY created_at DESC LIMIT 50`;
     return json({ok:true,data:rows});
   }
   if (path === "/api/account/sessions/revoke-others" && req.method === "POST") {
