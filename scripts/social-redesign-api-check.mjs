@@ -59,6 +59,12 @@ if(email&&password){
  const selfFriend=await request("/api/users/"+id+"/friend-request",{method:"POST",headers:{...auth,"content-type":"application/json"},body:"{}"});
  assert(selfFollow.r.status===400,"Self-follow must be rejected without writing a relationship.");
  assert(selfFriend.r.status===400,"Self friend request must be rejected without writing a relationship.");
+ const invalidDraft=await request("/api/feed/drafts",{method:"POST",headers:{...auth,"content-type":"application/json"},body:JSON.stringify({post_type:"unknown"})});
+ const invalidDeletion=await request("/api/account/deletion-request",{method:"POST",headers:{...auth,"content-type":"application/json"},body:JSON.stringify({reason:"uji tanpa kata sandi"})});
+ const missingPostReport=await request("/api/feed/posts/00000000-0000-4000-8000-000000000000/report",{method:"POST",headers:{...auth,"content-type":"application/json"},body:JSON.stringify({reason:"spam"})});
+ assert(invalidDraft.r.status===400,"Invalid draft type must be rejected without writing a draft.");
+ assert(invalidDeletion.r.status===400,"Account deletion must require password confirmation.");
+ assert(missingPostReport.r.status===404,"Reporting a missing post must not create a report.");
  const oldCv=await request("/api/cv",{headers:auth});
  assert(oldCv.r.status===404,"Dedicated CV endpoint must be removed.");
  console.log("PASS authenticated profile, friends, followers/following, requests, blocks/reports, verification, saved posts, drafts, account export/deletion status, admin queues, self-action guards and removed CV API.");
