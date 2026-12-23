@@ -356,7 +356,7 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
     if(!bytes.length)return fail("File kosong.");
     let ext=image?imageExtension(bytes,mime):video?(mime==="video/webm"&&bytes[0]===0x1a&&bytes[1]===0x45&&bytes[2]===0xdf&&bytes[3]===0xa3?"webm":(["video/mp4","video/quicktime"].includes(mime)&&String.fromCharCode(...bytes.slice(4,8))==="ftyp"?(mime==="video/mp4"?"mp4":"mov"):null)):mime==="application/pdf"?(new TextDecoder().decode(bytes.slice(0,5))==="%PDF-"?"pdf":null):mime==="text/plain"?"txt":(mime==="application/vnd.openxmlformats-officedocument.wordprocessingml.document"&&bytes[0]===0x50&&bytes[1]===0x4b?"docx":null);
     if(!ext)return fail("Isi file tidak cocok dengan format yang dipilih.");
-    const key="chat-media/"+user.sub+"/"+crypto.randomUUID()+"."+ext;
+    const uploadId=req.headers.get("x-upload-id")||"";const stableId=/^[0-9a-f-]{36}$/i.test(uploadId)?uploadId:crypto.randomUUID();const key="chat-media/"+user.sub+"/"+stableId+"."+ext;
     await storagePut(env,key,bytes,mime);
     return json({ok:true,data:{media_key:key,media_mime_type:mime,media_type:image?"image":video?"video":"file"}},201);
   }
