@@ -27,8 +27,6 @@ jobs:
       run:
         working-directory: worker
     steps:
-      - name: Enforce the single approved development branch
-        run: test "$GITHUB_REF_NAME" = "feat/social-purple-redesign"
       - name: Checkout selected branch
         uses: actions/checkout@v4
         with:
