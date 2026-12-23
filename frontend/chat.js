@@ -19,6 +19,7 @@ let sendingMessage = false;
 let realtimeSocket = null;
 let realtimeReconnectTimer = null;
 let realtimeAttempts = 0;
+let presenceTimer = null;
 let conversationRows = [];
 let conversationFilter = "all";
 
@@ -262,6 +263,24 @@ function scheduleRealtimeReconnect() {
     connectChatRealtime();
   }, delay);
 }
+async function refreshRoomPresence(conversationId = active) {
+  if (!conversationId || document.hidden || !navigator.onLine) return;
+  const conversation = conversationRows.find(row => String(row.id) === String(conversationId));
+  const target = conversation?.other_user_id;
+  const label = $("roomPresence");
+  if (!target || !label) return;
+  try {
+    const result = await api("/api/chat/presence/" + encodeURIComponent(target));
+    if (String(active) !== String(conversationId)) return;
+    label.textContent = result.online ? "Online" : "Offline";
+    label.classList.toggle("online", result.online === true);
+  } catch {
+    if (String(active) === String(conversationId)) {
+      label.textContent = "Status tidak tersedia";
+      label.classList.remove("online");
+    }
+  }
+}
 async function openConversation(id) {
   active = id;
   document.querySelector(".messenger-layout")?.classList.add("chat-open");
@@ -278,6 +297,9 @@ async function openConversation(id) {
   messageRows = [];
   lastMessageAt = null;
   await loadMessages();
+  if (presenceTimer) clearInterval(presenceTimer);
+  refreshRoomPresence(id);
+  presenceTimer = setInterval(() => refreshRoomPresence(id), 60000);
   if (refreshTimer) clearInterval(refreshTimer);
   refreshTimer = null;
   connectChatRealtime();
@@ -504,7 +526,7 @@ document.addEventListener("visibilitychange", () => {
     if (realtimeReconnectTimer) clearTimeout(realtimeReconnectTimer);
     realtimeReconnectTimer = null;
   } else {
-    if (active) loadMessages(true);
+    if (active) { loadMessages(true); refreshRoomPresence(active); }
     connectChatRealtime();
     if (!realtimeSocket || realtimeSocket.readyState !== WebSocket.OPEN) startRealtimeFallback();
     loadConversations();
