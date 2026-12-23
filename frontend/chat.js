@@ -16,6 +16,8 @@ let pendingTextMessage = null;
 let pendingAttachment = null;
 let pendingLocation = null;
 let sendingMessage = false;
+let refreshCycle = 0;
+let conversationSearchTimer = null;
 
 window.addEventListener("offline", () => {
   const status = $("messageStatus");
@@ -166,12 +168,14 @@ async function openConversation(id) {
   }
   await loadMessages();
   if (refreshTimer) clearInterval(refreshTimer);
+  refreshCycle = 0;
   refreshTimer = setInterval(async () => {
     if (!document.hidden && active === id) {
       await loadMessages(true);
-      await loadConversations($("conversationSearch").value.trim());
+      refreshCycle += 1;
+      if (refreshCycle % 3 === 0) await loadConversations($("conversationSearch").value.trim());
     }
-  }, 5000);
+  }, 12000);
 }
 
 async function sendPendingTextMessage() {
@@ -319,7 +323,8 @@ $("conversationSearchForm").addEventListener("submit", event => {
   loadConversations($("conversationSearch").value.trim());
 });
 $("conversationSearch").addEventListener("input", () => {
-  loadConversations($("conversationSearch").value.trim());
+  clearTimeout(conversationSearchTimer);
+  conversationSearchTimer = setTimeout(() => loadConversations($("conversationSearch").value.trim()), 350);
 });
 
 loadConversations();
