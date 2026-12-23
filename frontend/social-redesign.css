@@ -48,3 +48,14 @@ img{max-width:100%}
 .connection-tabs{display:flex;gap:8px;margin-top:16px}.connection-tabs a{padding:9px 15px;border-radius:999px;background:#f4f0fc;color:#6D43C5;font-size:12px;font-weight:800}.connection-tabs a.active{background:#6D43C5;color:#fff}.public-stats{display:flex;gap:18px;margin:18px 0 4px}.public-stats a{display:grid;gap:2px;color:#6D43C5}.public-stats b{font-size:20px}.public-stats small{font-size:11px;color:#716981}.public-actions button{border:0;border-radius:11px;padding:10px 14px;background:#6D43C5;color:#fff;font-weight:800}.public-actions button+button{background:#f1edff;color:#6D43C5}
 
 .feed-dialog-card>label[hidden]{display:none!important}
+
+/* Friend network controls */
+.friend-secondary{background:#f1edff!important;color:#6841c8!important;border:1px solid #e4dcf4!important}
+.public-actions{display:flex;gap:8px;flex-wrap:wrap}
+.public-actions button{cursor:pointer}
+.friend-request-shortcut{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 18px;padding:16px 18px}
+.friend-request-shortcut p{margin:5px 0 0;color:#777187;font-size:12px}
+.friend-request-shortcut a{flex:none;border-radius:11px;padding:10px 13px;background:#6841c8;color:#fff;font-size:12px;font-weight:800;text-decoration:none}
+.public-stats{gap:10px;flex-wrap:wrap}
+.public-stats a{min-width:74px;padding:10px 14px;border:1px solid #e9e3f2;border-radius:13px;background:#fff}
+@media(max-width:480px){.friend-request-shortcut{align-items:flex-start;flex-direction:column}.public-actions{width:100%}.public-actions button{flex:1}}
