@@ -66,6 +66,7 @@ await page.route(apiBase+"/**",async route=>{
  if(path==="/api/feed/posts"&&method==="POST")return route.fulfill(json({id:"55555555-5555-4555-8555-555555555555",...JSON.parse(req.postData()||"{}")},201));
  if(path==="/api/post-notifications"&&method==="GET")return route.fulfill(json([]));
  if(path==="/api/conversations"&&method==="GET")return route.fulfill(json([{id:conversationId,other_user_id:ownerId,other_user_name:"Pemilik Lowongan",username:"pemilik-lowongan",avatar_url:null,last_message:"Halo",last_message_at:new Date().toISOString(),unread_count:0}]));
+ if(path==="/api/chat/presence/"+ownerId&&method==="GET")return route.fulfill(json({online:true}));
  if(path==="/api/conversations/"+conversationId+"/messages"&&method==="GET")return route.fulfill(json([]));
  if(path==="/api/conversations/"+conversationId+"/messages"&&method==="POST"){
   const payload=JSON.parse(req.postData()||"{}");
@@ -188,6 +189,8 @@ try{
  await page.locator("#roomProfileLink").waitFor({state:"visible"});
  await page.waitForFunction(id=>document.querySelector("#roomProfileLink")?.getAttribute("href")?.includes(id),ownerId);
  assert((await page.locator("#roomProfileLink").getAttribute("href")).includes(ownerId),"Header chat tidak mengarah ke profil lawan bicara.");
+  await page.waitForFunction(()=>document.querySelector("#roomPresence")?.textContent==="Online");
+  console.log("PASS status online tampil pada header ruang chat.");
  console.log("PASS profil lawan bicara dapat dibuka dari ruang chat.");
   await page.locator("#messageText").fill("Pesan QA dengan percobaan ulang");
   await page.locator('#messageForm button[type="submit"]').click();
