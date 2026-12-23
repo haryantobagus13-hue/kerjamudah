@@ -14,7 +14,8 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     const rows = await sql`
       SELECT p.id,p.owner_id,p.post_type,p.category,p.city,p.address,p.body,p.wage_amount_idr,p.wage_negotiable,
              p.skill_name,p.media_url,p.media_type,p.created_at,u.full_name,u.username,u.is_verified,
-             EXISTS(SELECT 1 FROM user_follows f WHERE f.follower_id=${viewer?.sub||null} AND f.followed_id=p.owner_id) AS is_following,u.username,
+             EXISTS(SELECT 1 FROM user_follows f WHERE f.follower_id=${viewer?.sub||null} AND f.followed_id=p.owner_id) AS is_following,
+             EXISTS(SELECT 1 FROM saved_feed_posts s WHERE s.user_id=${viewer?.sub||null} AND s.post_id=p.id) AS is_saved,u.username,
              up.avatar_url,CASE WHEN up.public_bio THEN up.bio ELSE NULL END AS bio,CASE WHEN up.public_skills THEN up.skills ELSE ARRAY[]::text[] END AS skills,
              (SELECT COUNT(*)::int FROM feed_post_likes l WHERE l.post_id=p.id) AS like_count,
              (SELECT COUNT(*)::int FROM feed_post_comments cm WHERE cm.post_id=p.id) AS comment_count
@@ -201,6 +202,69 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
       RETURNING post_id,read_at`;
     if(!rows.length)return fail("Notifikasi tidak ditemukan.",404);
     return json({ok:true,data:{id:rows[0].post_id,read_at:rows[0].read_at}});
+  }
+  // Saved posts: private to the signed-in owner.
+  if(path==="/api/feed/saved"&&req.method==="GET"){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    const rows=await sql`SELECT p.id,p.owner_id,p.post_type,p.category,p.city,p.address,p.body,p.wage_amount_idr,p.wage_negotiable,p.skill_name,p.media_url,p.media_type,p.created_at,u.full_name,u.username,u.is_verified,up.avatar_url,
+      (SELECT COUNT(*)::int FROM feed_post_likes l WHERE l.post_id=p.id) AS like_count,
+      (SELECT COUNT(*)::int FROM feed_post_comments cm WHERE cm.post_id=p.id) AS comment_count
+      FROM saved_feed_posts s JOIN feed_posts p ON p.id=s.post_id JOIN users u ON u.id=p.owner_id LEFT JOIN user_profiles up ON up.user_id=u.id
+      WHERE s.user_id=${user.sub} AND p.status='published'
+        AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_id=${user.sub} AND b.blocked_id=p.owner_id) OR (b.blocker_id=p.owner_id AND b.blocked_id=${user.sub}))
+      ORDER BY s.created_at DESC LIMIT 200`;
+    return json({ok:true,data:await Promise.all(rows.map(async p=>({...p,is_saved:true,avatar_url:await avatarReadUrl(env,p.avatar_url),media_url:p.media_url?await avatarReadUrl(env,p.media_url):null})))});
+  }
+  const savePost=path.match(/^\/api\/feed\/posts\/([0-9a-f-]{36})\/save$/i);
+  if(savePost&&(req.method==="POST"||req.method==="DELETE")){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    const post=await sql`SELECT id,owner_id FROM feed_posts WHERE id=${savePost[1]} AND status='published' LIMIT 1`;
+    if(!post.length)return fail("Postingan tidak ditemukan.",404);
+    if(post[0].owner_id!==user.sub&&await isBlocked(user.sub,post[0].owner_id))return fail("Postingan tidak tersedia.",404);
+    if(req.method==="POST")await sql`INSERT INTO saved_feed_posts(user_id,post_id) VALUES(${user.sub},${post[0].id}) ON CONFLICT DO NOTHING`;
+    else await sql`DELETE FROM saved_feed_posts WHERE user_id=${user.sub} AND post_id=${post[0].id}`;
+    return json({ok:true,data:{saved:req.method==="POST"}});
+  }
+  // Drafts are private and can be edited or removed only by their owner.
+  if(path==="/api/feed/drafts"&&req.method==="GET"){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    const rows=await sql`SELECT id,post_type,category,city,address,body,wage_amount_idr,wage_negotiable,skill_name,media_key,media_type,created_at,updated_at
+      FROM feed_post_drafts WHERE owner_id=${user.sub} ORDER BY updated_at DESC LIMIT 50`;
+    return json({ok:true,data:rows});
+  }
+  if(path==="/api/feed/drafts"&&req.method==="POST"){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    let b;try{b=await readJson(req)}catch{return fail("Data draf tidak valid.");}
+    const type=String(b.post_type||"");
+    if(!["job","service","skill","info"].includes(type))return fail("Jenis postingan tidak valid.");
+    const id=String(b.id||"");
+    if(id&&!/^[0-9a-f-]{36}$/i.test(id))return fail("Draf tidak valid.");
+    const category=["offline","online"].includes(String(b.category||""))?String(b.category):null;
+    const city=String(b.city||"").trim().slice(0,100)||null,address=String(b.address||"").trim().slice(0,250)||null;
+    const body=String(b.body||"").slice(0,8000),skill=String(b.skill_name||"").trim().slice(0,100)||null;
+    const negotiable=b.wage_negotiable===true;
+    const wage=negotiable||b.wage_amount_idr==null||b.wage_amount_idr===""?null:Number(b.wage_amount_idr);
+    if(wage!==null&&(!Number.isSafeInteger(wage)||wage<0||wage>1000000000000))return fail("Nominal upah tidak valid.");
+    const mediaKey=String(b.media_key||"").trim()||null,mediaType=String(b.media_type||"").trim()||null;
+    if(mediaKey&&(!mediaKey.startsWith("feed-media/"+user.sub+"/")||mediaKey.includes("..")||!["image","video"].includes(mediaType)))return fail("Media draf tidak valid atau bukan milik akunmu.");
+    if(!mediaKey&&mediaType)return fail("Data media draf tidak lengkap.");
+    if(id){
+      const rows=await sql`UPDATE feed_post_drafts SET post_type=${type},category=${category},city=${city},address=${address},body=${body},wage_amount_idr=${wage},wage_negotiable=${negotiable},skill_name=${skill},media_key=${mediaKey},media_type=${mediaType},updated_at=now()
+        WHERE id=${id} AND owner_id=${user.sub} RETURNING id,updated_at`;
+      if(!rows.length)return fail("Draf tidak ditemukan.",404);
+      return json({ok:true,data:rows[0]});
+    }
+    const rows=await sql`INSERT INTO feed_post_drafts(owner_id,post_type,category,city,address,body,wage_amount_idr,wage_negotiable,skill_name,media_key,media_type)
+      VALUES(${user.sub},${type},${category},${city},${address},${body},${wage},${negotiable},${skill},${mediaKey},${mediaType}) RETURNING id,updated_at`;
+    return json({ok:true,data:rows[0]},201);
+  }
+  const draftId=path.match(/^\/api\/feed\/drafts\/([0-9a-f-]{36})$/i);
+  if(draftId&&req.method==="DELETE"){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    const rows=await sql`DELETE FROM feed_post_drafts WHERE id=${draftId[1]} AND owner_id=${user.sub} RETURNING media_key`;
+    if(!rows.length)return fail("Draf tidak ditemukan.",404);
+    if(rows[0].media_key){try{await storageDelete(env,rows[0].media_key)}catch(err){console.error("Draft media cleanup failed",err?.message||"unknown")}}
+    return json({ok:true,data:{deleted:true}});
   }
   return null;
 }
