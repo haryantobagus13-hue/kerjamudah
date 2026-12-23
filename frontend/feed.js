@@ -2,7 +2,7 @@ const API_BASE=window.KERJAMUDAH_API_BASE||(location.hostname.includes("feat-soc
 const $=id=>document.getElementById(id),token=()=>localStorage.getItem("km_token")||localStorage.getItem("kerjamudah_token")||"";
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=n=>new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(Number(n||0));
-let activeConversation=null,activePostFilter="";
+let activeConversation=null,activePostFilter="",activeDraftId=null,activeDraftMedia=null;
 async function api(path,options={}){const headers={...(options.body?{"content-type":"application/json"}:{}),...(options.headers||{})};if(token())headers.authorization="Bearer "+token();const r=await fetch(API_BASE+path,{...options,headers});const j=await r.json().catch(()=>null);if(!r.ok||!j?.ok)throw new Error(j?.message||"Permintaan belum berhasil.");return j.data}
 function toast(s){const el=$("feedToast");el.textContent=s;el.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("show"),3000)}
 function requireAuth(){if(!token()){window.KM_SESSION?.requireLogin("Masuk atau daftar untuk menggunakan fitur ini.");return false}return true}
@@ -22,7 +22,7 @@ function renderPostMedia(p){
  if(p.media_type==="image")return '<img class="post-media" src="'+esc(p.media_url)+'" alt="Media postingan" loading="lazy">';
  return '<video class="post-media" controls preload="metadata"><source src="'+esc(p.media_url)+'"></video>';
 }
-async function loadFeed(filters={}){const type=$("feedType").value,city=$("feedCity").value.trim(),params=new URLSearchParams();if(type)params.set("type",type);if(city)params.set("city",city);const postType=filters.postType!==undefined?filters.postType:activePostFilter;if(postType)params.set("post_type",postType);const sharedPost=new URLSearchParams(location.search).get("post");if(sharedPost)params.set("post",sharedPost);$("feedList").innerHTML='<div class="feed-empty">Memuat postingan...</div>';try{const rows=await api("/api/feed?"+params.toString());$("feedList").innerHTML=rows.length?rows.map(p=>{const label=p.post_type, wage=p.post_type==="KEAHLIAN"?"":p.wage_negotiable?"Bisa dinegosiasikan":money(p.wage_amount_idr);return '<article class="post-card"><div class="post-owner"><img class="post-avatar" src="'+esc(p.avatar_url||"")+'" alt="" onerror="this.style.display=\'none\'"><div class="post-owner-info"><a data-following="'+(p.is_following?"true":"false")+'" href="./public-profile.html?id='+encodeURIComponent(p.owner_id)+'">'+esc(p.full_name)+(p.is_verified?'<span class="verified-badge">✓ Terverifikasi</span>':'')+'</a><small>'+timeAgo(p.created_at)+'</small></div><span class="post-type">'+label+'</span></div>'+renderPostMedia(p)+'<p class="post-body">'+esc(p.body)+'</p><div class="post-meta">'+(p.city?'<span><b>KOTA</b> '+esc(p.city)+'</span>':'')+(p.address?'<span><b>ALAMAT</b> '+esc(p.address)+'</span>':'')+(p.category?'<span><b>'+p.category.toUpperCase()+'</b></span>':'')+(p.skill_name?'<span><b>KEAHLIAN</b> '+esc(p.skill_name)+'</span>':'')+(wage?'<span><b>UPAH</b> '+esc(wage)+'</span>':'')+'</div><div class="post-actions"><button type="button" data-action="like" data-id="'+p.id+'">♡ '+(p.like_count||0)+' Suka</button><button type="button" data-action="comment" data-id="'+p.id+'">Komentar · '+(p.comment_count||0)+'</button><button type="button" data-action="share" data-id="'+p.id+'">Bagikan</button><button class="post-chat" type="button" data-chat="'+p.id+'">'+(p.post_kind==="job"?"Kirim Pesan":p.post_kind==="service"?"Hubungi Penyedia Jasa":p.post_kind==="skill"?"Hubungi Pemilik Keahlian":"Kirim Pesan")+'</button></div></article>'}).join(""):'<div class="feed-empty">Belum ada postingan yang cocok.</div>';bindFeedActions()}catch(e){$("feedList").innerHTML='<div class="feed-empty">'+esc(e.message)+'</div>'}}
+async function loadFeed(filters={}){const type=$("feedType").value,city=$("feedCity").value.trim(),params=new URLSearchParams();if(type)params.set("type",type);if(city)params.set("city",city);const postType=filters.postType!==undefined?filters.postType:activePostFilter;if(postType)params.set("post_type",postType);const sharedPost=new URLSearchParams(location.search).get("post");if(sharedPost)params.set("post",sharedPost);$("feedList").innerHTML='<div class="feed-empty">Memuat postingan...</div>';try{const rows=await api("/api/feed?"+params.toString());$("feedList").innerHTML=rows.length?rows.map(p=>{const label=p.post_type, wage=p.post_type==="KEAHLIAN"?"":p.wage_negotiable?"Bisa dinegosiasikan":money(p.wage_amount_idr);return '<article class="post-card"><div class="post-owner"><img class="post-avatar" src="'+esc(p.avatar_url||"")+'" alt="" onerror="this.style.display=\'none\'"><div class="post-owner-info"><a data-following="'+(p.is_following?"true":"false")+'" href="./public-profile.html?id='+encodeURIComponent(p.owner_id)+'">'+esc(p.full_name)+(p.is_verified?'<span class="verified-badge">✓ Terverifikasi</span>':'')+'</a><small>'+timeAgo(p.created_at)+'</small></div><span class="post-type">'+label+'</span></div>'+renderPostMedia(p)+'<p class="post-body">'+esc(p.body)+'</p><div class="post-meta">'+(p.city?'<span><b>KOTA</b> '+esc(p.city)+'</span>':'')+(p.address?'<span><b>ALAMAT</b> '+esc(p.address)+'</span>':'')+(p.category?'<span><b>'+p.category.toUpperCase()+'</b></span>':'')+(p.skill_name?'<span><b>KEAHLIAN</b> '+esc(p.skill_name)+'</span>':'')+(wage?'<span><b>UPAH</b> '+esc(wage)+'</span>':'')+'</div><div class="post-actions"><button type="button" data-action="like" data-id="'+p.id+'">♡ '+(p.like_count||0)+' Suka</button><button type="button" data-action="comment" data-id="'+p.id+'">Komentar · '+(p.comment_count||0)+'</button><button type="button" data-action="share" data-id="'+p.id+'">Bagikan</button><button type="button" data-save-post="'+p.id+'" data-saved="'+(p.is_saved?"true":"false")+'">'+(p.is_saved?"Tersimpan":"Simpan")+'</button><button class="post-chat" type="button" data-chat="'+p.id+'">'+(p.post_kind==="job"?"Kirim Pesan":p.post_kind==="service"?"Hubungi Penyedia Jasa":p.post_kind==="skill"?"Hubungi Pemilik Keahlian":"Kirim Pesan")+'</button></div></article>'}).join(""):'<div class="feed-empty">Belum ada postingan yang cocok.</div>';bindFeedActions()}catch(e){$("feedList").innerHTML='<div class="feed-empty">'+esc(e.message)+'</div>'}}
 function bindFeedActions(){
  document.querySelectorAll(".post-card").forEach(card=>{
   const link=card.querySelector(".post-owner-info a");if(!link)return;
@@ -33,6 +33,7 @@ function bindFeedActions(){
  });
  document.querySelectorAll("[data-follow-owner]").forEach(b=>b.onclick=async()=>{if(!requireAuth())return;const following=b.dataset.following==="true";b.disabled=true;try{await api("/api/users/"+b.dataset.followOwner+"/follow",{method:following?"DELETE":"POST",body:"{}"});b.dataset.following=following?"false":"true";b.textContent=following?"Ikuti":"Mengikuti"}catch(e){toast(e.message)}finally{b.disabled=false}});
  document.querySelectorAll("[data-chat]").forEach(b=>b.onclick=()=>startChat(b.dataset.chat));
+ document.querySelectorAll("[data-save-post]").forEach(b=>b.onclick=async()=>{if(!requireAuth())return;const saved=b.dataset.saved==="true";b.disabled=true;try{const result=await api("/api/feed/posts/"+b.dataset.savePost+"/save",{method:saved?"DELETE":"POST",body:"{}"});b.dataset.saved=result.saved?"true":"false";b.textContent=result.saved?"Tersimpan":"Simpan";toast(result.saved?"Postingan disimpan.":"Postingan dihapus dari Simpan.");}catch(e){toast(e.message)}finally{b.disabled=false}});
  document.querySelectorAll('[data-action="share"]').forEach(b=>b.onclick=async()=>{
   const url=location.origin+location.pathname+"?post="+b.dataset.id;
   try{if(navigator.share)await navigator.share({title:"Postingan KerjaMudah",url});else{await navigator.clipboard.writeText(url);toast("Tautan postingan disalin.")}}catch{}
@@ -53,7 +54,7 @@ function bindFeedActions(){
   }catch(e){toast(e.message)}
  });
 }
-function openCreate(type){if(!requireAuth())return;const titles={job:"Cari Pekerja / Lowongan Pekerjaan",service:"Cari Jasa",skill:"Tawarkan Keahlian",info:"Bagikan Informasi / Pengalaman Pekerjaan"};$("createTitle").textContent=titles[type];$("postType").value=type;$("categoryLabel").hidden=!["job","service"].includes(type);$("cityLabel").hidden=!["job","service"].includes(type);$("postCity").required=["job","service"].includes(type);$("addressLabel").hidden=!["job","service"].includes(type);$("postAddress").value="";$("skillLabel").hidden=type!=="skill";$("skillName").required=type==="skill";$("wageLabel").hidden=!["job","service"].includes(type);$("wageAmount").required=["job","service"].includes(type);$("wageAmount").disabled=false;$("wageNegotiable").checked=false;$("createStatus").textContent="";$("createDialog").showModal()}
+function openCreate(type){if(!requireAuth())return;const titles={job:"Cari Pekerja / Lowongan Pekerjaan",service:"Cari Jasa",skill:"Tawarkan Keahlian",info:"Bagikan Informasi / Pengalaman Pekerjaan"};$("createTitle").textContent=titles[type];$("postType").value=type;$("categoryLabel").hidden=!["job","service"].includes(type);$("cityLabel").hidden=!["job","service"].includes(type);$("postCity").required=["job","service"].includes(type);$("addressLabel").hidden=!["job","service"].includes(type);$("postAddress").value="";$("skillLabel").hidden=type!=="skill";$("skillName").required=type==="skill";$("wageLabel").hidden=!["job","service"].includes(type);$("wageAmount").required=["job","service"].includes(type);$("wageAmount").disabled=false;$("wageNegotiable").checked=false;$("createStatus").textContent="";activeDraftId=null;activeDraftMedia=null;$("createDialog").showModal();loadDrafts()}
 $("createForm").addEventListener("submit",async e=>{
  e.preventDefault();if(!requireAuth())return;
  const b=e.currentTarget.querySelector('[type="submit"]');b.disabled=true;
@@ -62,9 +63,11 @@ $("createForm").addEventListener("submit",async e=>{
  const data={post_type:$("postType").value,category:$("postCategory").value,city:$("postCity").value.trim(),address:$("postAddress").value.trim(),skill_name:$("skillName").value.trim(),body:$("postBody").value.trim(),wage_negotiable:$("wageNegotiable").checked,wage_amount_idr:$("wageAmount").value};
  if(data.wage_negotiable)data.wage_amount_idr=null;if(data.post_type==="info"){data.category=null;data.city="";data.address="";data.wage_amount_idr=null;data.wage_negotiable=false;data.skill_name="";}
  try{
-  const file=$("postMedia").files[0];if(file)media=await uploadPostMedia(file);
+  const file=$("postMedia").files[0];if(file)media=await uploadPostMedia(file);else media=activeDraftMedia;
   if(media){data.media_key=media.media_key;data.media_type=media.media_type}
   await api("/api/feed/posts",{method:"POST",body:JSON.stringify(data)});
+  if(activeDraftId)await api("/api/feed/drafts/"+encodeURIComponent(activeDraftId),{method:"DELETE"}).catch(()=>{});
+  activeDraftId=null;activeDraftMedia=null;
   $("createDialog").close();e.currentTarget.reset();toast("Postingan berhasil diterbitkan.");await loadFeed();
  }catch(err){
   $("createStatus").textContent=err.message;
@@ -72,6 +75,48 @@ $("createForm").addEventListener("submit",async e=>{
  }finally{b.disabled=false}
 });
 $("wageNegotiable").addEventListener("change",()=>{$("wageAmount").disabled=$("wageNegotiable").checked;$("wageAmount").required=!$("wageNegotiable").checked});
+async function loadDrafts(){
+ const select=$("postDraftSelect");if(!select)return;
+ try{const rows=await api("/api/feed/drafts");select.innerHTML='<option value="">Pilih draf tersimpan...</option>'+rows.map(d=>'<option value="'+esc(d.id)+'">'+esc(({job:"Lowongan",service:"Cari jasa",skill:"Keahlian",info:"Informasi"}[d.post_type]||"Postingan"))+' · '+esc((d.body||"Tanpa isi").slice(0,42))+' · '+esc(timeAgo(d.updated_at))+'</option>').join("");}
+ catch(e){select.innerHTML='<option value="">Draf belum dapat dimuat</option>';}
+}
+async function loadSelectedDraft(){
+ const id=$("postDraftSelect")?.value;if(!id)return toast("Pilih draf terlebih dahulu.");
+ try{
+  const rows=await api("/api/feed/drafts"),d=rows.find(x=>String(x.id)===String(id));if(!d)return toast("Draf tidak ditemukan.");
+  activeDraftId=d.id;activeDraftMedia=d.media_key?{media_key:d.media_key,media_type:d.media_type}:null;
+  $("postType").value=d.post_type;$("createTitle").textContent=({job:"Cari Pekerja / Lowongan Pekerjaan",service:"Cari Jasa",skill:"Tawarkan Keahlian",info:"Bagikan Informasi / Pengalaman Pekerjaan"}[d.post_type]);
+  $("categoryLabel").hidden=!["job","service"].includes(d.post_type);$("cityLabel").hidden=!["job","service"].includes(d.post_type);$("postCity").required=["job","service"].includes(d.post_type);
+  $("addressLabel").hidden=!["job","service"].includes(d.post_type);$("skillLabel").hidden=d.post_type!=="skill";$("skillName").required=d.post_type==="skill";
+  $("wageLabel").hidden=!["job","service"].includes(d.post_type);$("wageAmount").required=["job","service"].includes(d.post_type);
+  $("postCategory").value=d.category||"offline";$("postCity").value=d.city||"";$("postAddress").value=d.address||"";$("skillName").value=d.skill_name||"";$("postBody").value=d.body||"";
+  $("wageNegotiable").checked=Boolean(d.wage_negotiable);$("wageAmount").disabled=Boolean(d.wage_negotiable);$("wageAmount").value=d.wage_amount_idr??"";
+  $("postMedia").value="";$("createStatus").textContent=activeDraftMedia?"Lampiran draf siap diterbitkan.":"Draf dimuat. Kamu bisa melanjutkan atau menyimpan perubahan.";
+ }catch(e){toast(e.message)}
+}
+async function saveCurrentDraft(){
+ if(!requireAuth())return;
+ const type=$("postType").value;if(!["job","service","skill","info"].includes(type))return toast("Pilih jenis postingan terlebih dahulu.");
+ const button=$("saveDraftButton");button.disabled=true;$("createStatus").textContent="Menyimpan draf...";
+ let media=activeDraftMedia;
+ try{
+  const file=$("postMedia").files[0];if(file)media=await uploadPostMedia(file);
+  const data={id:activeDraftId,post_type:type,category:$("postCategory").value,city:$("postCity").value.trim(),address:$("postAddress").value.trim(),skill_name:$("skillName").value.trim(),body:$("postBody").value,wage_negotiable:$("wageNegotiable").checked,wage_amount_idr:$("wageNegotiable").checked?null:$("wageAmount").value,media_key:media?.media_key||null,media_type:media?.media_type||null};
+  const result=await api("/api/feed/drafts",{method:"POST",body:JSON.stringify(data)});
+  activeDraftId=result.id;activeDraftMedia=media;await loadDrafts();$("postDraftSelect").value=activeDraftId;
+  $("createStatus").textContent="Draf berhasil disimpan di akunmu.";
+ }catch(e){$("createStatus").textContent=e.message||"Draf belum berhasil disimpan."}
+ finally{button.disabled=false}
+}
+async function deleteSelectedDraft(){
+ const id=$("postDraftSelect")?.value;if(!id)return toast("Pilih draf yang ingin dihapus.");
+ try{await api("/api/feed/drafts/"+encodeURIComponent(id),{method:"DELETE"});if(activeDraftId===id){activeDraftId=null;activeDraftMedia=null}$("createStatus").textContent="Draf dihapus.";await loadDrafts();}
+ catch(e){toast(e.message)}
+}
+$("saveDraftButton")?.addEventListener("click",saveCurrentDraft);
+$("loadDraftButton")?.addEventListener("click",loadSelectedDraft);
+$("deleteDraftButton")?.addEventListener("click",deleteSelectedDraft);
+
 async function startChat(postId){if(!requireAuth())return;try{const c=await api("/api/feed/posts/"+postId+"/conversation",{method:"POST",body:"{}"});location.href="./chat.html?conversation="+encodeURIComponent(c.id)}catch(e){toast(e.message)}}
 async function loadMessages(){if(!activeConversation)return;try{const rows=await api("/api/conversations/"+activeConversation+"/messages");$("chatMessages").innerHTML=rows.map(m=>'<div class="chat-bubble '+(m.sender_id===getUserId()?"mine":"")+'">'+esc(m.body)+'</div>').join("")||'<p class="feed-empty">Belum ada pesan. Mulai percakapan di sini.</p>';$("chatMessages").scrollTop=$("chatMessages").scrollHeight}catch(e){$("chatMessages").textContent=e.message}}
 function getUserId(){try{const u=JSON.parse(localStorage.getItem("km_user")||"{}");return u.id||""}catch{return ""}}
