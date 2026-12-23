@@ -50,6 +50,8 @@ await page.route(apiBase+"/**",async route=>{
  if(path==="/api/users/search-history"&&method==="DELETE")return route.fulfill(json({cleared:true}));
  if(path==="/api/users/"+ownerId+"/conversation"&&method==="POST")return route.fulfill(json({id:conversationId},201));
  if(path==="/api/profile"&&method==="GET")return route.fulfill(json({...me,email:"qa@example.test",phone:null,bio:"Profil QA",city:"Jakarta",province:"DKI Jakarta",education_level:"",education_detail:"",skills:["Komunikasi"],experience_summary:"",avatar_url:null,preferred_language:"id",public_city:false,public_bio:false,public_skills:false,public_experience:false,public_education:false,public_posts:false,followers_count:4,following_count:2,friend_count:3,incoming_friend_requests_count:1}));
+ if(path==="/api/verification/me"&&method==="GET")return route.fulfill(json({is_verified:false,status:null}));
+ if(path==="/api/verification-requests"&&method==="POST")return route.fulfill(json({status:"pending",verification_type:"personal"},201));
  if(path==="/api/profile/posts"&&method==="GET")return route.fulfill(json([{id:"66666666-6666-4666-8666-666666666666",post_type:"info",category:null,city:null,body:"Postingan milik QA",status:"published",created_at:new Date().toISOString()}]));
  if(path==="/api/feed/posts/66666666-6666-4666-8666-666666666666"&&method==="PATCH")return route.fulfill(json({id:"66666666-6666-4666-8666-666666666666",body:"Isi postingan diperbarui"}));
  if(path==="/api/feed/posts/66666666-6666-4666-8666-666666666666"&&method==="DELETE")return route.fulfill(json({removed:true}));
@@ -131,6 +133,12 @@ try{
  console.log("PASS profil lawan bicara dapat dibuka dari ruang chat.");
  const profileNavigation=await page.goto(base+"/profile.html",{waitUntil:"domcontentloaded"});
  await page.locator("#profileSocialStats").waitFor({state:"visible"});
+ await page.locator("#verificationForm").waitFor({state:"visible"});
+ await page.locator('#verificationForm input[name="legal_name"]').fill("QA Pengguna KerjaMudah");
+ await page.locator('#verificationForm textarea[name="note"]').fill("Uji permohonan verifikasi otomatis.");
+ await page.locator("#verificationSubmit").click();
+ await page.waitForFunction(()=>document.querySelector("#verificationState")?.textContent.includes("menunggu pemeriksaan"));
+ assert(calls.some(x=>x.path==="/api/verification-requests"&&x.method==="POST"),"Permohonan verifikasi akun tidak terpanggil.");
  console.log("PROFILE_DOM_DIAGNOSTIC",JSON.stringify({status:profileNavigation?.status(),url:page.url(),hasFriendRequestHint:await page.locator("#friendRequestHint").count(),title:await page.title()}));
  assert(await page.locator("#cvFile").count()===0,"Fitur unggah CV khusus masih tampil di Profil.");
  assert(await page.locator("#profileFollowersCount").innerText()==="4","Jumlah pengikut di profil sendiri salah.");
