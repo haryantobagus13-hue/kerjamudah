@@ -482,7 +482,7 @@ async function loadDeletionRequest(){
   if(!request){status.textContent="Tidak ada permintaan penghapusan akun yang aktif.";if(cancel)cancel.hidden=true;return;}
   const when=request.scheduled_for?new Date(request.scheduled_for).toLocaleString("id-ID"):"dalam masa tunggu";
   status.textContent="Permintaan berstatus "+request.status+". Jadwal pemrosesan: "+when+". Kamu masih dapat membatalkan selama status menunggu.";
-  if(cancel)cancel.hidden=request.status!=="pending";
+  if(cancel)cancel.hidden=!["pending","approved"].includes(request.status);
  }catch(e){status.textContent=e.message||"Status permintaan belum dapat dimuat."}
 }
 $("#exportAccountData")?.addEventListener("click",async()=>{
