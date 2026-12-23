@@ -35,9 +35,9 @@ async function storageListParts(env,key,uploadId){
 }
 async function storageCompleteMultipart(env,key,uploadId,parts){
  const url=new URL(storageObjectUrl(env,key));url.searchParams.set("uploadId",uploadId);
- const xml="<CompleteMultipartUpload>"+parts.map(p=>"<Part><ETag>"+String(p.etag).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")+"</ETag><PartNumber>"+p.part_number+"</PartNumber></Part>").join("")+"</CompleteMultipartUpload>";
+ const xml="<CompleteMultipartUpload>"+parts.map(p=>"<Part><PartNumber>"+p.part_number+"</PartNumber><ETag>"+String(p.etag).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")+"</ETag></Part>").join("")+"</CompleteMultipartUpload>";
  const response=await storage(env).fetch(url.toString(),{method:"POST",headers:{"content-type":"application/xml"},body:xml});
- if(!response.ok)throw new Error("STORAGE_MULTIPART_COMPLETE_FAILED_"+response.status);
+ const result=await response.text();if(!response.ok||/<Error[ >]/i.test(result))throw new Error("STORAGE_MULTIPART_COMPLETE_FAILED_"+response.status+"_"+result.slice(0,500));
 }
 async function storageAbortMultipart(env,key,uploadId){
  const url=new URL(storageObjectUrl(env,key));url.searchParams.set("uploadId",uploadId);
