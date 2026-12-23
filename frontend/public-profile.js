@@ -30,8 +30,13 @@ async function load(){
   $("startChat")?.addEventListener("click",async()=>{try{const c=await api("/api/users/"+encodeURIComponent(id)+"/conversation",{method:"POST",body:"{}"});location.href="./chat.html?conversation="+encodeURIComponent(c.id)}catch(e){alert(e.message)}});
   $("blockUser")?.addEventListener("click",async()=>{if(!confirm("Blokir pengguna ini? Kamu tidak akan dapat melihat profilnya, mengikuti, berteman, atau bertukar pesan dengannya."))return;try{await api("/api/users/"+encodeURIComponent(id)+"/block",{method:"POST",body:"{}"});alert("Pengguna berhasil diblokir.");location.href="./explore.html"}catch(e){alert(e.message)}});
   $("reportUser")?.addEventListener("click",()=>{$("reportStatus").textContent="";$("reportDialog").showModal()});
-  $("closeReport")?.addEventListener("click",()=>$("reportDialog").close());
-  $("reportForm")?.addEventListener("submit",async event=>{event.preventDefault();const form=event.currentTarget,button=form.querySelector('[type="submit"]'),data=new FormData(form);button.disabled=true;$("reportStatus").textContent="Mengirim laporan...";try{await api("/api/users/"+encodeURIComponent(id)+"/report",{method:"POST",body:JSON.stringify({reason:data.get("reason"),details:data.get("details"),reference_url:location.href})});$("reportStatus").textContent="Laporan berhasil dikirim untuk ditinjau admin.";form.reset();setTimeout(()=>$("reportDialog").close(),900)}catch(e){$("reportStatus").textContent=e.message}finally{button.disabled=false}});
+  const closeReport=$("closeReport");
+  if(closeReport&&!closeReport.dataset.bound){closeReport.dataset.bound="true";closeReport.addEventListener("click",()=>$("reportDialog").close());}
+  const reportForm=$("reportForm");
+  if(reportForm&&!reportForm.dataset.bound){
+   reportForm.dataset.bound="true";
+   reportForm.addEventListener("submit",async event=>{event.preventDefault();const form=event.currentTarget,button=form.querySelector('[type="submit"]'),data=new FormData(form);button.disabled=true;$("reportStatus").textContent="Mengirim laporan...";try{await api("/api/users/"+encodeURIComponent(id)+"/report",{method:"POST",body:JSON.stringify({reason:data.get("reason"),details:data.get("details"),reference_url:location.href})});$("reportStatus").textContent="Laporan berhasil dikirim untuk ditinjau admin.";form.reset();setTimeout(()=>$("reportDialog").close(),900)}catch(e){$("reportStatus").textContent=e.message}finally{button.disabled=false}});
+  }
  }catch(e){$("publicProfile").innerHTML='<div class="social-empty">'+esc(e.message)+'</div>'}
 }
 load();
