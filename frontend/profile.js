@@ -449,3 +449,27 @@ $("#chatForm")?.addEventListener("submit",async event=>{
   finally{button.disabled=false}
 });
 $("#refreshNotifications")?.addEventListener("click",loadNotifications);
+
+
+async function loadVerificationStatus(){
+  const state=$("#verificationState"),form=$("#verificationForm"),button=$("#verificationSubmit");
+  if(!state||!form)return;
+  if(!token){state.textContent="Masuk untuk mengajukan verifikasi.";form.hidden=true;return;}
+  try{
+    const result=await api("/api/verification/me"),v=result.data||{};
+    if(v.is_verified){state.textContent="✓ Akun kamu sudah terverifikasi.";form.hidden=true;return;}
+    if(v.status==="pending"){state.textContent="Permohonan verifikasi sedang diperiksa sejak "+formatOrderDate(v.created_at)+".";form.hidden=true;return;}
+    if(v.status==="rejected"){state.textContent="Permohonan sebelumnya belum disetujui. "+(v.admin_note||"Kamu dapat mengajukan kembali dengan informasi yang lebih lengkap.");}
+    else{state.textContent="Akun belum terverifikasi. Kamu dapat mengajukan pemeriksaan manual.";}
+  }catch(e){state.textContent=e.message||"Status verifikasi belum dapat dimuat.";button.disabled=true;}
+}
+$("#verificationForm")?.addEventListener("submit",async event=>{
+  event.preventDefault();
+  const form=event.currentTarget,button=$("#verificationSubmit"),data=new FormData(form);
+  button.disabled=true;$("#verificationState").textContent="Mengirim permohonan...";
+  try{
+    await api("/api/verification-requests",{method:"POST",body:JSON.stringify({verification_type:data.get("verification_type"),legal_name:data.get("legal_name"),note:data.get("note")})});
+    form.hidden=true;$("#verificationState").textContent="Permohonan berhasil dikirim dan menunggu pemeriksaan admin.";
+  }catch(e){$("#verificationState").textContent=e.message||"Permohonan belum berhasil dikirim.";button.disabled=false;}
+});
+loadVerificationStatus();
