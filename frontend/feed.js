@@ -61,11 +61,11 @@ $("createForm").addEventListener("submit",async e=>{
  e.preventDefault();if(!requireAuth())return;
  const b=e.currentTarget.querySelector('[type="submit"]');b.disabled=true;
  $("createStatus").textContent="Menerbitkan postingan...";
- let media=null;
+ let media=null,uploadedThisAttempt=false;
  const data={post_type:$("postType").value,category:$("postCategory").value,city:$("postCity").value.trim(),address:$("postAddress").value.trim(),skill_name:$("skillName").value.trim(),body:$("postBody").value.trim(),wage_negotiable:$("wageNegotiable").checked,wage_amount_idr:$("wageAmount").value};
  if(data.wage_negotiable)data.wage_amount_idr=null;if(data.post_type==="info"){data.category=null;data.city="";data.address="";data.wage_amount_idr=null;data.wage_negotiable=false;data.skill_name="";}
  try{
-  const file=$("postMedia").files[0]||$("postCameraFile")?.files[0];if(file)media=await uploadPostMedia(file);else media=activeDraftMedia;
+  const file=$("postMedia").files[0]||$("postCameraFile")?.files[0];if(file){media=await uploadPostMedia(file);uploadedThisAttempt=true}else media=activeDraftMedia;
   if(media){data.media_key=media.media_key;data.media_type=media.media_type}
   await api("/api/feed/posts",{method:"POST",body:JSON.stringify(data)});
   if(activeDraftId)await api("/api/feed/drafts/"+encodeURIComponent(activeDraftId)+"?keep_media=1",{method:"DELETE"}).catch(()=>{});
@@ -73,7 +73,7 @@ $("createForm").addEventListener("submit",async e=>{
   $("createDialog").close();e.currentTarget.reset();toast("Postingan berhasil diterbitkan.");await loadFeed();
  }catch(err){
   $("createStatus").textContent=err.message;
-  if(media?.media_key){try{await api("/api/feed/media",{method:"DELETE",body:JSON.stringify({media_key:media.media_key})})}catch{}}
+  if(uploadedThisAttempt&&media?.media_key){try{await api("/api/feed/media",{method:"DELETE",body:JSON.stringify({media_key:media.media_key})})}catch{}}
  }finally{b.disabled=false}
 });
 $("wageNegotiable").addEventListener("change",()=>{$("wageAmount").disabled=$("wageNegotiable").checked;$("wageAmount").required=!$("wageNegotiable").checked});
