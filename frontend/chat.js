@@ -17,16 +17,39 @@ let pendingAttachment = null;
 let pendingLocation = null;
 let sendingMessage = false;
 
+window.addEventListener("offline", () => {
+  const status = $("messageStatus");
+  if (status) status.textContent = "Koneksi internet terputus. Pesan yang belum terkirim dapat dicoba ulang saat online.";
+});
+window.addEventListener("online", () => {
+  const status = $("messageStatus");
+  if (status && /koneksi internet terputus/i.test(status.textContent)) status.textContent = "Koneksi kembali. Kamu dapat mencoba mengirim pesan lagi.";
+});
+
 async function api(path, options = {}) {
   const headers = {
     ...(options.body && !(options.body instanceof Blob) ? { "content-type": "application/json" } : {}),
     ...(options.headers || {}),
     authorization: "Bearer " + token()
   };
-  const response = await fetch(API_BASE + path, { ...options, headers });
-  const result = await response.json().catch(() => null);
-  if (!response.ok || !result?.ok) throw new Error(result?.message || "Permintaan gagal.");
-  return result.data;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 25000);
+  try {
+    const response = await fetch(API_BASE + path, { ...options, headers, signal: options.signal || controller.signal });
+    const result = await response.json().catch(() => null);
+    if (!response.ok || !result?.ok) {
+      const error = new Error(result?.message || (response.status === 429 ? "Terlalu banyak permintaan. Coba beberapa saat lagi." : "Permintaan gagal."));
+      error.status = response.status;
+      throw error;
+    }
+    return result.data;
+  } catch (error) {
+    if (error.name === "AbortError") throw new Error("Koneksi terlalu lama. Periksa jaringan lalu coba kirim ulang.");
+    if (!navigator.onLine || error instanceof TypeError) throw new Error("Koneksi internet terputus. Pesan atau lampiran tetap menunggu untuk dikirim ulang.");
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 function initials(name) {
