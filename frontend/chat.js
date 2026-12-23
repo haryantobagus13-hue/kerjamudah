@@ -17,6 +17,8 @@ let pendingAttachment = null;
 let pendingLocation = null;
 let sendingMessage = false;
 let refreshCycle = 0;
+let conversationRows = [];
+let conversationFilter = "all";
 
 let messagesLoading = false;
 
@@ -80,7 +82,9 @@ function setRoomParticipant(conversation) {
 async function loadConversations(query = "") {
   try {
     const rows = await api("/api/conversations" + (query ? "?q=" + encodeURIComponent(query) : ""));
-    $("conversationList").innerHTML = rows.length ? rows.map(conversation =>
+    conversationRows = rows.slice().sort((a,b) => new Date(b.last_message_at || b.updated_at || 0) - new Date(a.last_message_at || a.updated_at || 0));
+    const visibleRows = conversationRows.filter(conversation => conversationFilter !== "unread" || Number(conversation.unread_count) > 0);
+    $("conversationList").innerHTML = visibleRows.length ? visibleRows.map(conversation =>
       '<article class="conversation-card ' + (active === conversation.id ? "active" : "") +
       '" data-open-chat="' + esc(conversation.id) + '"><div class="conversation-avatar">' +
       (conversation.avatar_url
@@ -94,16 +98,17 @@ async function loadConversations(query = "") {
       '</article>'
     ).join("") : '<div class="social-empty">Belum ada percakapan tersimpan.</div>';
 
-    const unread = rows.reduce((total, conversation) => total + Number(conversation.unread_count || 0), 0);
+    const unread = conversationRows.reduce((total, conversation) => total + Number(conversation.unread_count || 0), 0);
     $("chatBadge").hidden = !unread;
     $("chatBadge").textContent = unread > 99 ? "99+" : String(unread);
     
     document.querySelectorAll("[data-open-chat]").forEach(element => {
       element.onclick = () => openConversation(element.dataset.openChat);
     });
-    return rows;
+    return conversationRows;
   } catch (error) {
     $("conversationList").innerHTML = '<div class="social-empty">' + esc(error.message) + '</div>';
+    conversationRows = [];
     return [];
   }
 }
@@ -318,6 +323,29 @@ $("deleteConversation").onclick = async () => {
 
 
 
+
+async function loadChatNotifications(){
+  try{
+    const rows=await api("/api/notifications");
+    const unread=rows.filter(item=>!item.read_at);
+    const badge=$("chatNotificationBadge");
+    badge.hidden=!unread.length;
+    badge.textContent=unread.length>99?"99+":String(unread.length);
+    $("chatNotificationsPanel").innerHTML=rows.slice(0,8).map(item=>'<button type="button" class="chat-notification-item" data-notification-id="'+esc(item.id)+'" data-notification-type="'+esc(item.reference_type||"")+'" data-notification-ref="'+esc(item.reference_id||"")+'"><b>'+esc(item.title||"Notifikasi")+'</b><small>'+esc(item.body||"")+'</small></button>').join("")||'<p class="social-empty">Belum ada notifikasi.</p>';
+    $("chatNotificationsPanel").querySelectorAll("[data-notification-id]").forEach(button=>button.addEventListener("click",async()=>{
+      try{await api("/api/notifications/"+encodeURIComponent(button.dataset.notificationId)+"/read",{method:"POST",body:"{}"});}catch{}
+      if(button.dataset.notificationType==="conversation"&&button.dataset.notificationRef){$("chatNotificationsPanel").hidden=true;await openConversation(button.dataset.notificationRef);}
+      await loadChatNotifications();
+    }));
+  }catch(error){$("chatNotificationsPanel").innerHTML='<p class="social-empty">'+esc(error.message)+'</p>'}
+}
+$("chatNotifications").addEventListener("click",()=>{$("chatNotificationsPanel").hidden=!$("chatNotificationsPanel").hidden;if(!$("chatNotificationsPanel").hidden)loadChatNotifications()});
+document.querySelectorAll("[data-chat-filter]").forEach(button=>button.addEventListener("click",()=>{
+  conversationFilter=button.dataset.chatFilter;
+  document.querySelectorAll("[data-chat-filter]").forEach(item=>item.classList.toggle("active",item===button));
+  loadConversations();
+}));
+
 const newConversationPanel = $("newConversationPanel");
 async function searchPeopleForChat(query) {
   const q = String(query || "").trim();
@@ -369,6 +397,8 @@ document.getElementById("backToChats")?.addEventListener("click", () => {
   refreshTimer = null;
 });
 loadConversations();
+loadChatNotifications();
+setInterval(()=>{if(!document.hidden)loadChatNotifications()},45000);
 const initialConversation = new URLSearchParams(location.search).get("conversation");
 if (initialConversation) openConversation(initialConversation);
 if (!token()) window.KM_SESSION?.requireLogin("Masuk untuk menggunakan Pesan KerjaMudah.");
