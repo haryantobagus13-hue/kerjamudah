@@ -60,7 +60,7 @@ await page.route(apiBase+"/**",async route=>{
  if(path==="/api/conversations/"+conversationId+"/messages"&&method==="GET")return route.fulfill(json([]));
  if(path==="/api/conversations/"+conversationId+"/messages"&&method==="POST"){
   const payload=JSON.parse(req.postData()||"{}");
-  if(failFirstChatSend){failFirstChatSend=false;return route.fulfill(json({message:"Simulasi jaringan terputus"},503))}
+  if(failFirstChatSend){failFirstChatSend=false;return route.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":base},body:JSON.stringify({ok:false,message:"Simulasi jaringan terputus"})})}
   return route.fulfill(json({id:"message-1",sender_id:me.id,body:payload.body||"Hai",message_type:payload.message_type||"text",created_at:new Date().toISOString()},201));
 }
  if(path==="/api/users/"+ownerId+"/profile"&&method==="GET")return route.fulfill(json({id:ownerId,username:"pemilik-lowongan",full_name:"Pemilik Lowongan",avatar_url:null,bio:"Membuka peluang kerja",city:"Jakarta",province:"DKI Jakarta",skills:["Administrasi"],experience_summary:"",education_level:null,education_detail:null,public_posts:true,followers_count:12,following_count:7,friend_count:8,friend_status:"none",is_following:false,is_verified:true,posts:posts.slice(0,1)}));
