@@ -34,11 +34,15 @@ export async function handleEmailOtpRoutes({req,path,sql,env,createSession,issue
    const wait=state.length?Math.max(1,Math.ceil((new Date(state[0].resend_after).getTime()-Date.now())/1000)):60;
    return response({ok:false,code:"COOLDOWN",retry_after:wait,message:"Tunggu sebelum meminta OTP lagi."},429);
   }
-  if(!env.RESEND_API_KEY||!env.EMAIL_FROM){
+  if((!env.BREVO_API_KEY&&!env.RESEND_API_KEY)||!env.EMAIL_FROM){
    await sql`UPDATE email_login_otps SET code_hash=NULL,resend_after=now(),updated_at=now() WHERE email=${email}`;
    return response({ok:false,code:"EMAIL_NOT_CONFIGURED",message:"Pengiriman email belum dikonfigurasi. Silakan coba lagi nanti."},503);
   }
-  const sent=await fetch("https://api.resend.com/emails",{method:"POST",headers:{authorization:"Bearer "+env.RESEND_API_KEY,"content-type":"application/json"},body:JSON.stringify({from:env.EMAIL_FROM,to:[email],subject:"Kode masuk KerjaMudah",html:`<div style="font-family:Arial,sans-serif;color:#241b35"><h2>Kode masuk KerjaMudah</h2><p>Gunakan kode berikut untuk masuk. Kode berlaku selama 5 menit.</p><div style="font-size:32px;font-weight:700;letter-spacing:8px;padding:16px 0">${code}</div><p>Jangan bagikan kode ini kepada siapa pun.</p></div>`})});
+  const htmlContent=`<div style="font-family:Arial,sans-serif;color:#241b35"><h2>Kode masuk KerjaMudah</h2><p>Gunakan kode berikut untuk masuk. Kode berlaku selama 5 menit.</p><div style="font-size:32px;font-weight:700;letter-spacing:8px;padding:16px 0">${code}</div><p>Jangan bagikan kode ini kepada siapa pun.</p></div>`;
+  // Prefer Brevo when configured; retain Resend temporarily as a safe fallback during migration.
+  const sent=env.BREVO_API_KEY
+   ? await fetch("https://api.brevo.com/v3/smtp/email",{method:"POST",headers:{"api-key":env.BREVO_API_KEY,"content-type":"application/json"},body:JSON.stringify({sender:{name:"KerjaMudah",email:env.EMAIL_FROM},to:[{email}],subject:"Kode masuk KerjaMudah",htmlContent})})
+   : await fetch("https://api.resend.com/emails",{method:"POST",headers:{authorization:"Bearer "+env.RESEND_API_KEY,"content-type":"application/json"},body:JSON.stringify({from:env.EMAIL_FROM,to:[email],subject:"Kode masuk KerjaMudah",html:htmlContent})});
   if(!sent.ok){await sql`UPDATE email_login_otps SET code_hash=NULL,resend_after=now(),updated_at=now() WHERE email=${email}`;return response({ok:false,code:"EMAIL_SEND_FAILED",message:"Email OTP belum berhasil dikirim. Silakan coba lagi."},502);}
   return response({ok:true,data:{email,expires_in:300,resend_after:60,message:"Jika alamat email dapat menerima pesan, kode OTP telah dikirim. Periksa Inbox dan folder Spam."}});
  }
