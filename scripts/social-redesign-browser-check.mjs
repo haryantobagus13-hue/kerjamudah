@@ -21,7 +21,7 @@ assert(adminResponse.ok&&adminHtml.includes('id="adminVerifications"'),"Antrean 
 function json(data,status=200){return {status,contentType:"application/json",headers:{"access-control-allow-origin":base,"access-control-allow-headers":"authorization,content-type","access-control-allow-methods":"GET,POST,PUT,PATCH,DELETE,OPTIONS"},body:JSON.stringify({ok:true,data})}}
 function feedRows(url){const p=new URL(url).searchParams;let rows=[...posts];if(p.get("post_type"))rows=rows.filter(x=>x.post_kind===p.get("post_type"));if(p.get("type"))rows=rows.filter(x=>x.category===p.get("type")||(p.get("type")==="skill"&&x.post_kind==="skill"));if(p.get("city"))rows=rows.filter(x=>(x.city||"").toLowerCase().includes(p.get("city").toLowerCase()));return rows}
 page.on("pageerror",e=>errors.push(e.message));
-page.on("dialog",async dialog=>{if(dialog.type()==="prompt")await dialog.accept(dialog.message().includes("angka")?"1":"Keterangan uji otomatis");else await dialog.accept();});
+page.on("dialog",async dialog=>{if(dialog.type()==="prompt"){const message=dialog.message().toLowerCase();await dialog.accept(message.includes("angka")||message.includes("alasan")?"1":message.includes("posting")?"Isi postingan diperbarui":"Keterangan uji otomatis")}else await dialog.accept();});
 page.on("console",m=>{if(m.type()==="error")errors.push(m.text())});
 await page.addInitScript(user=>{const payload=btoa(JSON.stringify({exp:Math.floor(Date.now()/1000)+86400}));localStorage.setItem("km_token","header."+payload+".signature");localStorage.setItem("km_user",JSON.stringify(user))},me);
 await page.route(apiBase+"/**",async route=>{
@@ -152,7 +152,6 @@ try{
  assert(await page.locator("#profileFriendsCount").innerText()==="3","Jumlah teman di profil sendiri salah.");
  const friendRequestHint=await page.locator("#friendRequestHint").evaluate(el=>el.textContent||"");
  assert(friendRequestHint.includes("1"),"Jumlah permintaan pertemanan masuk tidak tampil: "+friendRequestHint);
- page.on("dialog",async dialog=>{if(dialog.type()==="prompt")await dialog.accept("Isi postingan diperbarui");else await dialog.accept()});
  await page.locator("[data-edit-post]").click();
  assert(calls.some(x=>x.path==="/api/feed/posts/66666666-6666-4666-8666-666666666666"&&x.method==="PATCH"),"Edit postingan sendiri tidak terpanggil.");
  await page.locator("[data-delete-post]").click();
