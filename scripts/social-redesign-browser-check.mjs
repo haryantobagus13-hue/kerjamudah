@@ -128,7 +128,7 @@ try{
  await page.locator("[data-delete-post]").click();
  assert(calls.some(x=>x.path==="/api/feed/posts/66666666-6666-4666-8666-666666666666"&&x.method==="DELETE"),"Hapus postingan sendiri tidak terpanggil.");
  console.log("PASS profil sendiri menampilkan jaringan, tanpa unggah CV khusus, serta edit/hapus postingan.");
- for(const width of [320,360,390,768,1024,1440]){await page.setViewportSize({width,height:844});await page.waitForTimeout(80);const size=await page.evaluate(()=>({viewport:document.documentElement.clientWidth,content:document.documentElement.scrollWidth}));assert(size.content<=size.viewport+1,"Horizontal overflow at "+width+"px: "+JSON.stringify(size))}
+ for(const width of [320,360,390,768,1024,1440]){await page.setViewportSize({width,height:844});await page.waitForTimeout(80);const size=await page.evaluate(()=>{const w=document.documentElement.clientWidth;return {viewport:w,content:document.documentElement.scrollWidth,offenders:[...document.querySelectorAll("body *")].map(el=>({tag:el.tagName,id:el.id,className:typeof el.className==="string"?el.className:"",left:Math.round(el.getBoundingClientRect().left),right:Math.round(el.getBoundingClientRect().right),width:Math.round(el.getBoundingClientRect().width)})).filter(x=>x.right>w+1||x.left< -1).slice(0,20)}});assert(size.content<=size.viewport+1,"Horizontal overflow at "+width+"px: "+JSON.stringify(size))}
  console.log("PASS responsif 320, 360, 390, 768, 1024, 1440px.");
  assert(errors.length===0,"Browser errors: "+errors.join(" | "));console.log("PASS tanpa browser error.");
 }finally{await browser.close()}
