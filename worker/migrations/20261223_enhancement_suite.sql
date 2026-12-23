@@ -36,14 +36,14 @@ CREATE INDEX IF NOT EXISTS user_sessions_user_last_used_idx
 
 ALTER TABLE public.direct_messages
   ADD COLUMN IF NOT EXISTS reply_to_message_id uuid REFERENCES public.direct_messages(id) ON DELETE SET NULL;
-CREATE TABLE IF NOT EXISTS public.direct_message_user_state (
+CREATE TABLE IF NOT EXISTS public.pinned_direct_messages (
   message_id uuid NOT NULL REFERENCES public.direct_messages(id) ON DELETE CASCADE,
   user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
   pinned_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY(message_id, user_id)
 );
-CREATE INDEX IF NOT EXISTS direct_message_user_state_user_idx
-  ON public.direct_message_user_state(user_id, pinned_at DESC);
+CREATE INDEX IF NOT EXISTS pinned_direct_messages_user_idx
+  ON public.pinned_direct_messages(user_id, pinned_at DESC);
 
 CREATE TABLE IF NOT EXISTS public.feed_post_views (
   post_id uuid NOT NULL REFERENCES public.feed_posts(id) ON DELETE CASCADE,
@@ -72,7 +72,7 @@ BEGIN
     EXECUTE 'GRANT SELECT, INSERT, UPDATE ON public.saved_feed_posts TO kerjamudah_worker_test';
     EXECUTE 'GRANT SELECT, INSERT, UPDATE ON public.user_notification_preferences TO kerjamudah_worker_test';
     EXECUTE 'GRANT SELECT, UPDATE ON public.user_sessions TO kerjamudah_worker_test';
-    EXECUTE 'GRANT SELECT, INSERT, DELETE ON public.direct_message_user_state TO kerjamudah_worker_test';
+    EXECUTE 'GRANT SELECT, INSERT, DELETE ON public.pinned_direct_messages TO kerjamudah_worker_test';
     EXECUTE 'GRANT SELECT, INSERT ON public.feed_post_views TO kerjamudah_worker_test';
     EXECUTE 'GRANT SELECT, INSERT ON public.admin_user_warnings TO kerjamudah_worker_test';
     EXECUTE 'GRANT UPDATE ON public.feed_posts TO kerjamudah_worker_test';
