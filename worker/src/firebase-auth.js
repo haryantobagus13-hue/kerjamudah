@@ -1,4 +1,4 @@
-// Verify Firebase Authentication ID tokens before accepting a new KerjaMudah account.
+// Verify Firebase Authentication ID tokens before accepting a new KerjaMudah account. Email-link verification is intentionally not required.
 const PROJECT_ID = "kerjamudah";
 const CERTS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
 let cachedKeys = null;
@@ -21,7 +21,7 @@ async function getSigningKeys() {
   return cachedKeys;
 }
 
-export async function verifyFirebaseEmailToken(token) {
+export async function verifyFirebaseIdToken(token) {
   const parts = String(token || "").split(".");
   if (parts.length !== 3) throw new Error("FIREBASE_TOKEN_INVALID");
   const header = decodePart(parts[0]);
@@ -34,9 +34,9 @@ export async function verifyFirebaseEmailToken(token) {
   const valid = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, signature, new TextEncoder().encode(parts[0] + "." + parts[1]));
   const now = Math.floor(Date.now()/1000);
   if (!valid || claims.aud !== PROJECT_ID || claims.iss !== "https://securetoken.google.com/" + PROJECT_ID ||
-      !claims.sub || claims.sub.length > 128 || !claims.email || claims.email_verified !== true ||
+      !claims.sub || claims.sub.length > 128 || !claims.email ||
       !Number.isFinite(claims.exp) || claims.exp <= now || !Number.isFinite(claims.iat) || claims.iat > now + 300) {
     throw new Error("FIREBASE_EMAIL_NOT_VERIFIED");
   }
-  return { uid: claims.sub, email: String(claims.email).trim().toLowerCase() };
+  return { uid: claims.sub, email: String(claims.email).trim().toLowerCase(), emailVerified: claims.email_verified === true };
 }
