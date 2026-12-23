@@ -193,8 +193,10 @@ try{
  const friendRequestHint=await page.locator("#friendRequestHint").evaluate(el=>el.textContent||"");
  assert(friendRequestHint.includes("1"),"Jumlah permintaan pertemanan masuk tidak tampil: "+friendRequestHint);
  await page.locator("[data-edit-post]").click();
+ for(let n=0;n<20&&!calls.some(x=>x.path==="/api/feed/posts/66666666-6666-4666-8666-666666666666"&&x.method==="PATCH");n++)await page.waitForTimeout(50);
  assert(calls.some(x=>x.path==="/api/feed/posts/66666666-6666-4666-8666-666666666666"&&x.method==="PATCH"),"Edit postingan sendiri tidak terpanggil.");
  await page.locator("[data-delete-post]").click();
+ for(let n=0;n<20&&!calls.some(x=>x.path==="/api/feed/posts/66666666-6666-4666-8666-666666666666"&&x.method==="DELETE");n++)await page.waitForTimeout(50);
  assert(calls.some(x=>x.path==="/api/feed/posts/66666666-6666-4666-8666-666666666666"&&x.method==="DELETE"),"Hapus postingan sendiri tidak terpanggil.");
  console.log("PASS profil sendiri menampilkan jaringan, tanpa unggah CV khusus, serta edit/hapus postingan.");
  await page.goto(base+"/saved-posts.html",{waitUntil:"domcontentloaded"});
