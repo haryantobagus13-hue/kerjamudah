@@ -224,7 +224,7 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
   // Saved posts: private to the signed-in owner.
   if(path==="/api/feed/saved"&&req.method==="GET"){
     const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
-    const rows=await sql`SELECT p.id,p.owner_id,p.post_type,p.category,p.city,p.address,p.body,p.wage_amount_idr,p.wage_negotiable,p.skill_name,p.media_url,p.media_type,p.created_at,u.full_name,u.username,u.is_verified,up.avatar_url,
+    const rows=await sql`SELECT p.id,p.owner_id,p.post_type,p.category,p.city,p.address,p.body,p.wage_amount_idr,p.wage_negotiable,p.skill_name,p.media_url,p.media_type,p.created_at,s.collection_id,u.full_name,u.username,u.is_verified,up.avatar_url,
       (SELECT COUNT(*)::int FROM feed_post_likes l WHERE l.post_id=p.id) AS like_count,
       (SELECT COUNT(*)::int FROM feed_post_comments cm WHERE cm.post_id=p.id) AS comment_count
       FROM saved_feed_posts s JOIN feed_posts p ON p.id=s.post_id JOIN users u ON u.id=p.owner_id LEFT JOIN user_profiles up ON up.user_id=u.id
