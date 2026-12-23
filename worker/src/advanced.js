@@ -88,15 +88,15 @@ export async function handleAdvancedRoutes({req,env,url,path,sql,auth,json,fail,
     if(!uuid.test(conversationId)||!uuid.test(messageId))return fail("ID pesan tidak valid.");
     const rows=await sql`SELECT m.id FROM direct_messages m JOIN direct_conversations c ON c.id=m.conversation_id WHERE m.id=${messageId} AND c.id=${conversationId} AND (c.user_low_id=${user.sub} OR c.user_high_id=${user.sub}) LIMIT 1`;
     if(!rows.length)return fail("Pesan tidak ditemukan.",404);
-    if(req.method==="POST")await sql`INSERT INTO direct_message_user_state(message_id,user_id) VALUES(${messageId},${user.sub}) ON CONFLICT(message_id,user_id) DO NOTHING`;
-    else await sql`DELETE FROM direct_message_user_state WHERE message_id=${messageId} AND user_id=${user.sub}`;
+    if(req.method==="POST")await sql`INSERT INTO pinned_direct_messages(message_id,user_id) VALUES(${messageId},${user.sub}) ON CONFLICT(message_id,user_id) DO NOTHING`;
+    else await sql`DELETE FROM pinned_direct_messages WHERE message_id=${messageId} AND user_id=${user.sub}`;
     return json({ok:true,data:{pinned:req.method==="POST"}});
   }
   const pinnedPath=path.match(/^\/api\/conversations\/([0-9a-f-]{36})\/pinned$/i);
   if(pinnedPath&&req.method==="GET"){
     const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
     const id=pinnedPath[1];if(!uuid.test(id))return fail("ID percakapan tidak valid.");
-    const rows=await sql`SELECT m.id,m.sender_id,m.body,m.message_type,m.created_at,s.pinned_at FROM direct_message_user_state s JOIN direct_messages m ON m.id=s.message_id JOIN direct_conversations c ON c.id=m.conversation_id WHERE s.user_id=${user.sub} AND c.id=${id} AND (c.user_low_id=${user.sub} OR c.user_high_id=${user.sub}) ORDER BY s.pinned_at DESC LIMIT 100`;
+    const rows=await sql`SELECT m.id,m.sender_id,m.body,m.message_type,m.created_at,s.pinned_at FROM pinned_direct_messages s JOIN direct_messages m ON m.id=s.message_id JOIN direct_conversations c ON c.id=m.conversation_id WHERE s.user_id=${user.sub} AND c.id=${id} AND (c.user_low_id=${user.sub} OR c.user_high_id=${user.sub}) ORDER BY s.pinned_at DESC LIMIT 100`;
     return json({ok:true,data:rows});
   }
 
