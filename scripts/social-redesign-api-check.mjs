@@ -42,6 +42,21 @@ if(email&&password){
  assert(login.r.ok&&login.data?.ok&&login.data.data?.token,"Admin QA login failed: HTTP "+login.r.status+" "+JSON.stringify(login.data));
  const token=login.data.data.token,refreshToken=login.data.data.refresh_token,auth={authorization:"Bearer "+token};
  try {
+ const mediaInit=await request("/api/feed/media/multipart",{method:"POST",headers:{...auth,"content-type":"application/json"},body:JSON.stringify({media_type:"image/jpeg",size:1024*1024})});
+ assert(mediaInit.r.status===201&&mediaInit.data?.ok&&mediaInit.data.data?.upload_id&&mediaInit.data.data?.media_key,"Direct multipart upload initialization failed: HTTP "+mediaInit.r.status+" "+JSON.stringify(mediaInit.data));
+ const mediaSession=mediaInit.data.data;
+ const signedPart=await request("/api/feed/media/sign-part",{method:"POST",headers:{...auth,"content-type":"application/json"},body:JSON.stringify({media_key:mediaSession.media_key,upload_id:mediaSession.upload_id,part_number:1})});
+ assert(signedPart.r.ok&&signedPart.data?.ok&&signedPart.data.data?.signed_url,"Multipart part signing failed.");
+ const partUpload=await fetch(signedPart.data.data.signed_url,{method:"PUT",headers:{"content-type":"application/octet-stream"},body:Buffer.alloc(1024*1024,0x61)});
+ assert(partUpload.ok,"Direct upload to TEST Object Storage failed: HTTP "+partUpload.status);
+ const listedParts=await request("/api/feed/media/list-parts",{method:"POST",headers:{...auth,"content-type":"application/json"},body:JSON.stringify({media_key:mediaSession.media_key,upload_id:mediaSession.upload_id})});
+ assert(listedParts.r.ok&&listedParts.data?.ok&&listedParts.data.data?.length===1&&listedParts.data.data[0].part_number===1,"Listing uploaded multipart parts failed.");
+ const completedMedia=await request("/api/feed/media/complete",{method:"POST",headers:{...auth,"content-type":"application/json"},body:JSON.stringify({media_key:mediaSession.media_key,upload_id:mediaSession.upload_id})});
+ assert(completedMedia.r.status===201&&completedMedia.data?.ok&&completedMedia.data.data?.media_key===mediaSession.media_key,"Completing direct multipart upload failed.");
+ const deletedMedia=await request("/api/feed/media",{method:"DELETE",headers:{...auth,"content-type":"application/json"},body:JSON.stringify({media_key:mediaSession.media_key})});
+ assert(deletedMedia.r.ok&&deletedMedia.data?.ok,"Cleaning up temporary TEST media failed.");
+ console.log("PASS direct multipart Object Storage upload, signed part, resume/list parts, completion and cleanup.");
+
  const profile=await request("/api/profile",{headers:auth});
  assert(profile.r.ok&&profile.data?.ok&&profile.data.data?.id,"Authenticated TEST profile endpoint failed.");
  const id=profile.data.data.id;
