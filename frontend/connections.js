@@ -3,6 +3,7 @@ const $=id=>document.getElementById(id),token=()=>localStorage.getItem("km_token
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function api(path,options={}){const r=await fetch(API_BASE+path,{...options,headers:{...(options.body?{"content-type":"application/json"}:{}),authorization:"Bearer "+token()}}),j=await r.json().catch(()=>null);if(!r.ok||!j?.ok)throw new Error(j?.message||"Jaringan belum dapat dimuat.");return j.data}
 const params=new URLSearchParams(location.search),id=params.get("id")||"",type=params.get("type")==="following"?"following":"followers";
+if($("backProfile"))$("backProfile").href="./public-profile.html?id="+encodeURIComponent(id);
 $("connectionsTitle").textContent=type==="followers"?"Pengikut":"Mengikuti";
 $("followersTab").href="./connections.html?id="+encodeURIComponent(id)+"&type=followers";$("followingTab").href="./connections.html?id="+encodeURIComponent(id)+"&type=following";
 $(type==="followers"?"followersTab":"followingTab").classList.add("active");
