@@ -377,9 +377,12 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
     if(await isBlocked(user.sub,blockedPeer))return fail("Percakapan tidak tersedia karena ada pemblokiran.",403);
     if(req.method==="GET"){
       await sql`UPDATE direct_messages SET read_at=now() WHERE conversation_id=${c[0].id} AND sender_id<>${user.sub} AND read_at IS NULL`;
-      const rows=await sql`SELECT m.id,m.sender_id,m.body,m.message_type,m.media_mime_type,m.media_file_name,m.location_latitude,m.location_longitude,m.created_at,m.read_at,u.full_name AS sender_name
-        ,m.media_key,m.reply_to_message_id,parent.body AS reply_to_body FROM direct_messages m JOIN users u ON u.id=m.sender_id LEFT JOIN direct_messages parent ON parent.id=m.reply_to_message_id
-        WHERE m.conversation_id=${c[0].id} ORDER BY m.created_at ASC LIMIT 300`;
+      const rows=await sql`SELECT * FROM (
+        SELECT m.id,m.sender_id,m.body,m.message_type,m.media_mime_type,m.media_file_name,m.location_latitude,m.location_longitude,m.created_at,m.read_at,u.full_name AS sender_name
+          ,m.media_key,m.reply_to_message_id,parent.body AS reply_to_body
+        FROM direct_messages m JOIN users u ON u.id=m.sender_id LEFT JOIN direct_messages parent ON parent.id=m.reply_to_message_id
+        WHERE m.conversation_id=${c[0].id} ORDER BY m.created_at DESC LIMIT 100
+      ) recent_messages ORDER BY created_at ASC`;
       return json({ok:true,data:await Promise.all(rows.map(async m=>({...m,media_url:m.media_key?await storageReadUrl(env,m.media_key):null,media_key:undefined})))});
     }
     let b;try{b=await readJson(req)}catch{return fail("Format pesan tidak valid.");}
