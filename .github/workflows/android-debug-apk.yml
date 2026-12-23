@@ -8,6 +8,7 @@ on:
     paths:
       - "frontend/**"
       - "scripts/android/**"
+      - "scripts/android-emulator-smoke.sh"
       - "capacitor.config.json"
       - ".github/workflows/android-debug-apk.yml"
 
