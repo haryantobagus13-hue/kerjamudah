@@ -2,8 +2,17 @@
   "name": "KerjaMudah",
   "short_name": "KerjaMudah",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#fbfaff",
-  "theme_color": "#5b35c9",
-  "lang": "id"
+  "background_color": "#FBFAFF",
+  "theme_color": "#6D43C5",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
 }

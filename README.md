@@ -1,42 +1,90 @@
-# KerjaMudah — Versi 2
+# KerjaMudah
 
-Fokus produk: marketplace jasa online dan jasa lokal yang mudah dipahami di layar HP.
+KerjaMudah adalah aplikasi sosial untuk menemukan pekerjaan, menawarkan jasa dan keterampilan, serta berbagi informasi dan pengalaman kerja. Antarmuka dirancang dengan pendekatan media sosial berwarna ungu-putih, dengan feed sebagai halaman utama.
 
-## Struktur
-- `frontend/` — PWA pratinjau responsif, kategori, pencarian, contoh layanan, form permintaan dan form penyedia.
-- `worker/` — starter Cloudflare Worker API dengan Neon serverless driver.
-- `database/` — catatan skema awal Neon.
+## Arsitektur yang digunakan
 
-## Status yang jujur
-- Frontend masih mode pratinjau: layanan contoh dan data form disimpan di perangkat, belum sinkron antar pengguna.
-- Database Neon KerjaMudah sudah dibuat dan 9 tabel awal sudah diverifikasi.
-- Backend Worker adalah starter source, belum dipasang/di-deploy ke Cloudflare.
-- Belum ada login produksi, otorisasi admin final, upload gambar, chat, notifikasi, payment gateway, webhook, payout, refund/dispute, atau APK.
-- Jangan menerima uang sungguhan dari pratinjau ini.
+- **Frontend:** PWA/web responsif di Cloudflare Pages.
+- **Backend:** Cloudflare Workers.
+- **Database:** Neon PostgreSQL.
+- **Penyimpanan file:** Neon Object Storage (bucket privat untuk file pengguna).
+- **Source code:** GitHub.
 
-## Model awal yang pernah disepakati
-- Komisi platform: 10% per pesanan selesai (belum ditagih otomatis).
-- Premium penyedia: Rp15.000/bulan (belum diaktifkan).
-- Promosi unggulan: Rp30.000/bulan (belum diaktifkan).
-- Iklan ditunda sampai trafik cukup.
+Cloudflare D1 dan Cloudflare R2 bukan bagian dari arsitektur proyek ini.
 
-## Cara menjalankan frontend
-Buka `frontend/index.html` untuk melihat tampilan. Untuk menguji PWA, sajikan melalui HTTPS atau server lokal.
+## Status pengerjaan
 
-## Cara menyiapkan backend
-Lihat `worker/README.md`. Simpan `DATABASE_URL` dan `JWT_SECRET` hanya sebagai secrets Cloudflare. Jangan menaruh kredensial di GitHub.
+**Sumber pengerjaan aktif:** branch `feat/social-purple-redesign`, melalui Pull Request [#3 — KerjaMudah Social Redesign](https://github.com/haryantobagus13-hue/kerjamudah/pull/3).
 
-## Keamanan pembayaran
-Pembayaran harus melalui penyedia pembayaran berizin yang mendukung model marketplace/split settlement dan pencairan. Webhook diverifikasi server-side. Jangan menyimpan dana pelanggan di rekening pribadi atau membuat dompet escrow sendiri tanpa kajian hukum dan mitra pembayaran.
+- PR #3 masih berstatus draft dan belum digabung ke `main`.
+- Commit terakhir yang telah divalidasi otomatis, termasuk smoke test Android emulator: `77d0311cb2baa6c75454a73c3d2cae8494d3f5c5`.
+- Perubahan dan deployment dilakukan pada lingkungan TEST. Workflow deployment hanya menargetkan Worker `kerjamudah-api-test`; produksi tidak menjadi target.
+- Branch lama dan PR #2 bukan lagi sumber pengerjaan aktif.
 
-## Checklist pembangunan
-1. [x] Buat project Neon KerjaMudah dan 9 tabel awal.
-2. [x] Buat rancangan UI PWA responsif versi 2.
-3. [x] Buat repository GitHub KerjaMudah.
-4. [ ] Pasang Worker Cloudflare dan secret database dengan aman.
-5. [ ] Lengkapi login, verifikasi kontak, dan role customer/provider/admin.
-6. [ ] Lengkapi profil, katalog, upload gambar, pesanan dan status.
-7. [ ] Tambahkan panel admin aman, audit log dan moderasi.
-8. [ ] Pilih payment provider legal, sandbox, webhook, refund dan payout.
-9. [ ] Uji keamanan, privasi, syarat layanan dan transaksi.
-10. [ ] Deploy PWA, lalu bungkus APK Android setelah stabil.
+### Pemeriksaan yang sudah terkonfirmasi
+
+Pada commit tersebut, GitHub Actions berhasil menjalankan:
+
+- Pemeriksaan API TEST, termasuk verifikasi environment/CORS, alur autentikasi QA, profil dan privasi data, pertemanan, blokir/laporan, verifikasi akun, postingan tersimpan/draf, preferensi notifikasi, sesi dan keamanan akun, moderasi, ekspor/pengajuan penghapusan akun, serta endpoint CV khusus yang harus sudah tidak tersedia.
+- Validasi backend dan konfigurasi Wrangler, deployment Worker TEST, serta rangkaian API checks setelah deployment.
+- Browser Playwright pada preview, termasuk feed/filter, komposer, Jelajahi, profil, pertemanan, blokir/laporan, retry chat dengan ID idempotensi yang sama, penyimpanan, preferensi notifikasi, pusat keamanan, dan responsivitas 320–1440 piksel.
+- Build debug APK, pemeriksaan identitas paket dan izin kamera/lokasi, pemasangan serta peluncuran di Android emulator; tombol Back menampilkan dialog konfirmasi keluar dan pembatalan menjaga aplikasi tetap berjalan.
+
+Pengujian browser memakai data tiruan untuk mensimulasikan interaksi UI; API checks memakai satu akun admin QA. Hasil ini **belum membuktikan seluruh fitur aplikasi telah berfungsi di penggunaan nyata** dan bukan pengganti pengujian dua akun TEST, media/lokasi dengan perangkat nyata, maupun pengujian Android pada APK terbaru.
+
+### Belum dinyatakan lulus
+
+Hal-hal berikut masih harus diperiksa pada versi terbaru branch ini sebelum aplikasi dinyatakan siap:
+
+- Audit seluruh alur sosial: feed, jenis postingan, komentar, suka, simpan, bagikan, ikuti, dan profil publik.
+- Audit Jelajahi, pencarian pengguna, serta alur mengikuti dan membuka profil.
+- Audit chat dua arah menggunakan sedikitnya dua akun TEST, termasuk foto, video, file, lokasi, status pesan, dan penanganan pesan gagal.
+- Audit notifikasi, preferensi notifikasi, serta keamanan dan privasi data.
+- Audit validasi input, hak akses, sesi login/logout, dan perlindungan endpoint.
+- Pengujian browser/responsivitas pada ukuran layar utama dan pemeriksaan error JavaScript.
+- Pengujian dua akun TEST sungguhan untuk follow/pertemanan, percakapan dua arah, status baca, blokir/laporan, dan privasi lintas akun.
+- Pengujian dua akun TEST sungguhan untuk follow/pertemanan, percakapan dua arah, status baca, blokir/laporan, dan privasi lintas akun.
+- Pengujian kamera, GPS/lokasi, unggah foto/video/file, izin runtime, dan kestabilan pada HP Android nyata.
+- APK yang dihasilkan saat ini adalah **debug APK**, bukan APK release yang ditandatangani untuk distribusi publik. Build debug lama atau APK debug tidak boleh dianggap sebagai APK rilis.
+- Pemeriksaan optimasi ukuran APK, izin Android, performa, dan kesiapan rilis.
+
+### Keputusan desain yang berlaku
+
+- Aplikasi menggunakan konsep media sosial ungu-putih dengan feed sebagai halaman awal.
+- Navigasi utama mencakup Beranda, Jelajahi, Pesan, dan Profil; tidak menggunakan tab Aktivitas terpisah.
+- Postingan mencakup lowongan/cari pekerja, cari jasa, tawarkan keahlian, serta informasi atau pengalaman kerja.
+- Chat menjadi jalur komunikasi langsung dan dapat dibuka dari postingan, Jelajahi, maupun profil.
+- Tidak ada fitur CV khusus/penyimpanan CV tersendiri. Dokumen atau CV dapat dikirim sebagai lampiran melalui chat.
+- Informasi pribadi seperti email, nomor telepon, dan dokumen privat tidak boleh ditampilkan pada profil publik tanpa izin pemilik.
+
+## Lingkungan
+
+- Worker TEST: `kerjamudah-api-test`.
+- Worker produksi: `kerjamudah-api`. Jangan deploy ke Worker produksi selama pengerjaan dan pengujian tanpa persetujuan eksplisit.
+- Database TEST menggunakan branch Neon terpisah dari produksi.
+- Preview frontend: [feat-social-purple-redesign.kerjamudah.pages.dev](https://feat-social-purple-redesign.kerjamudah.pages.dev).
+
+## Model bisnis yang direncanakan
+
+- Komisi platform, paket premium, promosi unggulan, dan iklan masih merupakan rencana bisnis; jangan menganggap penagihan atau monetisasi sudah aktif.
+- Jangan menerima pembayaran sungguhan melalui fitur yang belum terhubung ke penyedia pembayaran yang sesuai. Pembayaran, webhook, refund, dan payout harus diuji melalui sandbox serta ditinjau dari sisi hukum dan keamanan sebelum peluncuran.
+
+## Menjalankan proyek
+
+Frontend berada di `frontend/`. Backend Worker berada di `worker/`.
+
+Untuk menjalankan pemeriksaan backend:
+
+```sh
+cd worker
+npm install
+npm run check
+```
+
+Untuk deployment TEST, gunakan workflow GitHub Actions yang sesuai dan pastikan branch yang dipilih adalah `feat/social-purple-redesign`. Jangan menjalankan deployment dengan konfigurasi produksi selama tahap pengembangan ini.
+
+## Keamanan rahasia
+
+Simpan `DATABASE_URL`, `JWT_SECRET`, kredensial Neon Storage, dan `CLOUDFLARE_API_TOKEN` hanya sebagai secrets atau environment bindings yang sesuai. Jangan commit nilai rahasia ke GitHub atau menaruhnya di frontend.
+
+Gunakan kredensial Neon Storage terpisah untuk TEST dan produksi. Bucket file pengguna harus tetap privat; simpan object key di database, bukan URL bertanda tangan yang kedaluwarsa.
