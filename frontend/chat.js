@@ -333,7 +333,7 @@ async function loadChatNotifications(){
     badge.textContent=unread.length>99?"99+":String(unread.length);
     $("chatNotificationsPanel").innerHTML=rows.slice(0,8).map(item=>'<button type="button" class="chat-notification-item" data-notification-id="'+esc(item.id)+'" data-notification-type="'+esc(item.reference_type||"")+'" data-notification-ref="'+esc(item.reference_id||"")+'"><b>'+esc(item.title||"Notifikasi")+'</b><small>'+esc(item.body||"")+'</small></button>').join("")||'<p class="social-empty">Belum ada notifikasi.</p>';
     $("chatNotificationsPanel").querySelectorAll("[data-notification-id]").forEach(button=>button.addEventListener("click",async()=>{
-      try{await api("/api/notifications/"+encodeURIComponent(button.dataset.notificationId)+"/read",{method:"POST",body:"{}"});}catch{}
+      try{await api("/api/notifications/"+encodeURIComponent(button.dataset.notificationId)+"/read",{method:"PATCH",body:"{}"});}catch{}
       if(button.dataset.notificationType==="conversation"&&button.dataset.notificationRef){$("chatNotificationsPanel").hidden=true;await openConversation(button.dataset.notificationRef);}
       await loadChatNotifications();
     }));
