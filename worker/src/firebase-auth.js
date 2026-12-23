@@ -38,5 +38,5 @@ export async function verifyFirebaseIdToken(token) {
       !Number.isFinite(claims.exp) || claims.exp <= now || !Number.isFinite(claims.iat) || claims.iat > now + 300) {
     throw new Error("FIREBASE_EMAIL_NOT_VERIFIED");
   }
-  return { uid: claims.sub, email: String(claims.email).trim().toLowerCase(), emailVerified: claims.email_verified === true };
+  return { uid: claims.sub, email: String(claims.email).trim().toLowerCase(), emailVerified: claims.email_verified === true, signInProvider: claims.firebase?.sign_in_provider || "", name: String(claims.name || "").trim().slice(0,100) };
 }
