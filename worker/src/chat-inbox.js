@@ -6,6 +6,13 @@ export class ChatInbox extends DurableObject {
   }
 
   async fetch(request) {
+    const url = new URL(request.url);
+    if (url.pathname === "/presence" && request.method === "GET") {
+      const online = this.ctx.getWebSockets().some(socket => socket.readyState === WebSocket.OPEN);
+      return new Response(JSON.stringify({ ok: true, online }), {
+        headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }
+      });
+    }
     if ((request.headers.get("upgrade") || "").toLowerCase() !== "websocket") {
       return new Response("WebSocket upgrade required", { status: 426 });
     }
