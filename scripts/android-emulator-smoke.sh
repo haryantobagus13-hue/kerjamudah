@@ -32,24 +32,55 @@ if [ ! -s "$RESULTS/app-pid-before-back.txt" ]; then
 fi
 
 # Verify the native Android Back button shows a cancelable exit dialog on Beranda.
-timeout 15s adb shell input keyevent 4
-sleep 2
+# Hosted emulators can briefly stall Pixel Launcher; dismiss only that system overlay
+# using its visible Wait button, then retry Back. Never treat the overlay as app success.
 DUMP_PATH="/sdcard/kerjamudah-window.xml"
-if ! timeout 20s adb shell uiautomator dump "$DUMP_PATH" > "$RESULTS/uiautomator-dump.log" 2>&1; then
-  echo "Unable to capture Android UI hierarchy after pressing Back."
-  cat "$RESULTS/uiautomator-dump.log" || true
-  exit 1
-fi
-
-# adb pull can fail intermittently on hosted emulators; reading via shell is more reliable.
-if ! timeout 15s adb shell cat "$DUMP_PATH" > "$RESULTS/back-dialog.xml" 2>/dev/null || [ ! -s "$RESULTS/back-dialog.xml" ]; then
-  if ! timeout 15s adb pull "$DUMP_PATH" "$RESULTS/back-dialog.xml" >/dev/null 2>&1; then
-    echo "Unable to retrieve Android UI hierarchy after pressing Back."
-    cat "$RESULTS/uiautomator-dump.log" || true
-    exit 1
+FOUND_EXIT_DIALOG=0
+for attempt in 1 2 3 4; do
+  timeout 15s adb shell input keyevent 4
+  sleep 2
+  if ! timeout 20s adb shell uiautomator dump "$DUMP_PATH" > "$RESULTS/uiautomator-dump-$attempt.log" 2>&1; then
+    echo "Unable to capture Android UI hierarchy on Back attempt $attempt."
+    continue
   fi
-fi
-if ! grep -q "Ingin keluar dari KerjaMudah" "$RESULTS/back-dialog.xml"; then
+  if ! timeout 15s adb shell cat "$DUMP_PATH" > "$RESULTS/back-dialog.xml" 2>/dev/null || [ ! -s "$RESULTS/back-dialog.xml" ]; then
+    timeout 15s adb pull "$DUMP_PATH" "$RESULTS/back-dialog.xml" >/dev/null 2>&1 || true
+  fi
+  if grep -q "Ingin keluar dari KerjaMudah" "$RESULTS/back-dialog.xml"; then
+    FOUND_EXIT_DIALOG=1
+    break
+  fi
+  if grep -qi "isn't responding" "$RESULTS/back-dialog.xml" && grep -qi "Pixel Launcher" "$RESULTS/back-dialog.xml"; then
+    echo "Pixel Launcher is stalled; dismissing its system overlay with Wait before retrying app Back."
+    WAIT_POINT="$(python3 - "$RESULTS/back-dialog.xml" <<'PY'
+import re,sys,xml.etree.ElementTree as ET
+try:
+    root=ET.parse(sys.argv[1]).getroot()
+    for node in root.iter("node"):
+        if node.attrib.get("text","").strip().lower()=="wait":
+            m=re.fullmatch(r"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]",node.attrib.get("bounds",""))
+            if m:
+                x1,y1,x2,y2=map(int,m.groups())
+                print(f"{(x1+x2)//2} {(y1+y2)//2}")
+                break
+except Exception:
+    pass
+PY
+)"
+    if [ -n "$WAIT_POINT" ]; then
+      read -r WAIT_X WAIT_Y <<< "$WAIT_POINT"
+      timeout 10s adb shell input tap "$WAIT_X" "$WAIT_Y" || true
+      sleep 3
+    else
+      echo "Pixel Launcher Wait button could not be located; preserving diagnostics."
+      break
+    fi
+  else
+    echo "Back attempt $attempt did not expose the app exit dialog; retrying after a short settle."
+    sleep 2
+  fi
+done
+if [ "$FOUND_EXIT_DIALOG" -ne 1 ]; then
   echo "Android Back did not show the KerjaMudah exit confirmation on Beranda."
   timeout 20s adb shell dumpsys activity activities > "$RESULTS/activity-after-back-failure.txt" || true
   timeout 15s adb shell pidof "$PACKAGE" > "$RESULTS/app-pid-after-back-failure.txt" || true
