@@ -3,6 +3,61 @@
 export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,readJson,avatarReadUrl,storageReadUrl,storagePut,readLimitedBody,imageExtension}) {
   const me=async()=>{try{return await auth(req,env)}catch{return null}};
   const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const isBlocked=async(a,b)=>{const rows=await sql`SELECT 1 FROM user_blocks WHERE (blocker_id=${a} AND blocked_id=${b}) OR (blocker_id=${b} AND blocked_id=${a}) LIMIT 1`;return rows.length>0;};
+  const blockTarget=path.match(/^\\/api\\/users\\/([0-9a-f-]{36})\\/block$/i);
+  if(blockTarget&&(req.method==="POST"||req.method==="DELETE")){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    const target=blockTarget[1];if(!uuid.test(target)||target===user.sub)return fail("Pengguna tidak valid.",400);
+    const exists=await sql`SELECT id FROM users WHERE id=${target} AND is_active=true LIMIT 1`;
+    if(!exists.length)return fail("Pengguna tidak ditemukan.",404);
+    if(req.method==="POST"){
+      await sql`INSERT INTO user_blocks(blocker_id,blocked_id) VALUES(${user.sub},${target}) ON CONFLICT DO NOTHING`;
+      await sql`DELETE FROM user_follows WHERE (follower_id=${user.sub} AND followed_id=${target}) OR (follower_id=${target} AND followed_id=${user.sub})`;
+      const low=target<user.sub?target:user.sub,high=target<user.sub?user.sub:target;
+      await sql`DELETE FROM user_friendships WHERE user_low_id=${low} AND user_high_id=${high}`;
+      await sql`UPDATE friend_requests SET status='cancelled',updated_at=now() WHERE user_low_id=${low} AND user_high_id=${high} AND status='pending'`;
+      return json({ok:true,data:{blocked:true}});
+    }
+    await sql`DELETE FROM user_blocks WHERE blocker_id=${user.sub} AND blocked_id=${target}`;
+    return json({ok:true,data:{blocked:false}});
+  }
+  if(path==="/api/blocked-users"&&req.method==="GET"){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    const rows=await sql`SELECT u.id,u.username,u.full_name,b.created_at FROM user_blocks b JOIN users u ON u.id=b.blocked_id WHERE b.blocker_id=${user.sub} ORDER BY b.created_at DESC LIMIT 200`;
+    return json({ok:true,data:rows});
+  }
+  const reportTarget=path.match(/^\\/api\\/users\\/([0-9a-f-]{36})\\/report$/i);
+  if(reportTarget&&req.method==="POST"){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    const target=reportTarget[1];if(!uuid.test(target)||target===user.sub)return fail("Pengguna tidak valid.",400);
+    let body;try{body=await readJson(req)}catch{return fail("Format laporan tidak valid.");}
+    const reason=["spam","scam","harassment","fake_account","inappropriate","other"].includes(body.reason)?body.reason:"";
+    const details=String(body.details||"").trim().slice(0,1500);
+    if(!reason)return fail("Pilih alasan laporan yang tersedia.");
+    if(await isBlocked(user.sub,target))return fail("Laporan tidak dapat dikirim untuk akun yang sedang diblokir.",409);
+    const exists=await sql`SELECT id FROM users WHERE id=${target} AND is_active=true LIMIT 1`;
+    if(!exists.length)return fail("Pengguna tidak ditemukan.",404);
+    const rows=await sql`INSERT INTO user_reports(reporter_id,reported_user_id,reason,details,reference_url) VALUES(${user.sub},${target},${reason},${details},${String(body.reference_url||"").slice(0,500)||null}) RETURNING id,status,created_at`;
+    return json({ok:true,data:rows[0]},201);
+  }
+  if(path==="/api/admin/reports"&&req.method==="GET"){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    if(user.role!=="admin")return fail("Akses admin diperlukan.",403);
+    const status=["open","reviewing","resolved","dismissed"].includes(url.searchParams.get("status"))?url.searchParams.get("status"):"open";
+    const rows=await sql`SELECT r.id,r.reason,r.details,r.reference_url,r.status,r.created_at,r.updated_at,reporter.full_name AS reporter_name,reported.full_name AS reported_name,reported.id AS reported_user_id FROM user_reports r JOIN users reporter ON reporter.id=r.reporter_id JOIN users reported ON reported.id=r.reported_user_id WHERE r.status=${status} ORDER BY r.created_at ASC LIMIT 200`;
+    return json({ok:true,data:rows});
+  }
+  const adminReport=path.match(/^\\/api\\/admin\\/reports\\/([0-9a-f-]{36})$/i);
+  if(adminReport&&req.method==="PATCH"){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    if(user.role!=="admin")return fail("Akses admin diperlukan.",403);
+    let body;try{body=await readJson(req)}catch{return fail("Format pembaruan laporan tidak valid.");}
+    const status=["reviewing","resolved","dismissed"].includes(body.status)?body.status:"";
+    if(!status)return fail("Status laporan tidak valid.");
+    const rows=await sql`UPDATE user_reports SET status=${status},updated_at=now() WHERE id=${adminReport[1]} RETURNING id,status,updated_at`;
+    if(!rows.length)return fail("Laporan tidak ditemukan.",404);
+    return json({ok:true,data:rows[0]});
+  }
   const userSearch=path==="/api/users/search"&&req.method==="GET";
   if(userSearch){
     const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
@@ -23,6 +78,7 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
       FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id
       WHERE u.is_active=true AND u.id<>${user.sub}
         AND (u.full_name ILIKE ${"%"+q+"%"} OR u.username ILIKE ${"%"+q+"%"} OR (COALESCE(p.public_skills,false)=true AND EXISTS(SELECT 1 FROM unnest(p.skills) AS skill(value) WHERE skill.value ILIKE ${"%"+q+"%"})))
+        AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_id=${user.sub} AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=${user.sub}))
       ORDER BY CASE WHEN lower(u.username)=lower(${q}) THEN 0 WHEN lower(u.full_name)=lower(${q}) THEN 1 ELSE 2 END,u.full_name
       LIMIT 40`;
     const data=await Promise.all(rows.map(async r=>({...r,avatar_url:await avatarReadUrl(env,r.avatar_url)})));
@@ -34,6 +90,7 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
     const target=followMatch[1];if(!uuid.test(target)||target===user.sub)return fail("Pengguna tidak valid.",400);
     const exists=await sql`SELECT id FROM users WHERE id=${target} AND is_active=true LIMIT 1`;
     if(!exists.length)return fail("Pengguna tidak ditemukan.",404);
+    if(await isBlocked(user.sub,target))return fail("Aksi tidak tersedia karena ada pemblokiran antara kedua akun.",403);
     if(req.method==="POST")await sql`INSERT INTO user_follows(follower_id,followed_id) VALUES(${user.sub},${target}) ON CONFLICT DO NOTHING`;
     else await sql`DELETE FROM user_follows WHERE follower_id=${user.sub} AND followed_id=${target}`;
     const counts=await sql`SELECT (SELECT COUNT(*)::int FROM user_follows WHERE followed_id=${target}) AS followers_count,(SELECT COUNT(*)::int FROM user_follows WHERE follower_id=${target}) AS following_count,EXISTS(SELECT 1 FROM user_follows WHERE follower_id=${user.sub} AND followed_id=${target}) AS is_following`;
@@ -56,6 +113,7 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
     const target=friendRequestTarget[1];if(!uuid.test(target)||target===user.sub)return fail("Pengguna tidak valid.",400);
     const exists=await sql`SELECT id,full_name FROM users WHERE id=${target} AND is_active=true LIMIT 1`;
     if(!exists.length)return fail("Pengguna tidak ditemukan.",404);
+    if(await isBlocked(user.sub,target))return fail("Permintaan pertemanan tidak tersedia karena ada pemblokiran.",403);
     const low=target<user.sub?target:user.sub,high=target<user.sub?user.sub:target;
     const friendship=await sql`SELECT 1 FROM user_friendships WHERE user_low_id=${low} AND user_high_id=${high} LIMIT 1`;
     if(friendship.length)return json({ok:true,data:{status:"friends"}});
@@ -149,6 +207,7 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
   if(publicProfile&&req.method==="GET"){
     const target=publicProfile[1];if(!uuid.test(target))return fail("Profil tidak ditemukan.",404);
     const viewer=await me();
+    if(viewer&&viewer.sub!==target&&await isBlocked(viewer.sub,target))return fail("Profil tidak tersedia.",404);
     const rows=await sql`SELECT u.id,u.username,u.full_name,p.avatar_url,
       CASE WHEN p.public_bio THEN p.bio ELSE NULL END AS bio,
       CASE WHEN p.public_city THEN p.city ELSE NULL END AS city,
@@ -188,6 +247,7 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
     }
     if(!uuid.test(target))return fail("Pengguna tidak ditemukan.",404);
     if(target===user.sub)return fail("Kamu tidak dapat memulai chat dengan akun sendiri.",409);
+    if(await isBlocked(user.sub,target))return fail("Pesan tidak dapat dimulai karena ada pemblokiran antara kedua akun.",403);
     const exists=await sql`SELECT id FROM users WHERE id=${target} AND is_active=true LIMIT 1`;
     if(!exists.length)return fail("Pengguna tidak ditemukan.",404);
     const low=target<user.sub?target:user.sub,high=target<user.sub?user.sub:target;
@@ -250,6 +310,8 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
     const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
     const c=await sql`SELECT id,user_low_id,user_high_id FROM direct_conversations WHERE id=${messages[1]} AND (user_low_id=${user.sub} OR user_high_id=${user.sub}) LIMIT 1`;
     if(!c.length)return fail("Percakapan tidak ditemukan.",404);
+    const other=c[0].user_low_id===user.sub?c[0].user_high_id:c[0].user_low_id;
+    if(await isBlocked(user.sub,other))return fail("Percakapan tidak tersedia karena ada pemblokiran.",403);
     if(req.method==="GET"){
       await sql`UPDATE direct_messages SET read_at=now() WHERE conversation_id=${c[0].id} AND sender_id<>${user.sub} AND read_at IS NULL`;
       const rows=await sql`SELECT m.id,m.sender_id,m.body,m.message_type,m.media_mime_type,m.media_file_name,m.location_latitude,m.location_longitude,m.created_at,m.read_at,u.full_name AS sender_name
