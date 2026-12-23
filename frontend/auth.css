@@ -58,3 +58,7 @@
 .login-welcome-card .status{margin:12px 0 0;text-align:center}
 @media(min-width:700px){.login-welcome-shell{padding-top:26px;padding-bottom:34px}.login-hero-art{max-height:410px}.login-welcome-card{max-width:480px;margin:0 auto}.login-method{min-height:70px;font-size:16px}}
 @media(max-height:760px){.login-welcome-shell{justify-content:flex-start;padding-top:8px}.login-hero-art{max-height:280px}.login-welcome-subtitle{margin-bottom:17px}.login-method{min-height:58px}}
+
+.login-otp-resend{display:block;width:100%;margin-top:10px;padding:12px 16px;border:1px solid #ded5f2;border-radius:12px;background:#fff;color:#7045c5;font:inherit;font-weight:700;transition:opacity .2s,background .2s}
+.login-otp-resend:disabled,.login-submit:disabled{opacity:.48;cursor:not-allowed;filter:saturate(.65)}
+#otpHelp{display:block;margin-top:7px;color:#756b86;font-size:12px;line-height:1.5}
