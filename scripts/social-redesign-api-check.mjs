@@ -50,7 +50,7 @@ if(email&&password){
  const partUpload=await fetch(signedPart.data.data.signed_url,{method:"PUT",headers:{"content-type":"application/octet-stream"},body:Buffer.alloc(1024*1024,0x61)});
  assert(partUpload.ok,"Direct upload to TEST Object Storage failed: HTTP "+partUpload.status);
  const listedParts=await request("/api/feed/media/list-parts",{method:"POST",headers:{...auth,"content-type":"application/json"},body:JSON.stringify({media_key:mediaSession.media_key,upload_id:mediaSession.upload_id})});
- assert(listedParts.r.ok&&listedParts.data?.ok&&listedParts.data.data?.length===1&&listedParts.data.data[0].part_number===1,"Listing uploaded multipart parts failed.");
+ if(!(listedParts.r.ok&&listedParts.data?.ok&&listedParts.data.data?.length===1&&listedParts.data.data[0].part_number===1)){await request("/api/feed/media/abort",{method:"POST",headers:{...auth,"content-type":"application/json"},body:JSON.stringify({media_key:mediaSession.media_key,upload_id:mediaSession.upload_id})}).catch(()=>{});assert(false,"Listing uploaded multipart parts failed: HTTP "+listedParts.r.status+" "+JSON.stringify(listedParts.data));}
  const completedMedia=await request("/api/feed/media/complete",{method:"POST",headers:{...auth,"content-type":"application/json"},body:JSON.stringify({media_key:mediaSession.media_key,upload_id:mediaSession.upload_id})});
  assert(completedMedia.r.status===201&&completedMedia.data?.ok&&completedMedia.data.data?.media_key===mediaSession.media_key,"Completing direct multipart upload failed.");
  const deletedMedia=await request("/api/feed/media",{method:"DELETE",headers:{...auth,"content-type":"application/json"},body:JSON.stringify({media_key:mediaSession.media_key})});
