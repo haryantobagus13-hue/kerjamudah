@@ -10,7 +10,8 @@
   },
   "dependencies": {
     "@capacitor/android": "8.7.1",
-    "@capacitor/core": "8.7.1"
+    "@capacitor/core": "8.7.1",
+    "@capacitor/push-notifications": "8.0.7"
   },
   "devDependencies": {
     "@capacitor/cli": "8.7.1"
