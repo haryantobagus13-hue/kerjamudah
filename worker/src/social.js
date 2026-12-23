@@ -17,7 +17,7 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
     const token=String(body.token||"").trim();
     if(token.length<40||token.length>4096||/[\\s<>]/.test(token))return fail("Token perangkat tidak valid.");
     await sql`INSERT INTO user_push_tokens(user_id,token,platform,last_seen_at,updated_at)
-      VALUES(${user.sub},${token},"android",now(),now())
+      VALUES(${user.sub},${token},'android',now(),now())
       ON CONFLICT(token) DO UPDATE SET user_id=EXCLUDED.user_id,platform=EXCLUDED.platform,last_seen_at=now(),updated_at=now()`;
     return json({ok:true,data:{registered:true}},201);
   }
