@@ -1,7 +1,5 @@
 const API_BASE = window.KERJAMUDAH_API_BASE || (
   location.hostname.includes("feat-social-purple-redesign") ||
-  location.hostname.includes("feat-beranda-final-rebuild") ||
-  location.hostname.includes("feat-profile-ui-foundation") ||
   location.hostname === "localhost" || location.protocol === "capacitor:"
     ? "https://kerjamudah-api-test.haryantobagus13.workers.dev"
     : "https://kerjamudah-api.haryantobagus13.workers.dev"
@@ -14,6 +12,10 @@ const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({
 let active = null;
 let replyToMessage = null;
 let refreshTimer = null;
+let pendingTextMessage = null;
+let pendingAttachment = null;
+let pendingLocation = null;
+let sendingMessage = false;
 
 async function api(path, options = {}) {
   const headers = {
@@ -149,32 +151,56 @@ async function openConversation(id) {
   }, 5000);
 }
 
+async function sendPendingTextMessage() {
+  if (sendingMessage || !pendingTextMessage) return;
+  const pending = pendingTextMessage;
+  sendingMessage = true;
+  const submit = $("messageForm").querySelector('button[type="submit"]');
+  if (submit) submit.disabled = true;
+  $("messageStatus").textContent = "Mengirim...";
+  $("retryMessage").hidden = true;
+  try {
+    await api("/api/conversations/" + encodeURIComponent(pending.conversationId) + "/messages", {
+      method: "POST",
+      body: JSON.stringify({ message_type: "text", body: pending.body, reply_to_message_id: pending.reply_to_message_id, client_message_id: pending.client_message_id })
+    });
+    if (pendingTextMessage === pending) pendingTextMessage = null;
+    if (active === pending.conversationId) {
+      $("messageText").value = "";
+      replyToMessage = null;
+      $("messageStatus").textContent = "";
+      await loadMessages();
+      await loadConversations($("conversationSearch").value.trim());
+    }
+  } catch (error) {
+    $("messageStatus").textContent = error.message + " Pesan disimpan sementara; tekan Coba kirim lagi.";
+    $("retryMessage").hidden = false;
+  } finally {
+    sendingMessage = false;
+    if (submit) submit.disabled = false;
+  }
+}
 $("messageForm").addEventListener("submit", async event => {
   event.preventDefault();
-  if (!active) return;
-  const input = $("messageText");
-  const body = input.value.trim();
-  if (!body) return;
-  const conversationId = active;
-  try {
-    $("messageStatus").textContent = "Mengirim...";
-    $("retryMessage").hidden = true;
-    await api("/api/conversations/" + encodeURIComponent(conversationId) + "/messages", {
-      method: "POST",
-      body: JSON.stringify({ message_type: "text", body, reply_to_message_id: replyToMessage })
-    });
-    if (active !== conversationId) return;
-    input.value = "";
-    replyToMessage = null;
-    $("messageStatus").textContent = "";
-    await loadMessages();
-    await loadConversations($("conversationSearch").value.trim());
-  } catch (error) {
-    $("messageStatus").textContent = error.message;
+  if (!active || sendingMessage) return;
+  const body = $("messageText").value.trim();
+  if (!pendingTextMessage) {
+    if (!body) return;
+    pendingTextMessage = { conversationId: active, body, reply_to_message_id: replyToMessage, client_message_id: crypto.randomUUID() };
   }
+  if (pendingTextMessage.conversationId !== active) {
+    $("messageStatus").textContent = "Selesaikan pengiriman pesan sebelumnya terlebih dahulu.";
+    $("retryMessage").hidden = false;
+    return;
+  }
+  await sendPendingTextMessage();
 });
-
-$("retryMessage").addEventListener("click",()=>$("messageForm").requestSubmit());
+$("retryMessage").addEventListener("click", async () => {
+  if (pendingAttachment) return sendChatAttachment(null);
+  if (pendingLocation) return sendPendingLocation();
+  if (pendingTextMessage) return sendPendingTextMessage();
+  $("retryMessage").hidden = true;
+});
 $("messageSearchForm").addEventListener("submit",event=>{event.preventDefault();searchMessages()});
 $("showPinnedMessages").addEventListener("click",loadPinnedMessages);
 document.addEventListener("click",async event=>{
@@ -188,53 +214,63 @@ document.addEventListener("click",async event=>{
   finally{button.disabled=false}
 });
 async function sendChatAttachment(input){
-  const file=input.files?.[0],conversationId=active;
-  if(!file||!conversationId)return;
+  const selected=input?.files?.[0]||pendingAttachment?.file;
+  if(!selected)return;
+  if(!pendingAttachment){
+    if(!active){$("messageStatus").textContent="Pilih percakapan terlebih dahulu.";return}
+    pendingAttachment={file:selected,conversationId:active,uploadId:crypto.randomUUID(),clientMessageId:crypto.randomUUID()};
+  }
+  const pending=pendingAttachment;
+  if(pending.file!==selected&&input?.files?.[0]){$("messageStatus").textContent="Kirim atau batalkan lampiran sebelumnya terlebih dahulu.";return}
+  if(sendingMessage)return;
+  sendingMessage=true;
   try{
     $("messageStatus").textContent="Mengunggah lampiran...";
-    const uploadOptions={method:"POST",headers:{"content-type":file.type,"x-upload-id":crypto.randomUUID(),"authorization":"Bearer "+token()},body:file};
-    const uploadResponse=await (window.KM_UPLOAD?window.KM_UPLOAD(API_BASE+"/api/conversations/"+encodeURIComponent(conversationId)+"/media",uploadOptions):fetch(API_BASE+"/api/conversations/"+encodeURIComponent(conversationId)+"/media",uploadOptions));
+    $("retryMessage").hidden=true;
+    const uploadOptions={method:"POST",headers:{"content-type":pending.file.type,"x-upload-id":pending.uploadId,"authorization":"Bearer "+token()},body:pending.file};
+    const uploadResponse=await (window.KM_UPLOAD?window.KM_UPLOAD(API_BASE+"/api/conversations/"+encodeURIComponent(pending.conversationId)+"/media",uploadOptions):fetch(API_BASE+"/api/conversations/"+encodeURIComponent(pending.conversationId)+"/media",uploadOptions));
     const uploadPayload=await uploadResponse.json().catch(()=>null);
     if(!uploadResponse.ok||!uploadPayload?.ok)throw new Error(uploadPayload?.message||"Lampiran gagal diunggah.");
     const upload=uploadPayload.data;
-    await api("/api/conversations/"+encodeURIComponent(conversationId)+"/messages",{method:"POST",body:JSON.stringify({message_type:upload.media_type,media_key:upload.media_key,media_mime_type:upload.media_mime_type,media_file_name:file.name||"Foto dari kamera"})});
-    if(active===conversationId){$("messageStatus").textContent="Lampiran terkirim.";await loadMessages();await loadConversations($("conversationSearch").value.trim());}
-  }catch(error){$("messageStatus").textContent=error.message||"Lampiran belum berhasil dikirim. Pilih file dan coba lagi."}
-  finally{input.value="";}
+    await api("/api/conversations/"+encodeURIComponent(pending.conversationId)+"/messages",{method:"POST",body:JSON.stringify({message_type:upload.media_type,media_key:upload.media_key,media_mime_type:upload.media_mime_type,media_file_name:pending.file.name||"Lampiran",client_message_id:pending.clientMessageId})});
+    pendingAttachment=null;
+    if(active===pending.conversationId){$("messageStatus").textContent="Lampiran terkirim.";await loadMessages();await loadConversations($("conversationSearch").value.trim());}
+    $("retryMessage").hidden=true;
+  }catch(error){
+    $("messageStatus").textContent=(error.message||"Lampiran belum berhasil dikirim.")+" Lampiran disimpan sementara; tekan Coba kirim lagi.";
+    $("retryMessage").hidden=false;
+  }finally{
+    sendingMessage=false;
+    if(input)input.value="";
+  }
 }
 $("messageFile").addEventListener("change",()=>sendChatAttachment($("messageFile")));
 $("cameraFile")?.addEventListener("change",()=>sendChatAttachment($("cameraFile")));
 $("takePhoto")?.addEventListener("click",()=>{if(!active){$("messageStatus").textContent="Pilih percakapan terlebih dahulu.";return}$("cameraFile").click()});
 
+async function sendPendingLocation() {
+  if(sendingMessage||!pendingLocation)return;
+  const pending=pendingLocation;
+  sendingMessage=true;
+  $("retryMessage").hidden=true;
+  $("messageStatus").textContent="Mengirim lokasi...";
+  try{
+    await api("/api/conversations/"+encodeURIComponent(pending.conversationId)+"/messages",{method:"POST",body:JSON.stringify({message_type:"location",location_latitude:pending.latitude,location_longitude:pending.longitude,client_message_id:pending.clientMessageId})});
+    if(pendingLocation===pending)pendingLocation=null;
+    if(active===pending.conversationId){$("messageStatus").textContent="Lokasi berhasil dibagikan.";await loadMessages();await loadConversations($("conversationSearch").value.trim());}
+  }catch(error){$("messageStatus").textContent=error.message+" Lokasi siap dikirim ulang; tekan Coba kirim lagi.";$("retryMessage").hidden=false}
+  finally{sendingMessage=false}
+}
 $("shareLocation").onclick = () => {
-  const conversationId = active;
-  if (!conversationId) return;
-  if (!navigator.geolocation) {
-    $("messageStatus").textContent = "GPS tidak tersedia.";
-    return;
-  }
-  $("messageStatus").textContent = "Mengambil lokasi satu kali...";
-  navigator.geolocation.getCurrentPosition(async position => {
-    try {
-      await api("/api/conversations/" + encodeURIComponent(conversationId) + "/messages", {
-        method: "POST",
-        body: JSON.stringify({
-          message_type: "location",
-          location_latitude: position.coords.latitude,
-          location_longitude: position.coords.longitude
-        })
-      });
-      if (active === conversationId) {
-        $("messageStatus").textContent = "Lokasi berhasil dibagikan.";
-        await loadMessages();
-        await loadConversations($("conversationSearch").value.trim());
-      }
-    } catch (error) {
-      $("messageStatus").textContent = error.message;
-    }
-  }, error => {
-    $("messageStatus").textContent = error.code === 1 ? "Izin lokasi ditolak." : "Lokasi tidak dapat diperoleh.";
-  }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
+  if(!active)return;
+  if(!navigator.geolocation){$("messageStatus").textContent="GPS tidak tersedia.";return}
+  if(pendingLocation){$("messageStatus").textContent="Kirim ulang lokasi sebelumnya terlebih dahulu.";$("retryMessage").hidden=false;return}
+  const conversationId=active;
+  $("messageStatus").textContent="Mengambil lokasi satu kali...";
+  navigator.geolocation.getCurrentPosition(position=>{
+    pendingLocation={conversationId,latitude:position.coords.latitude,longitude:position.coords.longitude,clientMessageId:crypto.randomUUID()};
+    sendPendingLocation();
+  },error=>{$("messageStatus").textContent=error.code===1?"Izin lokasi ditolak.":"Lokasi tidak dapat diperoleh."},{enableHighAccuracy:true,timeout:12000,maximumAge:0});
 };
 
 $("deleteConversation").onclick = async () => {
