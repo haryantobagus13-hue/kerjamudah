@@ -51,6 +51,9 @@ if(email&&password){
  });
  assert(realtimeSocket.protocol==="km-chat-v1","Chat realtime did not negotiate the expected WebSocket protocol.");
  assert(realtimeReady?.type==="ready"&&realtimeReady.connected===true,"Chat realtime did not confirm a ready connection.");
+  const selfPresence=await request("/api/chat/presence/"+encodeURIComponent(login.data.data.user.id),{headers:auth});
+  assert(selfPresence.r.ok&&selfPresence.data?.ok&&selfPresence.data.data?.online===true,"Connected chat socket must report the current account as online.");
+  console.log("PASS authenticated live presence reports an active WebSocket.");
  realtimeSocket.close(1000,"QA complete");
  console.log("PASS authenticated chat realtime WebSocket handshake and ready event.");
  const mediaInit=await request("/api/feed/media/multipart",{method:"POST",headers:{...auth,"content-type":"application/json"},body:JSON.stringify({media_type:"image/jpeg",size:1024*1024})});
