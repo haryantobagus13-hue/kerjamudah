@@ -9,69 +9,6 @@ const form=registerForm||loginForm;
 const kind=registerForm?"register":"login";
 const statusEl=document.getElementById("status");
 const submitButton=form?.querySelector('button[type="submit"]');
-let otpRequested=false,otpCountdown=null,otpSeconds=0;
-const otpGroup=document.getElementById("emailOtpCodeGroup");
-const otpInput=loginForm?.elements.namedItem("otp");
-const otpResend=document.getElementById("emailOtpResend");
-const otpSubmit=document.getElementById("emailOtpSubmit");
-const otpEmailInput=loginForm?.elements.namedItem("email");
-otpEmailInput?.addEventListener("input",()=>{
- if(!otpRequested)return;
- otpRequested=false;
- if(otpGroup)otpGroup.hidden=true;
- if(otpInput)otpInput.value="";
- if(otpSubmit)otpSubmit.textContent="Kirim OTP";
- if(otpResend)otpResend.hidden=true;
- if(otpCountdown){clearInterval(otpCountdown);otpCountdown=null;}
-});
-
-async function requestEmailOtp(email){
- if(otpSubmit)otpSubmit.disabled=true;
- if(statusEl)statusEl.textContent="Mengirim kode OTP ke email...";
- try{
-  const response=await fetch(API_BASE+"/api/auth/email-otp/request",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email})});
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok||!data.ok){
-   if(response.status===429&&Number(data.retry_after)>0)startOtpCountdown(Number(data.retry_after));
-   throw new Error(data.message||"Email OTP belum berhasil dikirim. Silakan coba lagi.");
-  }
-  otpRequested=true;
-  if(otpGroup)otpGroup.hidden=false;
-  if(otpSubmit)otpSubmit.textContent="Verifikasi & Masuk";
-  if(otpResend){otpResend.hidden=false;otpResend.disabled=true;}
-  startOtpCountdown(Number(data.data?.resend_after)||60);
-  if(statusEl)statusEl.textContent="Kode OTP dikirim jika email dapat menerima pesan. Periksa Inbox, Spam, atau Promosi.";
-  otpInput?.focus();
- }catch(error){if(statusEl)statusEl.textContent=error.message||"Pengiriman OTP gagal. Tekan Coba lagi.";if(!otpRequested&&otpSubmit)otpSubmit.textContent="Coba lagi";if(otpRequested&&otpResend){otpResend.hidden=false;otpResend.disabled=false;otpResend.textContent="Coba lagi";}}
- finally{if(otpSubmit)otpSubmit.disabled=false;}
-}
-function startOtpCountdown(seconds){
- if(otpCountdown)clearInterval(otpCountdown);
- otpSeconds=Math.max(0,Math.min(900,Math.floor(seconds)));
- const tick=()=>{
-  if(otpResend){otpResend.disabled=otpSeconds>0;otpResend.textContent=otpSeconds>0?"Kirim ulang dalam "+otpSeconds+" detik":"Kirim ulang OTP";}
-  if(otpSeconds<=0){if(otpCountdown)clearInterval(otpCountdown);otpCountdown=null;return;}
-  otpSeconds--;
- };
- tick();
- if(otpSeconds>0)otpCountdown=setInterval(tick,1000);
-}
-async function verifyEmailOtp(email,otp){
- if(otpSubmit)otpSubmit.disabled=true;
- if(statusEl)statusEl.textContent="Memverifikasi kode OTP...";
- try{
-  const response=await fetch(API_BASE+"/api/auth/email-otp/verify",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email,otp})});
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok||!data.ok||!data.data?.token)throw new Error(data.message||"Kode OTP belum dapat diverifikasi.");
-  saveSession(data.data);
- }catch(error){if(statusEl)statusEl.textContent=error.message||"Verifikasi gagal. Periksa kode dan coba lagi.";}
- finally{if(otpSubmit)otpSubmit.disabled=false;}
-}
-otpResend?.addEventListener("click",()=>{
- const email=String(loginForm?.elements.namedItem("email")?.value||"").trim().toLowerCase();
- if(email)requestEmailOtp(email);
-});
-
 const apiError=async response=>{const data=await response.json().catch(()=>({}));return data.error?.message||data.message||"Permintaan belum berhasil.";};
 async function firebase(path,body){
  const response=await fetch("https://identitytoolkit.googleapis.com/v1/"+path+"?key="+FIREBASE_API_KEY,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
@@ -129,10 +66,28 @@ form?.addEventListener("submit",async event=>{
  const values=new FormData(form);
  const email=String(values.get("email")||"").trim().toLowerCase();
  if(kind==="login"){
-  if(!otpRequested){await requestEmailOtp(email);return;}
-  const otp=String(values.get("otp")||"").trim();
-  if(!/^\d{6}$/.test(otp)){if(statusEl)statusEl.textContent="Masukkan kode OTP enam digit.";otpInput?.focus();return;}
-  await verifyEmailOtp(email,otp);return;
+  const password=String(values.get("password")||"");
+  if(!password){if(statusEl)statusEl.textContent="Masukkan kata sandi.";return;}
+  if(submitButton)submitButton.disabled=true;
+  try{
+   if(statusEl)statusEl.textContent="Memeriksa email dan kata sandi...";
+   let result;
+   try{
+    await firebase("accounts:signInWithPassword",{email,password,returnSecureToken:true});
+    result=await backend("login",{email,password});
+   }catch(firebaseOrBackendError){
+    if(firebaseOrBackendError.status)throw firebaseOrBackendError;
+    result=await backend("login",{email,password});
+   }
+   saveSession(result);
+  }catch(error){
+   const code=String(error.message||"");
+   let message=error.message||"Terjadi kendala. Silakan coba lagi.";
+   if(code==="INVALID_PASSWORD"||code==="INVALID_LOGIN_CREDENTIALS")message="Email atau kata sandi salah.";
+   else if(code==="EMAIL_NOT_FOUND"||code==="USER_NOT_FOUND")message="Email belum terdaftar. Silakan daftar terlebih dahulu.";
+   if(statusEl)statusEl.textContent=message;
+  }finally{if(submitButton)submitButton.disabled=false;}
+  return;
  }
  const password=String(values.get("password")||"");
  if(submitButton)submitButton.disabled=true;
@@ -146,18 +101,7 @@ form?.addEventListener("submit",async event=>{
    const result=await backend("register",{full_name,email,phone,password,firebase_id_token:created.idToken});
    saveSession(result);return;
   }
-  if(statusEl)statusEl.textContent="Memeriksa email dan kata sandi...";
-  let result;
-  try{
-   // Firebase authenticates the email credential; email-link verification is not required.
-   await firebase("accounts:signInWithPassword",{email,password,returnSecureToken:true});
-   result=await backend("login",{email,password});
-  }catch(firebaseOrBackendError){
-   // Existing KerjaMudah accounts created before Firebase integration remain supported.
-   if(firebaseOrBackendError.status)throw firebaseOrBackendError;
-   result=await backend("login",{email,password});
-  }
-  saveSession(result);
+  throw new Error("Metode login tidak dikenali.");
  }catch(error){
   const code=String(error.message||"");
   let message=error.message||"Terjadi kendala. Silakan coba lagi.";
