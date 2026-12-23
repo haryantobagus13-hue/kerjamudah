@@ -22,6 +22,7 @@ assert(adminResponse.ok&&adminHtml.includes('id="adminVerifications"'),"Antrean 
 assert(adminHtml.includes('id="adminDeletions"'),"Antrean penghapusan akun tidak tampil di panel admin.");
 assert(enhancementsResponse.ok&&enhancementsHtml.includes('id="notificationPreferences"')&&enhancementsHtml.includes('id="securityEventsList"'),"Pusat pengaturan dan keamanan akun tidak dapat dibuka.");
 let draftRows=[];
+let failFirstChatSend=true;
 function json(data,status=200){return {status,contentType:"application/json",headers:{"access-control-allow-origin":base,"access-control-allow-headers":"authorization,content-type,x-upload-id","access-control-allow-methods":"GET,POST,PUT,PATCH,DELETE,OPTIONS"},body:JSON.stringify({ok:true,data})}}
 function feedRows(url){const p=new URL(url).searchParams;let rows=[...posts];if(p.get("post_type"))rows=rows.filter(x=>x.post_kind===p.get("post_type"));if(p.get("type"))rows=rows.filter(x=>x.category===p.get("type")||(p.get("type")==="skill"&&x.post_kind==="skill"));if(p.get("city"))rows=rows.filter(x=>(x.city||"").toLowerCase().includes(p.get("city").toLowerCase()));return rows}
 page.on("pageerror",e=>errors.push(e.message));
@@ -57,7 +58,11 @@ await page.route(apiBase+"/**",async route=>{
  if(path==="/api/post-notifications"&&method==="GET")return route.fulfill(json([]));
  if(path==="/api/conversations"&&method==="GET")return route.fulfill(json([{id:conversationId,other_user_id:ownerId,other_user_name:"Pemilik Lowongan",username:"pemilik-lowongan",avatar_url:null,last_message:"Halo",last_message_at:new Date().toISOString(),unread_count:0}]));
  if(path==="/api/conversations/"+conversationId+"/messages"&&method==="GET")return route.fulfill(json([]));
- if(path==="/api/conversations/"+conversationId+"/messages"&&method==="POST")return route.fulfill(json({id:"message-1",sender_id:me.id,body:"Hai",message_type:"text",created_at:new Date().toISOString()},201));
+ if(path==="/api/conversations/"+conversationId+"/messages"&&method==="POST"){
+  const payload=JSON.parse(req.postData()||"{}");
+  if(failFirstChatSend){failFirstChatSend=false;return route.fulfill(json({message:"Simulasi jaringan terputus"},503))}
+  return route.fulfill(json({id:"message-1",sender_id:me.id,body:payload.body||"Hai",message_type:payload.message_type||"text",created_at:new Date().toISOString()},201));
+}
  if(path==="/api/users/"+ownerId+"/profile"&&method==="GET")return route.fulfill(json({id:ownerId,username:"pemilik-lowongan",full_name:"Pemilik Lowongan",avatar_url:null,bio:"Membuka peluang kerja",city:"Jakarta",province:"DKI Jakarta",skills:["Administrasi"],experience_summary:"",education_level:null,education_detail:null,public_posts:true,followers_count:12,following_count:7,friend_count:8,friend_status:"none",is_following:false,is_verified:true,posts:posts.slice(0,1)}));
  if(path==="/api/users/"+ownerId+"/follow"&&(method==="POST"||method==="DELETE"))return route.fulfill(json({is_following:method==="POST",followers_count:13,following_count:7}));
   if(path==="/api/users/"+ownerId+"/friend-request"&&method==="POST")return route.fulfill(json({status:"outgoing_pending",request_id:"req-qa"}));
@@ -175,6 +180,18 @@ try{
  await page.waitForFunction(id=>document.querySelector("#roomProfileLink")?.getAttribute("href")?.includes(id),ownerId);
  assert((await page.locator("#roomProfileLink").getAttribute("href")).includes(ownerId),"Header chat tidak mengarah ke profil lawan bicara.");
  console.log("PASS profil lawan bicara dapat dibuka dari ruang chat.");
+  await page.locator("#messageText").fill("Pesan QA dengan percobaan ulang");
+  await page.locator('#messageForm button[type="submit"]').click();
+  await page.locator("#retryMessage").waitFor({state:"visible"});
+  const chatSendsBeforeRetry=calls.filter(x=>x.path==="/api/conversations/"+conversationId+"/messages"&&x.method==="POST");
+  const firstChatPayload=JSON.parse(chatSendsBeforeRetry.at(-1).body||"{}");
+  assert(/^[0-9a-f-]{36}$/i.test(firstChatPayload.client_message_id||""),"Pesan chat tidak memiliki ID idempotensi.");
+  await page.locator("#retryMessage").click();
+  await page.locator("#retryMessage").waitFor({state:"hidden"});
+  const chatSends=calls.filter(x=>x.path==="/api/conversations/"+conversationId+"/messages"&&x.method==="POST");
+  assert(chatSends.length>=2,"Tombol coba kirim lagi tidak mengulangi pesan.");
+  assert(JSON.parse(chatSends[0].body||"{}").client_message_id===JSON.parse(chatSends[1].body||"{}").client_message_id,"Percobaan ulang mengirim ID berbeda dan berisiko menggandakan pesan.");
+  console.log("PASS chat mempertahankan ID idempotensi saat koneksi gagal dan dicoba ulang.");
  const profileNavigation=await page.goto(base+"/profile.html",{waitUntil:"domcontentloaded"});
  await page.locator("#profileSocialStats").waitFor({state:"visible"});
  await page.locator("#accountDataPanel").waitFor({state:"visible"});
