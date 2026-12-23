@@ -31,6 +31,14 @@ File SQL pada branch ini memiliki urutan nama yang unik:
 2. `0002_order_messaging_notifications.sql`
 3. `0003_service_location.sql`
 4. `0004_private_cv_uploads.sql`
+5. `20261223_friend_requests.sql`
+6. `20261223_post_reports.sql`
+7. `20261223_release_readiness.sql`
+8. `20261223_social_network.sql`
+9. `20261223_trust_safety.sql`
+10. `20261223_user_verification.sql`
+11. `20261223_enhancement_suite.sql`
+12. `20261223_security_events.sql`
 
 Deployment Worker tidak menjalankan file SQL secara otomatis. Perubahan skema TEST yang sudah diterapkan tidak boleh dijalankan ulang secara manual tanpa memeriksa skema dan tujuan branch terlebih dahulu. Jangan menerapkan migrasi branch TEST ke database produksi.
 
