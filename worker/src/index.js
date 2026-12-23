@@ -122,7 +122,7 @@ async function handle(req,env){
   try{user=await auth(new Request(req.url,{method:"GET",headers:authHeaders}),env)}catch{return fail("Sesi tidak valid. Silakan masuk kembali.",401)}
   if(!env.CHAT_INBOX)return fail("Layanan chat realtime belum dikonfigurasi.",503);
   return env.CHAT_INBOX.getByName(user.sub).fetch(req);
- }}
+ }
  const advancedResponse=await handleAdvancedRoutes({req,env,url,path,sql,auth,json,fail,readJson});
  if(advancedResponse)return advancedResponse;
  const socialResponse=await handleSocialRoutes({req,env,url,path,sql,auth,json,fail,readJson,avatarReadUrl,storageReadUrl,storagePut,readLimitedBody,imageExtension});
