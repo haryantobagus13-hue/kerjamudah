@@ -29,7 +29,7 @@ window.KM_UPLOAD=async function(url,options={}){
   finally{checking=false;}
  }
  window.addEventListener("online",()=>check(true));window.addEventListener("offline",()=>show("is-offline","Tidak ada koneksi internet. Periksa Wi-Fi atau data seluler."));
- document.addEventListener("visibilitychange",()=>{if(!document.hidden)check(true)});
- window.addEventListener("focus",()=>check(true));
- check(true);setInterval(()=>{if(!document.hidden)check()},45000);
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)check()});
+ window.addEventListener("focus",()=>check());
+ check(true);setInterval(()=>{if(!document.hidden)check()},90000);
 })();
