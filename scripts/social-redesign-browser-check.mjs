@@ -18,6 +18,7 @@ function assert(ok,msg){if(!ok)throw new Error(msg)}
 function json(data,status=200){return {status,contentType:"application/json",headers:{"access-control-allow-origin":base,"access-control-allow-headers":"authorization,content-type","access-control-allow-methods":"GET,POST,PUT,PATCH,DELETE,OPTIONS"},body:JSON.stringify({ok:true,data})}}
 function feedRows(url){const p=new URL(url).searchParams;let rows=[...posts];if(p.get("post_type"))rows=rows.filter(x=>x.post_kind===p.get("post_type"));if(p.get("type"))rows=rows.filter(x=>x.category===p.get("type")||(p.get("type")==="skill"&&x.post_kind==="skill"));if(p.get("city"))rows=rows.filter(x=>(x.city||"").toLowerCase().includes(p.get("city").toLowerCase()));return rows}
 page.on("pageerror",e=>errors.push(e.message));
+page.on("dialog",async dialog=>{if(dialog.type()==="prompt")await dialog.accept(dialog.message().includes("angka")?"1":"Keterangan uji otomatis");else await dialog.accept();});
 page.on("console",m=>{if(m.type()==="error")errors.push(m.text())});
 await page.addInitScript(user=>{const payload=btoa(JSON.stringify({exp:Math.floor(Date.now()/1000)+86400}));localStorage.setItem("km_token","header."+payload+".signature");localStorage.setItem("km_user",JSON.stringify(user))},me);
 await page.route(apiBase+"/**",async route=>{
@@ -88,7 +89,12 @@ try{
  await page.locator("#followUser").click();
  await page.locator("#friendAction").click();
  assert(calls.some(x=>x.path==="/api/users/"+ownerId+"/friend-request"&&x.method==="POST"),"Tambah Teman dari profil publik tidak terpanggil.");
- console.log("PASS profil publik menampilkan jaringan dan aksi pertemanan.");
+ assert(await page.locator("#blockUser").count()===1&&await page.locator("#reportUser").count()===1,"Aksi blokir/laporkan tidak tampil pada profil publik.");
+ await page.locator("#reportUser").click();
+ assert(calls.some(x=>x.path==="/api/users/"+ownerId+"/report"&&x.method==="POST"),"Laporan pengguna tidak terpanggil.");
+ await page.locator("#blockUser").click();
+ assert(calls.some(x=>x.path==="/api/users/"+ownerId+"/block"&&x.method==="POST"),"Blokir pengguna tidak terpanggil.");
+ console.log("PASS profil publik menampilkan jaringan, pertemanan, blokir, dan laporkan.");
  await page.goto(base+"/connections.html?id="+ownerId+"&type=friends",{waitUntil:"domcontentloaded"});
  await page.locator("#connectionsList .user-card").waitFor({state:"visible"});
  assert((await page.locator("#connectionsTitle").innerText()).includes("Teman"),"Daftar teman tidak terbuka.");
