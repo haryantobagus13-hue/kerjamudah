@@ -57,23 +57,41 @@ async function uploadMultipartFile(file,parentKey=""){
  }catch(error){throw error;}
 }
 async function createMediaThumbnail(file){
+ let cleanup=()=>{};
  try{
-  let source,width,height,cleanup=()=>{};
+  let source,width,height;
   if(file.type.startsWith("image/")){
    const bitmap=await createImageBitmap(file);source=bitmap;width=bitmap.width;height=bitmap.height;cleanup=()=>bitmap.close?.();
   }else{
-   const url=URL.createObjectURL(file),video=document.createElement("video");cleanup=()=>{URL.revokeObjectURL(url);video.removeAttribute("src");video.load();};
-   video.muted=true;video.playsInline=true;video.preload="metadata";
-   await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(new Error("Video thumbnail unavailable"));video.src=url;});
-   await new Promise((resolve,reject)=>{video.onseeked=resolve;video.onerror=()=>reject(new Error("Video thumbnail unavailable"));video.currentTime=Math.min(1,Math.max(0,video.duration*0.1));});
+   const url=URL.createObjectURL(file),video=document.createElement("video");
+   cleanup=()=>{URL.revokeObjectURL(url);video.pause();video.removeAttribute("src");video.load();};
+   video.muted=true;video.defaultMuted=true;video.playsInline=true;video.setAttribute("playsinline","");
+   video.preload="auto";
+   const waitFor=(event)=>new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>{off();reject(new Error("Video frame timeout"));},10000);
+    const off=()=>{clearTimeout(timer);video.removeEventListener(event,done);video.removeEventListener("error",fail);};
+    const done=()=>{off();resolve();},fail=()=>{off();reject(new Error("Video thumbnail unavailable"));};
+    video.addEventListener(event,done,{once:true});video.addEventListener("error",fail,{once:true});
+   });
+   const metadata=waitFor("loadedmetadata");video.src=url;video.load();await metadata;
+   if(!Number.isFinite(video.duration)||video.duration<=0)throw new Error("Invalid video duration");
+   const frameReady=waitFor("loadeddata");video.currentTime=Math.min(0.12,Math.max(0.01,video.duration*0.01));await frameReady;
+   if(video.readyState<2)await waitFor("canplay");
+   if(typeof video.requestVideoFrameCallback==="function"){
+    await new Promise(resolve=>{let settled=false;const finish=()=>{if(!settled){settled=true;clearTimeout(timer);resolve();}};const timer=setTimeout(finish,1500);video.requestVideoFrameCallback(finish);});
+   }else await new Promise(resolve=>setTimeout(resolve,180));
    source=video;width=video.videoWidth;height=video.videoHeight;
   }
-  if(!width||!height){cleanup();return null;}
-  const scale=Math.min(1,640/Math.max(width,height)),canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(width*scale));canvas.height=Math.max(1,Math.round(height*scale));
-  canvas.getContext("2d",{alpha:false}).drawImage(source,0,0,canvas.width,canvas.height);cleanup();
-  const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",0.76));
-  return blob&&blob.size<=2*1024*1024?new File([blob],"thumbnail.jpg",{type:"image/jpeg"}):null;
+  if(!width||!height)return null;
+  const scale=Math.min(1,640/Math.max(width,height)),canvas=document.createElement("canvas");
+  canvas.width=Math.max(1,Math.round(width*scale));canvas.height=Math.max(1,Math.round(height*scale));
+  const context=canvas.getContext("2d",{alpha:false});if(!context)return null;
+  context.drawImage(source,0,0,canvas.width,canvas.height);
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",0.82));
+  if(!blob||blob.size<1024||blob.size>2*1024*1024)return null;
+  return new File([blob],"thumbnail.jpg",{type:"image/jpeg"});
  }catch{return null;}
+ finally{cleanup();}
 }
 async function uploadPostMedia(file){
  if(!file)return null;
