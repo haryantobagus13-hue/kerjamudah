@@ -429,3 +429,8 @@ body.social-page:has(.messenger-layout){background:#f5f3f9!important}
  .messenger-layout .compose-tools .attach-button,.messenger-layout .compose-tools #takePhoto,.messenger-layout .compose-tools #shareLocation{width:36px!important;height:36px!important;min-width:36px!important}
  .messenger-layout .compose-tools .send-button{width:44px!important;height:40px!important;min-width:44px!important}
 }
+
+.messenger-layout .room-profile-link,.messenger-layout .room-profile-link:visited{color:#302944!important;text-decoration:none!important}
+.messenger-layout .room-profile-link:hover{text-decoration:none!important}
+.messenger-layout .back-to-chats{display:none!important;width:34px!important;height:34px!important;align-items:center!important;justify-content:center!important;border:0!important;border-radius:50%!important;background:#f1edfa!important;color:#6842c7!important;font-size:27px!important;line-height:1!important}
+@media(max-width:760px){.messenger-layout .back-to-chats{display:inline-flex!important}}
