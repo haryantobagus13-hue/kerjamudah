@@ -1,3 +1,14 @@
+window.KM_UPLOAD=async function(url,options={}){
+ let lastError;
+ for(let attempt=0;attempt<3;attempt++){
+  try{
+   const response=await fetch(url,options);
+   if((response.status===429||response.status>=500)&&attempt<2){await new Promise(resolve=>setTimeout(resolve,600*(attempt+1)));continue;}
+   return response;
+  }catch(error){lastError=error;if(attempt<2)await new Promise(resolve=>setTimeout(resolve,600*(attempt+1)));}
+ }
+ throw lastError||new Error("Unggahan gagal. Periksa koneksi lalu coba lagi.");
+};
 (function(){
  const host=location.hostname,testing=host.includes("feat-")||host==="localhost"||location.protocol==="capacitor:";
  const apiBase=window.KERJAMUDAH_API_BASE||(testing?"https://kerjamudah-api-test.haryantobagus13.workers.dev":"https://kerjamudah-api.haryantobagus13.workers.dev");
