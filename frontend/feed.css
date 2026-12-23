@@ -8,3 +8,37 @@
 .bottom-nav a{position:relative}.bottom-nav .nav-count{position:absolute;top:-2px;left:calc(50% + 10px);min-width:16px;padding:1px 4px;border-radius:20px;background:#e54b63;color:#fff;font-size:9px;line-height:1.3;text-align:center;font-style:normal}
 
 .catalog-link{font-size:12px;font-weight:800;color:#6846d7;white-space:nowrap;text-decoration:none}.catalog-link:focus-visible{outline:2px solid #6846d7;outline-offset:3px}@media(max-width:390px){.feed-header-actions{gap:7px}.catalog-link{font-size:10px}.feed-brand{font-size:18px}}
+
+
+/* Modern social-feed comment treatment */
+.post-card{padding:0;overflow:hidden;border-radius:18px;box-shadow:0 5px 22px rgba(40,28,75,.055);border-color:#ece9f2}
+.post-card>.post-owner{padding:16px 17px 4px}
+.post-card>.post-body{padding:0 17px;margin:12px 0 14px;font-size:14px;line-height:1.72;color:#292536;letter-spacing:.005em}
+.post-card>.post-media{width:100%;max-height:520px;margin:0 0 12px;border-radius:0;object-fit:cover;background:#f4f1fa}
+.post-card>.post-meta{margin:0 17px;padding:11px 0;border-top:1px solid #f0edf4;border-bottom:1px solid #f0edf4}
+.post-card>.post-actions{margin:0 17px;padding:9px 0;gap:4px;border-top:0;border-bottom:1px solid #f0edf4;display:flex;flex-wrap:nowrap}
+.post-card>.post-actions button{flex:1 1 0;min-width:0;padding:10px 5px;background:transparent;border-radius:9px;color:#696477;font-size:12px;font-weight:700;white-space:nowrap}
+.post-card>.post-actions button:hover,.post-card>.post-actions button:focus-visible{background:#f5f1ff;color:#6846d7}
+.post-card>.post-actions .post-chat{display:none}
+.post-comments{padding:10px 17px 15px;background:#fff}
+.comments-summary{display:flex;justify-content:space-between;align-items:center;color:#817b90;font-size:11px;margin:0 0 8px}
+.comments-loading,.comments-error{font-size:12px;color:#898396;padding:8px 0}
+.comments-expand,.comments-collapse{display:inline-flex;border:0;background:transparent;color:#6846d7;padding:5px 0 9px;font:700 12px Manrope, sans-serif;cursor:pointer}
+.comments-list{display:grid;gap:9px}
+.post-comment{display:flex;align-items:flex-start;gap:8px;min-width:0}
+.comment-profile-avatar{display:block;flex:0 0 32px;width:32px;height:32px;text-decoration:none}
+.comment-avatar{display:block;width:32px;height:32px;border-radius:50%;object-fit:cover;background:#eee9f8}
+.comment-avatar-fallback{display:grid;place-items:center;color:#6846d7;font-weight:800;font-size:12px}
+.comment-bubble{min-width:0;max-width:calc(100% - 40px);padding:8px 11px;background:#f4f3f7;border-radius:4px 14px 14px 14px}
+.comment-author{display:inline-block;color:#292536;text-decoration:none;font-size:12px;font-weight:800;margin-bottom:3px}
+.comment-author:hover{text-decoration:underline;color:#6846d7}
+.comment-bubble p{margin:0;color:#393545;font-size:12px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.comment-bubble time{display:block;margin-top:4px;color:#918b9d;font-size:10px}
+.comment-compose{display:flex;align-items:center;gap:8px;margin-top:12px}
+.comment-compose-avatar{display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;border-radius:50%;background:#eee9f8;color:#6846d7;font-size:12px;font-weight:800}
+.comment-compose textarea{flex:1;min-width:0;min-height:36px;max-height:110px;resize:vertical;border:1px solid #e9e6ef;border-radius:18px;padding:9px 12px;background:#f7f6f9;color:#302b3b;font:400 12px Manrope,sans-serif;line-height:1.4;outline:none}
+.comment-compose textarea:focus{border-color:#a995e8;background:#fff;box-shadow:0 0 0 3px rgba(104,70,215,.08)}
+.comment-compose button{border:0;background:#6846d7;color:#fff;border-radius:18px;padding:9px 13px;font-size:11px;font-weight:800}
+.comment-compose button:disabled{opacity:.55;cursor:wait}
+@media(max-width:620px){.post-card>.post-owner{padding:14px 13px 3px}.post-card>.post-body{padding:0 13px;font-size:13px}.post-card>.post-meta{margin:0 13px}.post-card>.post-actions{margin:0 13px}.post-card>.post-actions button{font-size:11px}.post-comments{padding:9px 13px 13px}}
+@media(max-width:360px){.post-card>.post-actions button{font-size:10px;padding:9px 2px}}
