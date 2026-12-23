@@ -288,6 +288,8 @@ async function openConversation(id) {
   $("room").hidden = false;
   const rows = await loadConversations();
   const participant = rows.find(conversation => String(conversation.id) === String(id));
+  $("roomPresence").textContent = "Memeriksa...";
+  $("roomPresence").classList.remove("online");
   if (participant) setRoomParticipant(participant);
   else {
     $("roomName").textContent = "Percakapan";
