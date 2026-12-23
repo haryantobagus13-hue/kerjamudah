@@ -16,7 +16,7 @@ async function storageCreateMultipart(env,key,type){
  const client=storage(env),url=new URL(storageObjectUrl(env,key));url.searchParams.set("uploads","");
  const response=await client.fetch(url.toString(),{method:"POST",headers:{"content-type":type}});
  if(!response.ok)throw new Error("STORAGE_MULTIPART_CREATE_FAILED_"+response.status);
- const xml=await response.text(),match=xml.match(/<UploadId>([^<]+)<\\/UploadId>/);
+ const xml=await response.text(),match=xml.match(/<UploadId>([^<]+)<\/UploadId>/);
  if(!match)throw new Error("STORAGE_MULTIPART_ID_MISSING");
  return match[1];
 }
