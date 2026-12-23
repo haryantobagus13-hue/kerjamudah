@@ -9,7 +9,7 @@ Status audit: pengerjaan pada branch `feat/social-purple-redesign` dan Neon TEST
 - Blokir dan laporan pengguna; laporan postingan dengan referensi konten untuk moderasi admin.
 - Simpan postingan, koleksi simpanan khusus per akun, dan halaman Postingan Disimpan.
 - Pengaturan preferensi notifikasi dalam aplikasi untuk suka, komentar, pesan, pertemanan, pengikut, dan pembaruan sistem; beberapa jenis notifikasi kini mengikuti preferensi penerima.
-- Pusat keamanan sesi: daftar perangkat/sesi, metadata user-agent dan hash IP, cabut satu sesi, cabut semua sesi lain, serta riwayat masuk/pencabutan tanpa menyimpan IP mentah.
+- Pusat keamanan sesi: daftar perangkat/sesi, metadata user-agent dan hash IP, cabut satu sesi, cabut semua sesi lain, serta riwayat masuk/pencabutan tanpa menyimpan IP mentah, serta notifikasi saat terdeteksi tanda tangan browser/perangkat baru.
 - Chat: pencarian isi pesan, penandaan pesan penting per pengguna, daftar pesan penting, balasan ke pesan tertentu, indikator terkirim/dibaca, dan tombol coba kirim ulang untuk pesan teks yang gagal.
 - Statistik postingan pemilik: tayangan unik per pengguna per hari, suka, dan komentar.
 - Rekomendasi pengguna berbasis aktivitas, koneksi bersama, status verifikasi, dan postingan keahlian.
