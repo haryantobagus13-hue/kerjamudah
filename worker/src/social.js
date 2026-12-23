@@ -1,9 +1,26 @@
 // User discovery, public profiles and rich direct messaging.
+import { sendUserPushes } from "./fcm.js";
 async function notificationEnabled(sql,userId,key){let rows;if(key==="messages")rows=await sql`SELECT messages AS enabled FROM user_notification_preferences WHERE user_id=${userId} LIMIT 1`;else if(key==="friend_requests")rows=await sql`SELECT friend_requests AS enabled FROM user_notification_preferences WHERE user_id=${userId} LIMIT 1`;else if(key==="system_updates")rows=await sql`SELECT system_updates AS enabled FROM user_notification_preferences WHERE user_id=${userId} LIMIT 1`;else if(key==="follows")rows=await sql`SELECT follows AS enabled FROM user_notification_preferences WHERE user_id=${userId} LIMIT 1`;else return true;return rows.length?rows[0].enabled!==false:true;}
 
 // All routes are authenticated where personal data or conversations are involved.
 export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,readJson,avatarReadUrl,storageReadUrl,storagePut,readLimitedBody,imageExtension}) {
   const me=async()=>{try{return await auth(req,env)}catch{return null}};
+  if(path==="/api/push-tokens"&&(req.method==="POST"||req.method==="DELETE")){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    if(req.method==="DELETE"){
+      let body={};try{body=await readJson(req)}catch{}
+      const token=String(body.token||"").trim();
+      if(token)await sql`DELETE FROM user_push_tokens WHERE user_id=${user.sub} AND token=${token}`;
+      return json({ok:true,data:{removed:true}});
+    }
+    let body;try{body=await readJson(req)}catch{return fail("Format token perangkat tidak valid.");}
+    const token=String(body.token||"").trim();
+    if(token.length<40||token.length>4096||/[\\s<>]/.test(token))return fail("Token perangkat tidak valid.");
+    await sql`INSERT INTO user_push_tokens(user_id,token,platform,last_seen_at,updated_at)
+      VALUES(${user.sub},${token},"android",now(),now())
+      ON CONFLICT(token) DO UPDATE SET user_id=EXCLUDED.user_id,platform=EXCLUDED.platform,last_seen_at=now(),updated_at=now()`;
+    return json({ok:true,data:{registered:true}},201);
+  }
   const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   const isBlocked=async(a,b)=>{const rows=await sql`SELECT 1 FROM user_blocks WHERE (blocker_id=${a} AND blocked_id=${b}) OR (blocker_id=${b} AND blocked_id=${a}) LIMIT 1`;return rows.length>0;};
   const blockTarget=path.match(/^\/api\/users\/([0-9a-f-]{36})\/block$/i);
@@ -418,7 +435,10 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
     }
     await sql`UPDATE direct_conversations SET updated_at=now() WHERE id=${c[0].id}`;
     const other=c[0].user_low_id===user.sub?c[0].user_high_id:c[0].user_low_id;
-    if(inserted&&await notificationEnabled(sql,other,"messages"))await sql`INSERT INTO notifications(user_id,type,title,body,reference_type,reference_id) VALUES(${other},'message','Pesan baru','Kamu menerima pesan baru.','conversation',${c[0].id})`;
+    if(inserted&&await notificationEnabled(sql,other,"messages")){
+      await sql`INSERT INTO notifications(user_id,type,title,body,reference_type,reference_id) VALUES(${other},'message','Pesan baru','Kamu menerima pesan baru.','conversation',${c[0].id})`;
+      await sendUserPushes(env,sql,other,{title:"Pesan baru",body:"Kamu menerima pesan baru di KerjaMudah.",data:{type:"message",conversation_id:c[0].id}});
+    }
     await sql`INSERT INTO direct_conversation_user_state(conversation_id,user_id,hidden_at) VALUES(${c[0].id},${user.sub},NULL),(${c[0].id},${other},NULL)
       ON CONFLICT(conversation_id,user_id) DO UPDATE SET hidden_at=NULL`;
     const created=rows[0];
