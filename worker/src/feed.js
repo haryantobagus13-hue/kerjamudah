@@ -38,7 +38,7 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
       ORDER BY p.created_at DESC,p.id DESC
       LIMIT ${limit} OFFSET ${beforeDate?0:offset}`;
     const data = await Promise.all(rows.map(async r => ({
-      ...r, avatar_url: await avatarReadUrl(env,r.avatar_url), media_url: r.media_url ? await avatarReadUrl(env,r.media_url) : null,
+      ...r, avatar_url: await avatarReadUrl(env,r.avatar_url), media_url: r.media_url ? await avatarReadUrl(env,r.media_url) : null, media_thumbnail_url: r.media_url ? await avatarReadUrl(env,r.media_url+".thumb.jpg") : null,
       post_kind: r.post_type, post_type: ({job:"LOWONGAN",service:"JASA",skill:"KEAHLIAN",info:"INFORMASI"})[r.post_type] || String(r.category||"").toUpperCase()
     })));
     return json({ok:true,data});
@@ -51,7 +51,9 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     if(!image&&!video)return fail("Format foto atau video tidak didukung.");
     if(!Number.isSafeInteger(size)||size<1||size>(image?15:500)*1024*1024)return fail(image?"Foto maksimal 15 MB.":"Video maksimal 500 MB.");
     const ext=({"image/jpeg":"jpg","image/png":"png","image/webp":"webp","video/mp4":"mp4","video/webm":"webm","video/quicktime":"mov"})[type];
-    const key="feed-media/"+user.sub+"/"+crypto.randomUUID()+"."+ext;
+    const parentKey=String(b.parent_key||"");
+    if(parentKey&&(!parentKey.startsWith("feed-media/"+user.sub+"/")||parentKey.includes("..")||type!=="image/jpeg"||size>2*1024*1024))return fail("Thumbnail media tidak valid.",403);
+    const key=parentKey?parentKey+".thumb.jpg":"feed-media/"+user.sub+"/"+crypto.randomUUID()+"."+ext;
     const uploadId=await storageCreateMultipart(env,key,type);
     return json({ok:true,data:{media_key:key,upload_id:uploadId,part_size:10*1024*1024,media_type:image?"image":"video"}},201);
   }
@@ -106,7 +108,7 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     if(!key.startsWith("feed-media/"+user.sub+"/")||key.includes(".."))return fail("Media tidak valid.",403);
     const used=await sql`SELECT id FROM feed_posts WHERE owner_id=${user.sub} AND media_url=${key} LIMIT 1`;
     if(used.length)return fail("Media sudah digunakan oleh postingan.",409);
-    await storageDelete(env,key);return json({ok:true});
+    await storageDelete(env,key);try{await storageDelete(env,key+".thumb.jpg")}catch{}return json({ok:true});
   }
   if (path === "/api/feed/posts" && req.method === "POST") {
     const user = await me(); if (!user) return fail("Silakan masuk terlebih dahulu.",401);
@@ -281,7 +283,7 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
       WHERE s.user_id=${user.sub} AND p.status='published'
         AND NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_id=${user.sub} AND b.blocked_id=p.owner_id) OR (b.blocker_id=p.owner_id AND b.blocked_id=${user.sub}))
       ORDER BY s.created_at DESC LIMIT 200`;
-    return json({ok:true,data:await Promise.all(rows.map(async p=>({...p,is_saved:true,avatar_url:await avatarReadUrl(env,p.avatar_url),media_url:p.media_url?await avatarReadUrl(env,p.media_url):null})))});
+    return json({ok:true,data:await Promise.all(rows.map(async p=>({...p,is_saved:true,avatar_url:await avatarReadUrl(env,p.avatar_url),media_url:p.media_url?await avatarReadUrl(env,p.media_url):null,media_thumbnail_url:p.media_url?await avatarReadUrl(env,p.media_url+".thumb.jpg"):null})))});
   }
   const savePost=path.match(/^\/api\/feed\/posts\/([0-9a-f-]{36})\/save$/i);
   if(savePost&&(req.method==="POST"||req.method==="DELETE")){
