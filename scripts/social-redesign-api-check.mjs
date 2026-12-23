@@ -10,6 +10,19 @@ console.log("PASS isolated TEST API health and preview CORS.");
 const feed=await request("/api/feed?post_type=info");
 assert(feed.r.ok&&feed.data?.ok===true&&Array.isArray(feed.data.data),"Information feed endpoint failed: HTTP "+feed.r.status+" "+JSON.stringify(feed.data));
 console.log("PASS information feed endpoint.");
+const jobCategories=await request("/api/job-categories");
+const jobs=await request("/api/jobs");
+const serviceCategories=await request("/api/categories");
+const services=await request("/api/services");
+assert(jobCategories.r.ok&&jobCategories.data?.ok&&Array.isArray(jobCategories.data.data),"Public job categories endpoint failed.");
+assert(jobs.r.ok&&jobs.data?.ok&&Array.isArray(jobs.data.data),"Public jobs endpoint failed.");
+assert(serviceCategories.r.ok&&serviceCategories.data?.ok&&Array.isArray(serviceCategories.data.data),"Public service categories endpoint failed.");
+assert(services.r.ok&&services.data?.ok&&Array.isArray(services.data.data),"Public services endpoint failed.");
+if(jobs.data.data.length){
+ const detail=await request("/api/jobs/"+jobs.data.data[0].id);
+ assert(detail.r.ok&&detail.data?.ok&&detail.data.data?.id===jobs.data.data[0].id,"Public job detail endpoint failed.");
+}
+console.log("PASS public job/service categories, job list/detail and service catalog endpoints.");
 const email=process.env.ADMIN_TEST_EMAIL,password=process.env.ADMIN_TEST_PASSWORD;
 if(email&&password){
  const login=await request("/api/auth/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email,password})});
