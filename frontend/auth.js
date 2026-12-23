@@ -9,6 +9,29 @@ const form=registerForm||loginForm;
 const kind=registerForm?"register":"login";
 const statusEl=document.getElementById("status");
 const submitButton=form?.querySelector('button[type="submit"]');
+
+async function googleLogin(){
+ const button=document.getElementById("googleLogin");
+ if(button)button.disabled=true;
+ if(statusEl)statusEl.textContent="Menghubungkan ke Google...";
+ try{
+  const appSdk=await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js");
+  const authSdk=await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js");
+  const app=appSdk.initializeApp({apiKey:FIREBASE_API_KEY,authDomain:"kerjamudah.firebaseapp.com",projectId:"kerjamudah"},"kerjamudah-google-auth");
+  const firebaseAuth=authSdk.getAuth(app);
+  const provider=new authSdk.GoogleAuthProvider();
+  provider.setCustomParameters({prompt:"select_account"});
+  const credential=await authSdk.signInWithPopup(firebaseAuth,provider);
+  const idToken=await credential.user.getIdToken(true);
+  const result=await backend("google",{firebase_id_token:idToken});
+  saveSession(result);
+ }catch(error){
+  const code=String(error.code||error.message||"");
+  if(statusEl)statusEl.textContent=code.includes("auth/unauthorized-domain")?"Domain KerjaMudah belum diizinkan di Firebase Authentication.":code.includes("auth/operation-not-allowed")?"Login Google belum diaktifkan pada Firebase Authentication.":(error.message||"Login Google belum berhasil. Silakan coba lagi.");
+ }finally{if(button)button.disabled=false;}
+}
+document.getElementById("googleLogin")?.addEventListener("click",googleLogin);
+
 const apiError=async response=>{const data=await response.json().catch(()=>({}));return data.error?.message||data.message||"Permintaan belum berhasil.";};
 async function firebase(path,body){
  const response=await fetch("https://identitytoolkit.googleapis.com/v1/"+path+"?key="+FIREBASE_API_KEY,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
