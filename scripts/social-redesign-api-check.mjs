@@ -18,15 +18,24 @@ if(email&&password){
  const profile=await request("/api/profile",{headers:auth});
  assert(profile.r.ok&&profile.data?.ok&&profile.data.data?.id,"Authenticated TEST profile endpoint failed.");
  const id=profile.data.data.id;
+ assert(Number.isInteger(profile.data.data.friend_count),"Profile API must return the total friend count.");
  const followers=await request("/api/users/"+id+"/followers",{headers:auth});
  const following=await request("/api/users/"+id+"/following",{headers:auth});
+ const friends=await request("/api/users/"+id+"/friends",{headers:auth});
+ const incoming=await request("/api/friend-requests?type=incoming",{headers:auth});
+ const outgoing=await request("/api/friend-requests?type=outgoing",{headers:auth});
  assert(followers.r.ok&&followers.data?.ok&&Array.isArray(followers.data.data),"Followers endpoint failed.");
  assert(following.r.ok&&following.data?.ok&&Array.isArray(following.data.data),"Following endpoint failed.");
+ assert(friends.r.ok&&friends.data?.ok&&Array.isArray(friends.data.data),"Friends endpoint failed.");
+ assert(incoming.r.ok&&incoming.data?.ok&&Array.isArray(incoming.data.data),"Incoming friend requests endpoint failed.");
+ assert(outgoing.r.ok&&outgoing.data?.ok&&Array.isArray(outgoing.data.data),"Outgoing friend requests endpoint failed.");
  const selfFollow=await request("/api/users/"+id+"/follow",{method:"POST",headers:{...auth,"content-type":"application/json"},body:"{}"});
+ const selfFriend=await request("/api/users/"+id+"/friend-request",{method:"POST",headers:{...auth,"content-type":"application/json"},body:"{}"});
  assert(selfFollow.r.status===400,"Self-follow must be rejected without writing a relationship.");
+ assert(selfFriend.r.status===400,"Self friend request must be rejected without writing a relationship.");
  const oldCv=await request("/api/cv",{headers:auth});
  assert(oldCv.r.status===404,"Dedicated CV endpoint must be removed.");
- console.log("PASS authenticated profile, followers/following, self-follow guard and removed CV API.");
+ console.log("PASS authenticated profile, friends, followers/following, incoming/outgoing requests, self-action guards and removed CV API.");
 }else{
  console.log("SKIP authenticated API checks: ADMIN_TEST_EMAIL/ADMIN_TEST_PASSWORD secrets are not configured.");
 }
