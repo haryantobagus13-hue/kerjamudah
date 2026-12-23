@@ -35,6 +35,16 @@ if(email&&password){
  const verification=await request("/api/verification/me",{headers:auth});
  const verificationQueue=await request("/api/admin/verifications?status=pending",{headers:auth});
  const publicProfile=await request("/api/users/"+id+"/profile",{headers:auth});
+ const savedPosts=await request("/api/feed/saved",{headers:auth});
+ const drafts=await request("/api/feed/drafts",{headers:auth});
+ const accountExport=await request("/api/account/export",{headers:auth});
+ const deletionRequest=await request("/api/account/deletion-request",{headers:auth});
+ const deletionQueue=await request("/api/admin/account-deletions?status=pending",{headers:auth});
+ assert(savedPosts.r.ok&&savedPosts.data?.ok&&Array.isArray(savedPosts.data.data),"Saved posts endpoint failed.");
+ assert(drafts.r.ok&&drafts.data?.ok&&Array.isArray(drafts.data.data),"Post drafts endpoint failed.");
+ assert(accountExport.r.ok&&accountExport.data?.ok&&accountExport.data.data?.account?.id===id,"Account data export endpoint failed.");
+ assert(deletionRequest.r.ok&&deletionRequest.data?.ok,"Account deletion request status endpoint failed.");
+ assert(deletionQueue.r.ok&&deletionQueue.data?.ok&&Array.isArray(deletionQueue.data.data),"Admin account deletion queue endpoint failed.");
  assert(blocked.r.ok&&blocked.data?.ok&&Array.isArray(blocked.data.data),"Blocked-user list endpoint failed.");
  assert(reports.r.ok&&reports.data?.ok&&Array.isArray(reports.data.data),"Admin report queue endpoint failed.");
  assert(verification.r.ok&&verification.data?.ok&&typeof verification.data.data?.is_verified==="boolean","User verification status endpoint failed.");
@@ -51,7 +61,7 @@ if(email&&password){
  assert(selfFriend.r.status===400,"Self friend request must be rejected without writing a relationship.");
  const oldCv=await request("/api/cv",{headers:auth});
  assert(oldCv.r.status===404,"Dedicated CV endpoint must be removed.");
- console.log("PASS authenticated profile, friends, followers/following, incoming/outgoing requests, blocked-user list, admin reports, user verification and admin verification queue, self-action guards and removed CV API.");
+ console.log("PASS authenticated profile, friends, followers/following, requests, blocks/reports, verification, saved posts, drafts, account export/deletion status, admin queues, self-action guards and removed CV API.");
 }else{
  console.log("SKIP authenticated API checks: ADMIN_TEST_EMAIL/ADMIN_TEST_PASSWORD secrets are not configured.");
 }
