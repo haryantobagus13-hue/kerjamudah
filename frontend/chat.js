@@ -86,7 +86,7 @@ async function loadConversations(query = "") {
       (conversation.avatar_url
         ? '<img class="conversation-avatar" src="' + esc(conversation.avatar_url) + '" alt="">'
         : esc(initials(conversation.other_user_name))) +
-      '</div><div class="conversation-main"><b><a data-profile-link href="./public-profile.html?id=' + encodeURIComponent(conversation.other_user_id) + '">' + esc(conversation.other_user_name) + '</a></b><small>' + esc(conversation.last_message || "Belum ada pesan") +
+      '</div><div class="conversation-main"><b>' + esc(conversation.other_user_name) + '</b><small>' + esc(conversation.last_message || "Belum ada pesan") +
       '</small></div><span class="conversation-time">' +
       esc(fmt(conversation.last_message_at || conversation.updated_at)) + '</span>' +
       (Number(conversation.unread_count) > 0
