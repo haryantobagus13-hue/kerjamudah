@@ -161,6 +161,7 @@ async function searchMessages(){
 }
 async function openConversation(id) {
   active = id;
+  document.querySelector(".messenger-layout")?.classList.add("chat-open");
   $("roomEmpty").hidden = true;
   $("room").hidden = false;
   const rows = await loadConversations($("conversationSearch").value.trim());
@@ -312,6 +313,7 @@ $("deleteConversation").onclick = async () => {
     await api("/api/conversations/" + encodeURIComponent(conversationId), { method: "DELETE" });
     if (active === conversationId) {
       active = null;
+      document.querySelector(".messenger-layout")?.classList.remove("chat-open");
       $("room").hidden = true;
       $("roomEmpty").hidden = false;
       if (refreshTimer) clearInterval(refreshTimer);
@@ -382,6 +384,11 @@ $("newConversationSearch").addEventListener("input", () => {
   newPeopleSearchTimer = setTimeout(() => searchPeopleForChat($("newConversationSearch").value), 300);
 });
 
+document.getElementById("backToChats")?.addEventListener("click", () => {
+  document.querySelector(".messenger-layout")?.classList.remove("chat-open");
+  if (refreshTimer) clearInterval(refreshTimer);
+  refreshTimer = null;
+});
 loadConversations();
 const initialConversation = new URLSearchParams(location.search).get("conversation");
 if (initialConversation) openConversation(initialConversation);
