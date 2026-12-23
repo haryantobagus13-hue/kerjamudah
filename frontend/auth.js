@@ -120,7 +120,7 @@ form?.addEventListener("submit",async event=>{
  if(kind==="login"){
   if(!otpRequested){await requestEmailOtp(email);return;}
   const otp=String(values.get("otp")||"").trim();
-  if(!/^\\d{6}$/.test(otp)){if(statusEl)statusEl.textContent="Masukkan kode OTP enam digit.";otpInput?.focus();return;}
+  if(!/^\d{6}$/.test(otp)){if(statusEl)statusEl.textContent="Masukkan kode OTP enam digit.";otpInput?.focus();return;}
   await verifyEmailOtp(email,otp);return;
  }
  const password=String(values.get("password")||"");
