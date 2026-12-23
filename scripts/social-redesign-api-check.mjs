@@ -19,6 +19,7 @@ if(email&&password){
  assert(profile.r.ok&&profile.data?.ok&&profile.data.data?.id,"Authenticated TEST profile endpoint failed.");
  const id=profile.data.data.id;
  assert(Number.isInteger(profile.data.data.friend_count),"Profile API must return the total friend count.");
+ assert(Number.isInteger(profile.data.data.incoming_friend_requests_count),"Profile API must return the incoming friend request count.");
  const followers=await request("/api/users/"+id+"/followers",{headers:auth});
  const following=await request("/api/users/"+id+"/following",{headers:auth});
  const friends=await request("/api/users/"+id+"/friends",{headers:auth});
