@@ -18,6 +18,7 @@ let pendingLocation = null;
 let sendingMessage = false;
 let refreshCycle = 0;
 let conversationSearchTimer = null;
+let messagesLoading = false;
 
 window.addEventListener("offline", () => {
   const status = $("messageStatus");
@@ -109,14 +110,15 @@ async function loadConversations(query = "") {
 
 async function loadMessages(quiet = false) {
   const conversationId = active;
-  if (!conversationId) return;
+  if (!conversationId || messagesLoading) return;
+  messagesLoading = true;
   try {
     const rows = await api("/api/conversations/" + encodeURIComponent(conversationId) + "/messages");
     if (active !== conversationId) return;
     $("messageList").innerHTML = rows.map(message => {
       let content;
       if (message.message_type === "image") {
-        content = '<img src="' + esc(message.media_url) + '" alt="Foto lampiran">';
+        content = '<img src="' + esc(message.media_url) + '" alt="Foto lampiran" loading="lazy">';
       } else if (message.message_type === "video") {
         content = '<video controls preload="none" data-video-src="' + esc(message.media_url) + '" aria-label="Video lampiran"></video>';
       } else if (message.message_type === "file") {
@@ -136,6 +138,8 @@ async function loadMessages(quiet = false) {
     if (!quiet) $("messageList").scrollTop = $("messageList").scrollHeight;
   } catch (error) {
     if (active === conversationId) $("messageStatus").textContent = error.message;
+  } finally {
+    messagesLoading = false;
   }
 }
 
