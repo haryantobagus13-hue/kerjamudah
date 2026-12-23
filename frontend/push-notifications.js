@@ -23,6 +23,7 @@
     try {
       const permission = await Push.requestPermissions();
       if (permission.receive !== "granted") return;
+      await Push.createChannel?.({ id: "kerjamudah_messages", name: "Pesan KerjaMudah", description: "Notifikasi pesan baru", importance: 5, visibility: 1, sound: "default" });
       await Push.register();
     } catch (error) {
       console.warn("Push notification registration unavailable", error?.message || "");
