@@ -71,7 +71,7 @@ jobs:
           ]
           missing = [permission for permission in required if f'android:name="{permission}"' not in content]
           if missing:
-              permissions = "\\n" + "\\n".join(f'    <uses-permission android:name="{permission}" />' for permission in missing) + "\\n"
+              permissions = "\n" + "\n".join(f'    <uses-permission android:name="{permission}" />' for permission in missing) + "\n"
               content = content[:index + 1] + permissions + content[index + 1:]
               manifest.write_text(content)
           PY
