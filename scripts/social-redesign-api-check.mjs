@@ -36,7 +36,7 @@ if(email&&password){
  assert(selfFriend.r.status===400,"Self friend request must be rejected without writing a relationship.");
  const oldCv=await request("/api/cv",{headers:auth});
  assert(oldCv.r.status===404,"Dedicated CV endpoint must be removed.");
- console.log("PASS authenticated profile, friends, followers/following, incoming/outgoing requests, blocked-user list, admin reports, self-action guards and removed CV API.");
+ console.log("PASS authenticated profile, friends, followers/following, incoming/outgoing requests, blocked-user list, admin reports, user verification and admin verification queue, self-action guards and removed CV API.");
 }else{
  console.log("SKIP authenticated API checks: ADMIN_TEST_EMAIL/ADMIN_TEST_PASSWORD secrets are not configured.");
 }
