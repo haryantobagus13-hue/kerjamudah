@@ -1,32 +1,34 @@
-name: KerjaMudah browser preview checks
+name: KerjaMudah social redesign browser checks
 
 on:
   push:
     branches:
-      - feat/beranda-final-rebuild
+      - feat/social-purple-redesign
     paths:
       - "frontend/**"
       - "worker/**"
-      - "scripts/browser-preview-check.mjs"
       - "scripts/social-redesign-browser-check.mjs"
       - ".github/workflows/browser-preview-checks.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   browser-preview:
-    if: github.ref_name == 'feat/beranda-final-rebuild'
+    if: github.ref_name == 'feat/social-purple-redesign'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: feat/social-purple-redesign
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Wait for the latest Cloudflare Pages preview
+      - name: Wait for the social redesign Cloudflare Pages preview
         env:
-          PREVIEW_URL: https://feat-beranda-final-rebuild.kerjamudah.pages.dev
+          PREVIEW_URL: https://feat-social-purple-redesign.kerjamudah.pages.dev
         run: |
           for attempt in $(seq 1 30); do
             if curl --fail --silent --show-error "$PREVIEW_URL/" -o /tmp/kerjamudah-preview.html; then
@@ -43,8 +45,7 @@ jobs:
         run: npm install --no-save --no-package-lock playwright
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
-      - name: Test web pages and responsive layouts
+      - name: Test social redesign pages and responsive layouts
         env:
-          PREVIEW_URL: https://feat-beranda-final-rebuild.kerjamudah.pages.dev
-        run: node scripts/browser-preview-check.mjs
-
+          PREVIEW_URL: https://feat-social-purple-redesign.kerjamudah.pages.dev
+        run: node scripts/social-redesign-browser-check.mjs
