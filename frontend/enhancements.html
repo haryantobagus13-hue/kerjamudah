@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="id">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#6D43C5"><title>Pengaturan & Rekomendasi — KerjaMudah</title><link rel="stylesheet" href="./social.css"><link rel="stylesheet" href="./social-redesign.css?v=1"></head>
+<body class="social-page">
+<header class="social-header"><a class="social-brand" href="./index.html"><img src="./icon.svg" alt="" style="width:34px;height:34px;border-radius:10px;vertical-align:middle;margin-right:8px">Kerja<b>Mudah</b></a><a href="./profile.html">Profil</a></header>
+<main class="social-wrap">
+<h1 class="social-title">Pengaturan & rekomendasi</h1><p class="social-sub">Kelola simpanan, notifikasi, keamanan perangkat, dan temukan koneksi profesional.</p>
+<section class="social-panel"><h2>Koleksi postingan tersimpan</h2><p class="social-sub">Kelompokkan postingan yang kamu simpan, misalnya Lowongan Favorit atau Jasa Menarik.</p><form id="collectionForm" class="social-search"><input id="collectionName" maxlength="60" placeholder="Nama koleksi baru" required><button type="submit">Buat koleksi</button></form><p id="collectionStatus" class="social-sub" role="status"></p><div id="collectionsList" class="social-list"></div><a href="./saved-posts.html">Buka semua postingan tersimpan</a></section>
+<section class="social-panel"><h2>Pengaturan notifikasi</h2><p class="social-sub">Pilih pembaruan yang ingin kamu terima di dalam aplikasi.</p><form id="notificationPreferences"><label><input type="checkbox" name="likes"> Suka pada postingan</label><label><input type="checkbox" name="comments"> Komentar</label><label><input type="checkbox" name="messages"> Pesan baru</label><label><input type="checkbox" name="friend_requests"> Permintaan pertemanan</label><label><input type="checkbox" name="follows"> Pengikut baru</label><label><input type="checkbox" name="system_updates"> Informasi dan pembaruan sistem</label><button type="submit">Simpan pengaturan</button><p id="notificationPrefStatus" class="social-sub" role="status"></p></form></section>
+<section class="social-panel"><h2>Keamanan akun & perangkat</h2><p class="social-sub">Periksa sesi masuk. Kamu dapat mencabut perangkat lain tanpa mengeluarkan perangkat yang sedang digunakan.</p><button id="revokeOthers" type="button">Keluar dari perangkat lain</button><p id="sessionsStatus" class="social-sub" role="status"></p><div id="sessionsList" class="social-list"></div></section>
+<section class="social-panel"><h2>Rekomendasi pengguna</h2><p class="social-sub">Temukan orang berdasarkan aktivitas komunitas, keterampilan, dan koneksi bersama. Rekomendasi bukan jaminan kecocokan.</p><div id="recommendationsList" class="social-list"></div></section>
+<section class="social-panel"><h2>Pemberitahuan akun</h2><p class="social-sub">Riwayat peringatan komunitas yang ditujukan kepada akunmu.</p><div id="warningsList" class="social-list"></div></section>
+</main>
+<nav class="social-nav" aria-label="Navigasi utama"><a href="./index.html"><span>⌂</span>Beranda</a><a href="./explore.html"><span>⌕</span>Jelajahi</a><a href="./chat.html"><span>▤</span>Pesan</a><a href="./profile.html"><span>◉</span>Profil</a></nav>
+<script src="./session.js"></script><script src="./enhancements.js"></script><script src="./network-status.js"></script>
+</body></html>
