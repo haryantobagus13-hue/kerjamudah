@@ -2,6 +2,7 @@ import { chromium } from "playwright";
 const base=(process.env.PREVIEW_URL||"https://feat-social-purple-redesign.kerjamudah.pages.dev").replace(/\/$/,"");
 const profileResponse=await fetch(base+"/profile.html");const profileHtml=await profileResponse.text();console.log("PROFILE_HTML_DIAGNOSTIC",JSON.stringify({status:profileResponse.status,hasFriendRequestHint:profileHtml.includes('id="friendRequestHint"'),hasFriendRequestShortcut:profileHtml.includes("friend-request-shortcut"),hasProfileStats:profileHtml.includes('id="profileSocialStats"')}));
 const adminResponse=await fetch(base+"/admin.html");const adminHtml=await adminResponse.text();
+const enhancementsResponse=await fetch(base+"/enhancements.html");const enhancementsHtml=await enhancementsResponse.text();
 const apiBase="https://kerjamudah-api-test.haryantobagus13.workers.dev";
 const browser=await chromium.launch({headless:true});
 const page=await browser.newPage({viewport:{width:390,height:844}});
@@ -19,6 +20,7 @@ function assert(ok,msg){if(!ok)throw new Error(msg)}
 assert(profileResponse.ok&&profileHtml.includes('id="verificationForm"'),"Formulir verifikasi akun tidak tampil di Profil.");
 assert(adminResponse.ok&&adminHtml.includes('id="adminVerifications"'),"Antrean verifikasi akun tidak tampil di panel admin.");
 assert(adminHtml.includes('id="adminDeletions"'),"Antrean penghapusan akun tidak tampil di panel admin.");
+assert(enhancementsResponse.ok&&enhancementsHtml.includes('id="notificationPreferences"')&&enhancementsHtml.includes('id="securityEventsList"'),"Pusat pengaturan dan keamanan akun tidak dapat dibuka.");
 let draftRows=[];
 function json(data,status=200){return {status,contentType:"application/json",headers:{"access-control-allow-origin":base,"access-control-allow-headers":"authorization,content-type,x-upload-id","access-control-allow-methods":"GET,POST,PUT,PATCH,DELETE,OPTIONS"},body:JSON.stringify({ok:true,data})}}
 function feedRows(url){const p=new URL(url).searchParams;let rows=[...posts];if(p.get("post_type"))rows=rows.filter(x=>x.post_kind===p.get("post_type"));if(p.get("type"))rows=rows.filter(x=>x.category===p.get("type")||(p.get("type")==="skill"&&x.post_kind==="skill"));if(p.get("city"))rows=rows.filter(x=>(x.city||"").toLowerCase().includes(p.get("city").toLowerCase()));return rows}
@@ -31,7 +33,17 @@ await page.route(apiBase+"/**",async route=>{
  if(method==="OPTIONS")return route.fulfill({status:204,headers:{"access-control-allow-origin":base,"access-control-allow-headers":"authorization,content-type","access-control-allow-methods":"GET,POST,PUT,PATCH,DELETE,OPTIONS"}});
  calls.push({path,method,body:req.postData()});
  if(path==="/api/feed"&&method==="GET")return route.fulfill(json(feedRows(url)));
- if(path==="/api/feed/saved"&&method==="GET")return route.fulfill(json([]));
+ if(path==="/api/feed/saved"&&method==="GET")return route.fulfill(json([{id:"77777777-7777-4777-8777-777777777777",owner_id:ownerId,post_type:"info",category:null,city:null,address:null,body:"Postingan tersimpan QA",wage_amount_idr:null,wage_negotiable:false,skill_name:null,media_url:null,media_type:null,created_at:new Date().toISOString(),full_name:"Pemilik Lowongan",username:"pemilik-lowongan",is_verified:false,avatar_url:null,like_count:0,comment_count:0,is_saved:true,collection_id:null}]));
+ if(path==="/api/saved-collections"&&method==="GET")return route.fulfill(json([{id:"88888888-8888-4888-8888-888888888888",name:"Favorit QA",post_count:1}]));
+ if(path==="/api/saved-collections"&&method==="POST")return route.fulfill(json({id:"99999999-9999-4999-8999-999999999998",name:"Koleksi QA"},201));
+ if(path==="/api/saved-posts/collection"&&method==="POST")return route.fulfill(json({post_id:"77777777-7777-4777-8777-777777777777",collection_id:"88888888-8888-4888-8888-888888888888"}));
+ if(path==="/api/notification-preferences"&&method==="GET")return route.fulfill(json({likes:true,comments:true,messages:true,friend_requests:true,follows:true,system_updates:true}));
+ if(path==="/api/notification-preferences"&&method==="PUT")return route.fulfill(json(JSON.parse(req.postData()||"{}")));
+ if(path==="/api/account/sessions"&&method==="GET")return route.fulfill(json([]));
+ if(path==="/api/account/security-events"&&method==="GET")return route.fulfill(json([]));
+ if(path==="/api/recommendations"&&method==="GET")return route.fulfill(json([{id:ownerId,username:"pemilik-lowongan",full_name:"Pemilik Lowongan",is_verified:true,mutual_followers:2,featured_skill:"Administrasi",city:"Jakarta",skills:["Administrasi"]}]));
+ if(path==="/api/account/warnings"&&method==="GET")return route.fulfill(json([]));
+ if(path==="/api/users/"+ownerId+"/follow"&&(method==="POST"||method==="DELETE"))return route.fulfill(json({is_following:method==="POST"}));
  if(path==="/api/feed/drafts"&&method==="GET")return route.fulfill(json(draftRows));
  if(path==="/api/feed/drafts"&&method==="POST"){const body=JSON.parse(req.postData()||"{}");const row={...body,id:body.id||"draft-qa",updated_at:new Date().toISOString()};draftRows=[row,...draftRows.filter(x=>x.id!==row.id)];return route.fulfill(json({id:row.id,updated_at:row.updated_at},201));}
  if(path.startsWith("/api/feed/drafts/")&&method==="DELETE"){draftRows=draftRows.filter(x=>!path.endsWith(x.id));return route.fulfill(json({deleted:true}));}
@@ -188,6 +200,17 @@ try{
  await page.locator("#savedPosts").waitFor({state:"visible"});
  assert(calls.some(x=>x.path==="/api/feed/saved"&&x.method==="GET"),"Halaman postingan tersimpan tidak memuat API simpanan.");
  console.log("PASS postingan tersimpan, draf akun, ekspor data dan kontrol penghapusan akun.");
+ await page.locator("[data-collection-for]").first().selectOption("88888888-8888-4888-8888-888888888888");
+ assert(calls.some(x=>x.path==="/api/saved-posts/collection"&&x.method==="POST"),"Penempatan postingan ke koleksi tidak terpanggil.");
+ await page.goto(base+"/enhancements.html",{waitUntil:"domcontentloaded"});
+ await page.locator("#notificationPreferences").waitFor({state:"visible"});
+ await page.locator('#notificationPreferences button[type="submit"]').click();
+ await page.waitForFunction(()=>document.querySelector("#notificationPrefStatus")?.textContent.includes("berhasil"));
+ assert(calls.some(x=>x.path==="/api/notification-preferences"&&x.method==="PUT"),"Penyimpanan preferensi notifikasi tidak terpanggil.");
+ await page.locator("[data-follow-recommendation]").click();
+ assert(calls.some(x=>x.path==="/api/users/"+ownerId+"/follow"&&x.method==="POST"),"Ikuti dari rekomendasi pengguna tidak terpanggil.");
+ assert(await page.locator("#securityEventsList").count()===1&&await page.locator("#sessionsList").count()===1,"Pusat keamanan tidak menampilkan bagian sesi dan aktivitas.");
+ console.log("PASS koleksi simpanan, preferensi notifikasi, pusat keamanan dan rekomendasi pengguna.");
  for(const width of [320,360,390,768,1024,1440]){await page.setViewportSize({width,height:844});await page.waitForTimeout(80);const size=await page.evaluate(()=>{const w=document.documentElement.clientWidth;return {viewport:w,content:document.documentElement.scrollWidth,offenders:[...document.querySelectorAll("body *")].map(el=>({tag:el.tagName,id:el.id,className:typeof el.className==="string"?el.className:"",left:Math.round(el.getBoundingClientRect().left),right:Math.round(el.getBoundingClientRect().right),width:Math.round(el.getBoundingClientRect().width)})).filter(x=>x.right>w+1||x.left< -1).slice(0,20)}});assert(size.content<=size.viewport+1,"Horizontal overflow at "+width+"px: "+JSON.stringify(size))}
  console.log("PASS responsif 320, 360, 390, 768, 1024, 1440px.");
  assert(errors.length===0,"Browser errors: "+errors.join(" | "));console.log("PASS tanpa browser error.");
