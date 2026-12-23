@@ -217,13 +217,13 @@ form.elements.full_name.addEventListener("input", (event) => {
   if (!savedAvatar && !previewUrl) setAvatarImage(null);
 });
 
-fileInput.addEventListener("change", async () => {
-  const file = fileInput.files?.[0];
+async function handleAvatarFile(input) {
+  const file = input.files?.[0];
   if (!file) return;
 
   if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
     showMessage("Pilih foto berformat JPG, PNG, atau WebP.");
-    fileInput.value = "";
+    input.value = "";
     return;
   }
   if (file.size > 5 * 1024 * 1024) {
@@ -270,7 +270,10 @@ fileInput.addEventListener("change", async () => {
   } finally {
     fileInput.value = "";
   }
-});
+}
+fileInput.addEventListener("change",()=>handleAvatarFile(fileInput));
+$("#avatarCameraFile")?.addEventListener("change",()=>handleAvatarFile($("#avatarCameraFile")));
+$("#takeAvatarPhoto")?.addEventListener("click",()=>$("#avatarCameraFile")?.click());
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
