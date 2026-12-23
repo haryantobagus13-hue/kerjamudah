@@ -376,12 +376,19 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
     const blockedPeer=c[0].user_low_id===user.sub?c[0].user_high_id:c[0].user_low_id;
     if(await isBlocked(user.sub,blockedPeer))return fail("Percakapan tidak tersedia karena ada pemblokiran.",403);
     if(req.method==="GET"){
-      await sql`UPDATE direct_messages SET read_at=now() WHERE conversation_id=${c[0].id} AND sender_id<>${user.sub} AND read_at IS NULL`;
+      const sinceRaw=String(url.searchParams.get("since")||"");
+      const sinceDate=sinceRaw&&Number.isFinite(Date.parse(sinceRaw))?new Date(sinceRaw).toISOString():null;
+      if(sinceDate){
+        await sql`UPDATE direct_messages SET read_at=now() WHERE conversation_id=${c[0].id} AND sender_id<>${user.sub} AND read_at IS NULL AND created_at>${sinceDate}::timestamptz`;
+      }else{
+        await sql`UPDATE direct_messages SET read_at=now() WHERE conversation_id=${c[0].id} AND sender_id<>${user.sub} AND read_at IS NULL`;
+      }
       const rows=await sql`SELECT * FROM (
         SELECT m.id,m.sender_id,m.body,m.message_type,m.media_mime_type,m.media_file_name,m.location_latitude,m.location_longitude,m.created_at,m.read_at,u.full_name AS sender_name
           ,m.media_key,m.reply_to_message_id,parent.body AS reply_to_body
         FROM direct_messages m JOIN users u ON u.id=m.sender_id LEFT JOIN direct_messages parent ON parent.id=m.reply_to_message_id
-        WHERE m.conversation_id=${c[0].id} ORDER BY m.created_at DESC LIMIT 100
+        WHERE m.conversation_id=${c[0].id} AND (${sinceDate}::timestamptz IS NULL OR m.created_at>${sinceDate}::timestamptz)
+        ORDER BY m.created_at DESC LIMIT ${sinceDate?50:100}
       ) recent_messages ORDER BY created_at ASC`;
       return json({ok:true,data:await Promise.all(rows.map(async m=>({...m,media_url:m.media_key?await storageReadUrl(env,m.media_key):null,media_key:undefined})))});
     }
