@@ -38,7 +38,9 @@ await page.route(apiBase+"/**",async route=>{
  if(path==="/api/users/search-history"&&method==="DELETE")return route.fulfill(json({cleared:true}));
  if(path==="/api/users/"+ownerId+"/conversation"&&method==="POST")return route.fulfill(json({id:conversationId},201));
  if(path==="/api/profile"&&method==="GET")return route.fulfill(json({...me,email:"qa@example.test",phone:null,bio:"Profil QA",city:"Jakarta",province:"DKI Jakarta",education_level:"",education_detail:"",skills:["Komunikasi"],experience_summary:"",avatar_url:null,preferred_language:"id",public_city:false,public_bio:false,public_skills:false,public_experience:false,public_education:false,public_posts:false,followers_count:4,following_count:2}));
- if(path==="/api/profile/posts"&&method==="GET")return route.fulfill(json([]));
+ if(path==="/api/profile/posts"&&method==="GET")return route.fulfill(json([{id:"66666666-6666-4666-8666-666666666666",post_type:"info",category:null,city:null,body:"Postingan milik QA",status:"published",created_at:new Date().toISOString()}]));
+ if(path==="/api/feed/posts/66666666-6666-4666-8666-666666666666"&&method==="PATCH")return route.fulfill(json({id:"66666666-6666-4666-8666-666666666666",body:"Isi postingan diperbarui"}));
+ if(path==="/api/feed/posts/66666666-6666-4666-8666-666666666666"&&method==="DELETE")return route.fulfill(json({removed:true}));
  if(path==="/api/orders"&&method==="GET")return route.fulfill(json([]));
  if(path==="/api/notifications"&&method==="GET")return route.fulfill(json([]));
  if(path==="/api/me"&&method==="GET")return route.fulfill(json(me));
@@ -49,6 +51,8 @@ try{
  assert(response&&response.ok(),"Preview Beranda tidak dapat dibuka.");
  await page.locator("#feedList .post-card").first().waitFor({state:"visible",timeout:20000});
  assert(await page.locator("#feedList .post-card").count()===4,"Feed tidak menampilkan empat jenis postingan.");
+ await page.locator("#feedList [data-follow-owner]").first().click();
+ assert(calls.some(x=>x.path==="/api/users/"+ownerId+"/follow"&&x.method==="POST"),"Follow dari feed tidak terpanggil.");
  const nav=await page.locator(".bottom-nav").innerText();assert(["Beranda","Jelajahi","Pesan","Profil"].every(x=>nav.includes(x)),"Navigasi utama tidak sesuai.");
  for(const item of [{v:"job",n:1},{v:"service",n:1},{v:"skill",n:1},{v:"",n:4}]){await page.locator('[data-feed-filter="'+item.v+'"]').click();await page.waitForFunction(n=>document.querySelectorAll("#feedList .post-card").length===n,item.n)}
  console.log("PASS feed: Semua, Lowongan, Jasa, Keahlian dan empat jenis postingan.");
@@ -85,7 +89,12 @@ try{
  await page.locator("#profileSocialStats").waitFor({state:"visible"});
  assert(await page.locator("#cvFile").count()===0,"Fitur unggah CV khusus masih tampil di Profil.");
  assert(await page.locator("#profileFollowersCount").innerText()==="4","Jumlah pengikut di profil sendiri salah.");
- console.log("PASS profil sendiri menampilkan jaringan dan tanpa unggah CV khusus.");
+ page.on("dialog",async dialog=>{if(dialog.type()==="prompt")await dialog.accept("Isi postingan diperbarui");else await dialog.accept()});
+ await page.locator("[data-edit-post]").click();
+ assert(calls.some(x=>x.path==="/api/feed/posts/66666666-6666-4666-8666-666666666666"&&x.method==="PATCH"),"Edit postingan sendiri tidak terpanggil.");
+ await page.locator("[data-delete-post]").click();
+ assert(calls.some(x=>x.path==="/api/feed/posts/66666666-6666-4666-8666-666666666666"&&x.method==="DELETE"),"Hapus postingan sendiri tidak terpanggil.");
+ console.log("PASS profil sendiri menampilkan jaringan, tanpa unggah CV khusus, serta edit/hapus postingan.");
  for(const width of [320,360,390,768,1024,1440]){await page.setViewportSize({width,height:844});await page.waitForTimeout(80);const size=await page.evaluate(()=>({viewport:document.documentElement.clientWidth,content:document.documentElement.scrollWidth}));assert(size.content<=size.viewport+1,"Horizontal overflow at "+width+"px: "+JSON.stringify(size))}
  console.log("PASS responsif 320, 360, 390, 768, 1024, 1440px.");
  assert(errors.length===0,"Browser errors: "+errors.join(" | "));console.log("PASS tanpa browser error.");
