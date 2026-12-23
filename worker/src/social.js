@@ -310,8 +310,8 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
     const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
     const c=await sql`SELECT id,user_low_id,user_high_id FROM direct_conversations WHERE id=${messages[1]} AND (user_low_id=${user.sub} OR user_high_id=${user.sub}) LIMIT 1`;
     if(!c.length)return fail("Percakapan tidak ditemukan.",404);
-    const other=c[0].user_low_id===user.sub?c[0].user_high_id:c[0].user_low_id;
-    if(await isBlocked(user.sub,other))return fail("Percakapan tidak tersedia karena ada pemblokiran.",403);
+    const blockedPeer=c[0].user_low_id===user.sub?c[0].user_high_id:c[0].user_low_id;
+    if(await isBlocked(user.sub,blockedPeer))return fail("Percakapan tidak tersedia karena ada pemblokiran.",403);
     if(req.method==="GET"){
       await sql`UPDATE direct_messages SET read_at=now() WHERE conversation_id=${c[0].id} AND sender_id<>${user.sub} AND read_at IS NULL`;
       const rows=await sql`SELECT m.id,m.sender_id,m.body,m.message_type,m.media_mime_type,m.media_file_name,m.location_latitude,m.location_longitude,m.created_at,m.read_at,u.full_name AS sender_name
