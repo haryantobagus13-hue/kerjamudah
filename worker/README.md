@@ -81,6 +81,20 @@ Belum boleh dianggap lulus:
 
 Jalankan deployment TEST hanya melalui workflow manual setelah memastikan branch yang dipilih benar. Jangan melakukan deployment produksi tanpa persetujuan eksplisit dan checklist rilis yang telah diverifikasi.
 
+## API tambahan pada paket social enhancement
+
+- `GET/POST/PATCH/DELETE /api/saved-collections` dan `POST /api/saved-posts/collection` untuk koleksi simpanan per pengguna.
+- `GET/PUT /api/notification-preferences` untuk preferensi notifikasi; pengiriman suka, komentar, pesan, pertemanan, dan status sistem memeriksa preferensi terkait.
+- `GET /api/account/sessions`, `DELETE /api/account/sessions/:id`, dan `POST /api/account/sessions/revoke-others` untuk mengelola sesi perangkat.
+- `GET /api/account/security-events` untuk riwayat masuk dan pencabutan sesi tanpa menyimpan IP mentah.
+- `GET /api/conversations/:id/search`, `POST/DELETE /api/conversations/:id/messages/:messageId/pin`, dan `GET /api/conversations/:id/pinned` untuk pencarian/pesan penting.
+- `reply_to_message_id` pada `POST /api/conversations/:id/messages` untuk membalas pesan di percakapan yang sama.
+- `POST /api/posts/:id/view` dan `GET /api/posts/:id/analytics` untuk tayangan unik harian, suka, dan komentar milik postingan sendiri.
+- `GET /api/recommendations` untuk saran pengguna berdasarkan keterampilan/kota publik dan koneksi bersama.
+- `POST /api/admin/posts/:id/hide`, `POST /api/admin/users/:id/warn`, dan `GET /api/account/warnings` untuk moderasi dan riwayat peringatan.
+
+Semua endpoint tambahan dijalankan melalui autentikasi yang sama. Endpoint admin memeriksa role dari database. Migrasi `20261223_enhancement_suite.sql` dan `20261223_security_events.sql` hanya untuk branch TEST.
+
 ## Belum siap menerima transaksi sungguhan
 
 Payment gateway, split settlement, webhook terverifikasi, refund, payout, verifikasi kontak, pemulihan akun, rate limiting, perlindungan penyalahgunaan, audit log lengkap, serta peninjauan hukum dan privasi harus diselesaikan sebelum peluncuran publik.
