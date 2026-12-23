@@ -45,7 +45,7 @@ await page.route(apiBase+"/**",async route=>{
  if(path==="/api/users/"+ownerId+"/followers"&&method==="GET")return route.fulfill(json([{id:me.id,username:me.username,full_name:me.full_name,avatar_url:null,bio:"QA",is_following:false}]));
  if(path==="/api/users/"+ownerId+"/following"&&method==="GET")return route.fulfill(json([]));
   if(path==="/api/users/"+ownerId+"/friends"&&method==="GET")return route.fulfill(json([{id:me.id,username:me.username,full_name:me.full_name,avatar_url:null,bio:"QA",is_following:false}]));
- if(path==="/api/users/search"&&method==="GET")return route.fulfill(json([{id:ownerId,username:"pemilik-lowongan",full_name:"Pemilik Lowongan",avatar_url:null,bio:"Membuka peluang kerja",skills:["Administrasi"],is_following:false,friend_status:"none",friend_count:8}]));
+ if(path==="/api/users/search"&&method==="GET")return route.fulfill(json([{id:ownerId,username:"pemilik-lowongan",full_name:"Pemilik Lowongan",avatar_url:null,bio:"Membuka peluang kerja",skills:["Administrasi"],is_following:false,is_verified:true,friend_status:"none",friend_count:8}]));
  if(path==="/api/users/search-history"&&method==="GET")return route.fulfill(json([]));
  if(path==="/api/users/search-history"&&method==="DELETE")return route.fulfill(json({cleared:true}));
  if(path==="/api/users/"+ownerId+"/conversation"&&method==="POST")return route.fulfill(json({id:conversationId},201));
@@ -95,7 +95,10 @@ try{
  assert(calls.some(x=>x.path==="/api/users/"+ownerId+"/friend-request"&&x.method==="POST"),"Tambah Teman dari profil publik tidak terpanggil.");
  assert(await page.locator("#blockUser").count()===1&&await page.locator("#reportUser").count()===1,"Aksi blokir/laporkan tidak tampil pada profil publik.");
  await page.locator("#reportUser").click();
- await page.waitForTimeout(120);
+ await page.locator("#reportForm select[name=reason]").selectOption("spam");
+ await page.locator("#reportForm textarea[name=details]").fill("Uji laporan otomatis.");
+ await page.locator("#reportForm [type=submit]").click();
+ await page.locator("#reportStatus").getByText("Laporan berhasil dikirim untuk ditinjau admin.").waitFor({state:"visible"});
  assert(calls.some(x=>x.path==="/api/users/"+ownerId+"/report"&&x.method==="POST"),"Laporan pengguna tidak terpanggil.");
  await page.locator("#blockUser").click();
  assert(calls.some(x=>x.path==="/api/users/"+ownerId+"/block"&&x.method==="POST"),"Blokir pengguna tidak terpanggil.");
