@@ -339,7 +339,7 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
   const mediaUpload=path.match(/^\/api\/conversations\/([0-9a-f-]{36})\/media$/i);
   if(mediaUpload&&req.method==="POST"){
     const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
-    const c=await sql`SELECT id FROM direct_conversations WHERE id=${mediaUpload[1]} AND (user_low_id=${user.sub} OR user_high_id=${user.sub}) LIMIT 1`;
+    const c=await sql`SELECT id,user_low_id,user_high_id FROM direct_conversations WHERE id=${mediaUpload[1]} AND (user_low_id=${user.sub} OR user_high_id=${user.sub}) LIMIT 1`;
     if(!c.length)return fail("Percakapan tidak ditemukan.",404);
     const mediaPeer=c[0].user_low_id===user.sub?c[0].user_high_id:c[0].user_low_id;
     if(await isBlocked(user.sub,mediaPeer))return fail("Lampiran tidak dapat dikirim karena ada pemblokiran.",403);
