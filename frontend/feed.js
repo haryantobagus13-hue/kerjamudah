@@ -7,12 +7,21 @@ async function api(path,options={}){const headers={...(options.body?{"content-ty
 function toast(s){const el=$("feedToast");el.textContent=s;el.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("show"),3000)}
 function requireAuth(){if(!token()){window.KM_SESSION?.requireLogin("Masuk atau daftar untuk menggunakan fitur ini.");return false}return true}
 function timeAgo(value){const d=Math.max(0,Date.now()-new Date(value).getTime())/1000;if(d<60)return "Baru saja";if(d<3600)return Math.floor(d/60)+" menit lalu";if(d<86400)return Math.floor(d/3600)+" jam lalu";return new Date(value).toLocaleDateString("id-ID")}
+async function validateVideoDuration(file){
+ if(!file.type.startsWith("video/"))return;
+ const url=URL.createObjectURL(file),video=document.createElement("video");
+ try{
+  await new Promise((resolve,reject)=>{video.preload="metadata";video.onloadedmetadata=resolve;video.onerror=()=>reject(new Error("Durasi video tidak dapat dibaca."));video.src=url;});
+  if(!Number.isFinite(video.duration)||video.duration>300)throw new Error("Durasi video maksimal 5 menit.");
+ }finally{URL.revokeObjectURL(url);video.removeAttribute("src");video.load();}
+}
 async function uploadPostMedia(file){
  if(!file)return null;
  const image=file.type.startsWith("image/");
  const max=(image?15:500)*1024*1024;
  if(file.size>max)throw new Error(image?"Foto maksimal 15 MB.":"Video maksimal 500 MB.");
  if(!image&&file.size===0)throw new Error("File video kosong.");
+ await validateVideoDuration(file);
  const session=await api("/api/feed/media/multipart",{method:"POST",body:JSON.stringify({media_type:file.type,size:file.size})});
  const chunkSize=session.part_size||10*1024*1024,total=Math.ceil(file.size/chunkSize),parts=[];
  const status=$("createStatus");
