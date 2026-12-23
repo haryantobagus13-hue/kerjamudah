@@ -176,8 +176,9 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     const owner=await sql`SELECT owner_id FROM feed_posts WHERE id=${postCommentsMatch[1]} AND status='published' LIMIT 1`;
     if(!owner.length)return fail("Postingan tidak ditemukan.",404);
     if(viewer&&owner[0].owner_id!==viewer.sub&&await isBlocked(viewer.sub,owner[0].owner_id))return fail("Postingan tidak tersedia.",404);
-    const rows=await sql`SELECT c.id,c.body,c.created_at,u.full_name FROM feed_post_comments c JOIN users u ON u.id=c.user_id WHERE c.post_id=${postCommentsMatch[1]} ORDER BY c.created_at ASC LIMIT 100`;
-    return json({ok:true,data:rows});
+    const rows=await sql`SELECT c.id,c.user_id,c.body,c.created_at,u.full_name,up.avatar_url FROM feed_post_comments c JOIN users u ON u.id=c.user_id LEFT JOIN user_profiles up ON up.user_id=u.id WHERE c.post_id=${postCommentsMatch[1]} ORDER BY c.created_at ASC LIMIT 100`;
+    const data=await Promise.all(rows.map(async row=>({...row,avatar_url:await avatarReadUrl(env,row.avatar_url)})));
+    return json({ok:true,data});
   }
   if(postCommentsMatch && req.method==="POST"){
     const user=await me(); if(!user)return fail("Silakan masuk terlebih dahulu.",401);
