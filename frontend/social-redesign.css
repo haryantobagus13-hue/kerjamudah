@@ -434,3 +434,28 @@ body.social-page:has(.messenger-layout){background:#f5f3f9!important}
 .messenger-layout .room-profile-link:hover{text-decoration:none!important}
 .messenger-layout .back-to-chats{display:none!important;width:34px!important;height:34px!important;align-items:center!important;justify-content:center!important;border:0!important;border-radius:50%!important;background:#f1edfa!important;color:#6842c7!important;font-size:27px!important;line-height:1!important}
 @media(max-width:760px){.messenger-layout .back-to-chats{display:inline-flex!important}}
+
+/* Messenger layout: scroll only the message history; keep composer fixed and prominent */
+.messenger-layout .conversation-room{display:flex!important;flex-direction:column!important;min-height:0!important;overflow:hidden!important}
+.messenger-layout #room:not([hidden]){display:flex!important;flex:1 1 auto!important;flex-direction:column!important;min-height:0!important;height:100%!important;overflow:hidden!important}
+.messenger-layout #roomEmpty[hidden]{display:none!important}
+.messenger-layout #room .room-heading{flex:0 0 auto!important}
+.messenger-layout #room .chat-search-tools{flex:0 0 auto!important}
+.messenger-layout #room .message-list{display:flex!important;flex:1 1 0!important;min-height:0!important;height:auto!important;max-height:none!important;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch!important;touch-action:pan-y!important}
+.messenger-layout #room .room-compose{position:relative!important;z-index:3!important;flex:0 0 auto!important;margin:0!important;padding:14px 16px calc(12px + env(safe-area-inset-bottom))!important;background:#fff!important;border-top:1px solid #e9e4f0!important;box-shadow:0 -5px 16px rgba(35,24,55,.045)!important}
+.messenger-layout #messageText{min-height:76px!important;height:76px!important;max-height:150px!important;width:100%!important;padding:17px 18px!important;border:2px solid #b9a5e5!important;border-radius:20px!important;background:#faf8ff!important;color:#29223b!important;font-size:16px!important;font-weight:500!important;line-height:1.5!important;box-shadow:0 0 0 3px rgba(104,66,199,.055)!important}
+.messenger-layout #messageText::placeholder{color:#777083!important;opacity:1!important;font-size:16px!important}
+.messenger-layout #messageText:focus{border-color:#6842c7!important;background:#fff!important;box-shadow:0 0 0 4px rgba(104,66,199,.12)!important}
+.messenger-layout .compose-tools{margin-top:10px!important}
+.messenger-layout .compose-tools .send-button{width:52px!important;height:46px!important;min-width:52px!important;font-size:23px!important}
+@media(max-width:760px){
+ body.social-page:has(.messenger-layout){overflow:hidden!important}
+ .messenger-wrap{height:calc(100dvh - 136px)!important;min-height:0!important}
+ .messenger-layout{height:100%!important;min-height:0!important;overflow:hidden!important}
+ .messenger-layout .conversation-room{height:100%!important;min-height:0!important}
+ .messenger-layout #room:not([hidden]){height:100%!important;min-height:0!important}
+ .messenger-layout #room .message-list{min-height:0!important;max-height:none!important}
+ .messenger-layout #room .room-compose{padding:11px 11px calc(9px + env(safe-area-inset-bottom))!important}
+ .messenger-layout #messageText{height:78px!important;min-height:78px!important;font-size:16px!important;border-radius:18px!important}
+ .messenger-layout .compose-tools .send-button{width:50px!important;height:44px!important;min-width:50px!important}
+}
