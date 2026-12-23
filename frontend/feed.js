@@ -65,8 +65,7 @@ async function createMediaThumbnail(file){
   }else{
    const url=URL.createObjectURL(file),video=document.createElement("video");
    cleanup=()=>{URL.revokeObjectURL(url);video.pause();video.removeAttribute("src");video.load();};
-   video.muted=true;video.defaultMuted=true;video.playsInline=true;video.setAttribute("playsinline","");
-   video.preload="auto";
+   video.muted=true;video.defaultMuted=true;video.playsInline=true;video.setAttribute("playsinline","");video.preload="auto";
    const waitFor=(event)=>new Promise((resolve,reject)=>{
     const timer=setTimeout(()=>{off();reject(new Error("Video frame timeout"));},10000);
     const off=()=>{clearTimeout(timer);video.removeEventListener(event,done);video.removeEventListener("error",fail);};
@@ -75,8 +74,10 @@ async function createMediaThumbnail(file){
    });
    const metadata=waitFor("loadedmetadata");video.src=url;video.load();await metadata;
    if(!Number.isFinite(video.duration)||video.duration<=0)throw new Error("Invalid video duration");
-   const frameReady=waitFor("loadeddata");video.currentTime=Math.min(0.12,Math.max(0.01,video.duration*0.01));await frameReady;
-   if(video.readyState<2)await waitFor("canplay");
+   if(video.readyState<2)await waitFor("loadeddata");
+   const target=Math.min(0.12,Math.max(0.01,video.duration*0.01));
+   const seeked=waitFor("seeked");video.currentTime=target;await seeked;
+   if(video.readyState<2)await waitFor("loadeddata");
    if(typeof video.requestVideoFrameCallback==="function"){
     await new Promise(resolve=>{let settled=false;const finish=()=>{if(!settled){settled=true;clearTimeout(timer);resolve();}};const timer=setTimeout(finish,1500);video.requestVideoFrameCallback(finish);});
    }else await new Promise(resolve=>setTimeout(resolve,180));
