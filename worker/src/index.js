@@ -25,6 +25,14 @@ async function storageSignPart(env,key,uploadId,partNumber){
  const signed=await storage(env).sign(new Request(url.toString(),{method:"PUT"}),{aws:{signQuery:true,expires:3600}});
  return signed.url.toString();
 }
+async function storageListParts(env,key,uploadId){
+ const url=new URL(storageObjectUrl(env,key));url.searchParams.set("uploadId",uploadId);
+ const response=await storage(env).fetch(url.toString(),{method:"GET"});
+ if(!response.ok)throw new Error("STORAGE_MULTIPART_LIST_FAILED_"+response.status);
+ const xml=await response.text(),parts=[];const re=/<Part>[\\s\\S]*?<PartNumber>(\\d+)<\\/PartNumber>[\\s\\S]*?<ETag>([^<]+)<\\/ETag>[\\s\\S]*?<\\/Part>/g;
+ for(const match of xml.matchAll(re))parts.push({part_number:Number(match[1]),etag:match[2].replace(/&quot;/g,'"').replace(/&amp;/g,'&')});
+ return parts;
+}
 async function storageCompleteMultipart(env,key,uploadId,parts){
  const url=new URL(storageObjectUrl(env,key));url.searchParams.set("uploadId",uploadId);
  const xml="<CompleteMultipartUpload>"+parts.map(p=>"<Part><PartNumber>"+p.part_number+"</PartNumber><ETag>"+String(p.etag).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")+"</ETag></Part>").join("")+"</CompleteMultipartUpload>";
@@ -105,7 +113,7 @@ async function handle(req,env){
  if(advancedResponse)return advancedResponse;
  const socialResponse=await handleSocialRoutes({req,env,url,path,sql,auth,json,fail,readJson,avatarReadUrl,storageReadUrl,storagePut,readLimitedBody,imageExtension});
  if(socialResponse)return socialResponse;
- const feedResponse=await handleFeedRoutes({req,env,url,path,sql,auth,json,fail,readJson,avatarReadUrl,storagePut,storageDelete,storageCreateMultipart,storageSignPart,storageCompleteMultipart,storageAbortMultipart,readLimitedBody,imageExtension});
+ const feedResponse=await handleFeedRoutes({req,env,url,path,sql,auth,json,fail,readJson,avatarReadUrl,storagePut,storageDelete,storageCreateMultipart,storageSignPart,storageListParts,storageCompleteMultipart,storageAbortMultipart,readLimitedBody,imageExtension});
  if(feedResponse)return feedResponse;
  if(path==="/api/health"&&req.method==="GET"){await sql`SELECT 1 AS database_ok`;return json({ok:true,app:"KerjaMudah API",database:"connected",environment:env.APP_ENV||"unknown"});}
  if(path==="/api/auth/register"&&req.method==="POST"){
