@@ -1,6 +1,6 @@
 // Additive Beranda feed, media, social-action and direct-message API routes.
 async function notificationEnabled(sql,userId,key){let rows;if(key==="likes")rows=await sql`SELECT likes AS enabled FROM user_notification_preferences WHERE user_id=${userId} LIMIT 1`;else if(key==="comments")rows=await sql`SELECT comments AS enabled FROM user_notification_preferences WHERE user_id=${userId} LIMIT 1`;else return true;return rows.length?rows[0].enabled!==false:true;}
-export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,readJson,avatarReadUrl,storagePut,storageDelete,storageCreateMultipart,storageSignPart,storageCompleteMultipart,storageAbortMultipart,readLimitedBody,imageExtension}) {
+export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,readJson,avatarReadUrl,storagePut,storageDelete,storageCreateMultipart,storageSignPart,storageListParts,storageCompleteMultipart,storageAbortMultipart,readLimitedBody,imageExtension}) {
   const me = async () => { try { return await auth(req,env); } catch { return null; } };
   const isBlocked=async(a,b)=>{const rows=await sql`SELECT 1 FROM user_blocks WHERE (blocker_id=${a} AND blocked_id=${b}) OR (blocker_id=${b} AND blocked_id=${a}) LIMIT 1`;return rows.length>0;};
   if (path === "/api/feed" && req.method === "GET") {
@@ -56,6 +56,13 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     const key=parentKey?parentKey+".thumb.jpg":"feed-media/"+user.sub+"/"+crypto.randomUUID()+"."+ext;
     const uploadId=await storageCreateMultipart(env,key,type);
     return json({ok:true,data:{media_key:key,upload_id:uploadId,part_size:10*1024*1024,media_type:image?"image":"video"}},201);
+  }
+  if(path==="/api/feed/media/list-parts"&&req.method==="POST"){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    let b;try{b=await readJson(req)}catch{return fail("Data daftar bagian tidak valid.");}
+    const key=String(b.media_key||""),uploadId=String(b.upload_id||"");
+    if(!key.startsWith("feed-media/"+user.sub+"/")||key.includes("..")||!uploadId||uploadId.length>1024)return fail("Data unggahan tidak valid.",403);
+    return json({ok:true,data:await storageListParts(env,key,uploadId)});
   }
   if(path==="/api/feed/media/sign-part"&&req.method==="POST"){
     const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
