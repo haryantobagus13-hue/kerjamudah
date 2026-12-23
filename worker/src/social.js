@@ -1,5 +1,5 @@
 // User discovery, public profiles and rich direct messaging.
-async function notificationEnabled(sql,userId,key){let rows;if(key==="messages")rows=await sql`SELECT messages AS enabled FROM user_notification_preferences WHERE user_id=${userId} LIMIT 1`;else if(key==="friend_requests")rows=await sql`SELECT friend_requests AS enabled FROM user_notification_preferences WHERE user_id=${userId} LIMIT 1`;else if(key==="system_updates")rows=await sql`SELECT system_updates AS enabled FROM user_notification_preferences WHERE user_id=${userId} LIMIT 1`;else return true;return rows.length?rows[0].enabled!==false:true;}
+async function notificationEnabled(sql,userId,key){let rows;if(key==="messages")rows=await sql`SELECT messages AS enabled FROM user_notification_preferences WHERE user_id=${userId} LIMIT 1`;else if(key==="friend_requests")rows=await sql`SELECT friend_requests AS enabled FROM user_notification_preferences WHERE user_id=${userId} LIMIT 1`;else if(key==="system_updates")rows=await sql`SELECT system_updates AS enabled FROM user_notification_preferences WHERE user_id=${userId} LIMIT 1`;else if(key==="follows")rows=await sql`SELECT follows AS enabled FROM user_notification_preferences WHERE user_id=${userId} LIMIT 1`;else return true;return rows.length?rows[0].enabled!==false:true;}
 
 // All routes are authenticated where personal data or conversations are involved.
 export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,readJson,avatarReadUrl,storageReadUrl,storagePut,readLimitedBody,imageExtension}) {
@@ -145,7 +145,7 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
     const exists=await sql`SELECT id FROM users WHERE id=${target} AND is_active=true LIMIT 1`;
     if(!exists.length)return fail("Pengguna tidak ditemukan.",404);
     if(await isBlocked(user.sub,target))return fail("Aksi tidak tersedia karena ada pemblokiran antara kedua akun.",403);
-    if(req.method==="POST")await sql`INSERT INTO user_follows(follower_id,followed_id) VALUES(${user.sub},${target}) ON CONFLICT DO NOTHING`;
+    if(req.method==="POST"){const inserted=await sql`INSERT INTO user_follows(follower_id,followed_id) VALUES(${user.sub},${target}) ON CONFLICT DO NOTHING RETURNING follower_id`;if(inserted.length&&await notificationEnabled(sql,target,"follows")){const actor=await sql`SELECT full_name FROM users WHERE id=${user.sub} LIMIT 1`;const notificationType="follow",referenceType="user";await sql`INSERT INTO notifications(user_id,type,title,body,reference_type,reference_id) VALUES(${target},${notificationType},"Pengikut baru",${(actor[0]?.full_name||"Seseorang")+" mulai mengikutimu."},${referenceType},${user.sub})`;}}
     else await sql`DELETE FROM user_follows WHERE follower_id=${user.sub} AND followed_id=${target}`;
     const counts=await sql`SELECT (SELECT COUNT(*)::int FROM user_follows WHERE followed_id=${target}) AS followers_count,(SELECT COUNT(*)::int FROM user_follows WHERE follower_id=${target}) AS following_count,EXISTS(SELECT 1 FROM user_follows WHERE follower_id=${user.sub} AND followed_id=${target}) AS is_following`;
     return json({ok:true,data:counts[0]});
