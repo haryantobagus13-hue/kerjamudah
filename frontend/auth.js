@@ -95,11 +95,21 @@ form?.addEventListener("submit",async event=>{
   try{
    if(statusEl)statusEl.textContent="Memeriksa email dan kata sandi...";
    let result;
+   let firebaseLoginError=null;
    try{
     await firebase("accounts:signInWithPassword",{email,password,returnSecureToken:true});
-    result=await backend("login",{email,password});
-   }catch(firebaseOrBackendError){
-    if(firebaseOrBackendError.status)throw firebaseOrBackendError;
+   }catch(error){
+    firebaseLoginError=error;
+   }
+   if(firebaseLoginError){
+    try{
+     result=await backend("login",{email,password});
+    }catch(backendError){
+     // Preserve Firebase's specific error so the user sees whether the
+     // email is unregistered or the password is incorrect.
+     throw firebaseLoginError;
+    }
+   }else{
     result=await backend("login",{email,password});
    }
    saveSession(result);
