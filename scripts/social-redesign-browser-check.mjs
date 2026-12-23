@@ -79,7 +79,8 @@ try{
  console.log("PASS profil publik menampilkan jaringan dan aksi mengikuti.");
  await page.goto(base+"/connections.html?id="+ownerId+"&type=followers",{waitUntil:"domcontentloaded"});
  await page.locator("#connectionsList .user-card").waitFor({state:"visible"});
- console.log("PASS daftar pengikut dapat dibuka.");
+ assert((await page.locator("#backProfile").getAttribute("href")).includes(ownerId),"Tautan kembali kehilangan konteks profil.");
+ console.log("PASS daftar pengikut dan tautan kembali ke profil.");
  await page.goto(base+"/chat.html",{waitUntil:"domcontentloaded"});
  await page.locator("[data-open-chat]").first().click();
  await page.locator("#roomProfileLink").waitFor({state:"visible"});
