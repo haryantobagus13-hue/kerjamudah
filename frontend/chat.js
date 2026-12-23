@@ -17,7 +17,7 @@ let pendingAttachment = null;
 let pendingLocation = null;
 let sendingMessage = false;
 let refreshCycle = 0;
-let conversationSearchTimer = null;
+
 let messagesLoading = false;
 
 window.addEventListener("offline", () => {
@@ -164,7 +164,7 @@ async function openConversation(id) {
   document.querySelector(".messenger-layout")?.classList.add("chat-open");
   $("roomEmpty").hidden = true;
   $("room").hidden = false;
-  const rows = await loadConversations($("conversationSearch").value.trim());
+  const rows = await loadConversations();
   const participant = rows.find(conversation => String(conversation.id) === String(id));
   if (participant) setRoomParticipant(participant);
   else {
@@ -179,7 +179,7 @@ async function openConversation(id) {
     if (!document.hidden && active === id) {
       await loadMessages(true);
       refreshCycle += 1;
-      if (refreshCycle % 3 === 0) await loadConversations($("conversationSearch").value.trim());
+      if (refreshCycle % 3 === 0) await loadConversations();
     }
   }, 20000);
 }
@@ -203,7 +203,7 @@ async function sendPendingTextMessage() {
       replyToMessage = null;
       $("messageStatus").textContent = "";
       await loadMessages();
-      await loadConversations($("conversationSearch").value.trim());
+      await loadConversations();
     }
   } catch (error) {
     $("messageStatus").textContent = error.message + " Pesan disimpan sementara; tekan Coba kirim lagi.";
@@ -257,7 +257,7 @@ async function sendChatAttachment(input){
     const upload=uploadPayload.data;
     await api("/api/conversations/"+encodeURIComponent(pending.conversationId)+"/messages",{method:"POST",body:JSON.stringify({message_type:upload.media_type,media_key:upload.media_key,media_mime_type:upload.media_mime_type,media_file_name:pending.file.name||"Lampiran",client_message_id:pending.clientMessageId})});
     pendingAttachment=null;
-    if(active===pending.conversationId){$("messageStatus").textContent="Lampiran terkirim.";await loadMessages();await loadConversations($("conversationSearch").value.trim());}
+    if(active===pending.conversationId){$("messageStatus").textContent="Lampiran terkirim.";await loadMessages();await loadConversations();}
     $("retryMessage").hidden=true;
   }catch(error){
     $("messageStatus").textContent=(error.message||"Lampiran belum berhasil dikirim.")+" Lampiran disimpan sementara; tekan Coba kirim lagi.";
@@ -280,7 +280,7 @@ async function sendPendingLocation() {
   try{
     await api("/api/conversations/"+encodeURIComponent(pending.conversationId)+"/messages",{method:"POST",body:JSON.stringify({message_type:"location",location_latitude:pending.latitude,location_longitude:pending.longitude,client_message_id:pending.clientMessageId})});
     if(pendingLocation===pending)pendingLocation=null;
-    if(active===pending.conversationId){$("messageStatus").textContent="Lokasi berhasil dibagikan.";await loadMessages();await loadConversations($("conversationSearch").value.trim());}
+    if(active===pending.conversationId){$("messageStatus").textContent="Lokasi berhasil dibagikan.";await loadMessages();await loadConversations();}
   }catch(error){$("messageStatus").textContent=error.message+" Lokasi siap dikirim ulang; tekan Coba kirim lagi.";$("retryMessage").hidden=false}
   finally{sendingMessage=false}
 }
@@ -309,27 +309,16 @@ $("deleteConversation").onclick = async () => {
       if (refreshTimer) clearInterval(refreshTimer);
       refreshTimer = null;
     }
-    await loadConversations($("conversationSearch").value.trim());
+    await loadConversations();
   } catch (error) {
     $("messageStatus").textContent = error.message;
   }
 };
 
-$("conversationSearchForm").addEventListener("submit", event => {
-  event.preventDefault();
-  loadConversations($("conversationSearch").value.trim());
-});
-$("conversationSearch").addEventListener("input", () => {
-  clearTimeout(conversationSearchTimer);
-  conversationSearchTimer = setTimeout(() => loadConversations($("conversationSearch").value.trim()), 350);
-});
+
 
 
 const newConversationPanel = $("newConversationPanel");
-$("newConversationButton").addEventListener("click", () => {
-  newConversationPanel.hidden = !newConversationPanel.hidden;
-  if (!newConversationPanel.hidden) $("newConversationSearch").focus();
-});
 async function searchPeopleForChat(query) {
   const q = String(query || "").trim();
   if (q.length < 2) {
