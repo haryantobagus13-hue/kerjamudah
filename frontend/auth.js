@@ -49,6 +49,20 @@ function matches(){
  return ok;
 }
 pass?.addEventListener("input",matches);confirm?.addEventListener("input",matches);
+const forgotButton=document.getElementById("forgotPassword");
+forgotButton?.addEventListener("click",async()=>{
+ const email=String(form?.elements.namedItem("email")?.value||"").trim().toLowerCase();
+ if(!email){if(statusEl)statusEl.textContent="Masukkan alamat email terlebih dahulu untuk menerima tautan reset kata sandi.";form?.elements.namedItem("email")?.focus();return;}
+ forgotButton.disabled=true;
+ if(statusEl)statusEl.textContent="Meminta tautan reset kata sandi...";
+ try{
+  await firebase("accounts:sendOobCode",{requestType:"PASSWORD_RESET",email});
+  if(statusEl)statusEl.textContent="Jika email terdaftar, tautan untuk mengatur ulang kata sandi sudah diminta. Periksa Inbox, Spam, dan folder Promosi.";
+ }catch(error){
+  const code=String(error.message||"");
+  if(statusEl)statusEl.textContent=code==="EMAIL_NOT_FOUND"?"Email tersebut belum terdaftar. Periksa kembali atau buat akun baru.":(error.message||"Tautan reset kata sandi belum dapat dikirim.");
+ }finally{forgotButton.disabled=false}
+});
 const resendButton=document.getElementById("resendVerification");
 resendButton?.addEventListener("click",async()=>{
  const email=String(form?.elements.namedItem("email")?.value||"").trim().toLowerCase();
