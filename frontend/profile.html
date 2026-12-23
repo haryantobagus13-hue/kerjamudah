@@ -11,7 +11,7 @@
 <header class="bar"><a class="brand" href="./index.html"><img src="./icon.svg" alt="" style="width:36px;height:36px;border-radius:11px;object-fit:cover">Kerja<span>Mudah</span></a><div style="display:flex;gap:8px;align-items:center"><a class="back" href="./index.html">← Beranda</a><button class="back" type="button" data-session-logout>Keluar</button></div></header>
 <main class="wrap">
   <section class="intro"><p class="eyebrow">AKUN KERJAMUDAH</p><h1>Profil Saya</h1><p>Lengkapi sedikit demi sedikit. Pendidikan dan pengalaman boleh dikosongkan.</p><a id="viewPublicProfile" href="#" hidden>Lihat profil publik</a></section>
-  <section class="profile-social-stats" id="profileSocialStats" aria-label="Jaringan sosial"><a id="profileFriendsLink" href="#"><b id="profileFriendsCount">0</b><span>Teman</span></a><a id="profileFollowersLink" href="#"><b id="profileFollowersCount">0</b><span>Pengikut</span></a><a id="profileFollowingLink" href="#"><b id="profileFollowingCount">0</b><span>Mengikuti</span></a></section><section class="panel friend-request-shortcut"><div><strong>Permintaan pertemanan</strong><p id="friendRequestHint">Kelola permintaan yang masuk dan terkirim.</p></div><a id="friendRequestsLink" href="./friend-requests.html?type=incoming">Lihat permintaan</a></section><section class="panel friend-request-shortcut"><div><strong>Privasi dan keamanan</strong><p>Kelola akun yang kamu blokir.</p></div><a href="./blocked-users.html">Pengguna diblokir</a></section>
+  <section class="profile-social-stats" id="profileSocialStats" aria-label="Jaringan sosial"><a id="profileFriendsLink" href="#"><b id="profileFriendsCount">0</b><span>Teman</span></a><a id="profileFollowersLink" href="#"><b id="profileFollowersCount">0</b><span>Pengikut</span></a><a id="profileFollowingLink" href="#"><b id="profileFollowingCount">0</b><span>Mengikuti</span></a></section><section class="panel friend-request-shortcut"><div><strong>Permintaan pertemanan</strong><p id="friendRequestHint">Kelola permintaan yang masuk dan terkirim.</p></div><a id="friendRequestsLink" href="./friend-requests.html?type=incoming">Lihat permintaan</a></section><section class="panel friend-request-shortcut"><div><strong>Privasi dan keamanan</strong><p>Kelola akun yang kamu blokir.</p></div><a href="./blocked-users.html">Pengguna diblokir</a></section><section class="panel friend-request-shortcut"><div><strong>Postingan tersimpan</strong><p>Lihat kembali postingan yang kamu simpan.</p></div><a href="./saved-posts.html">Buka simpanan</a></section>
   <section class="panel order-panel" id="verificationPanel">
     <p class="eyebrow">KEPERCAYAAN AKUN</p><h2>Verifikasi akun</h2>
     <p>Ajukan pemeriksaan manual agar profilmu dapat menampilkan tanda terverifikasi setelah disetujui admin. Jangan tulis NIK atau nomor dokumen pribadi di kolom catatan.</p>
@@ -27,7 +27,7 @@
   <section class="panel">
     <div class="avatar-row">
       <div class="avatar" id="avatarPreview" aria-label="Pratinjau foto profil">KM</div>
-      <div class="avatar-copy"><h2>Foto profil</h2><p>Gunakan foto diri agar orang lebih mudah mengenalimu.</p><div class="photo-actions"><label class="file-button" for="avatarFile">Pilih foto dari HP atau komputer</label><button class="remove-photo" id="removeAvatar" type="button" hidden>Hapus foto</button></div><input id="avatarFile" type="file" accept="image/jpeg,image/png,image/webp" hidden><small id="photoStatus">Foto akan tersimpan setelah layanan akun aktif.</small></div>
+      <div class="avatar-copy"><h2>Foto profil</h2><p>Gunakan foto diri agar orang lebih mudah mengenalimu.</p><div class="photo-actions"><label class="file-button" for="avatarFile">Pilih foto dari HP atau komputer</label><button class="remove-photo" id="removeAvatar" type="button" hidden>Hapus foto</button></div><input id="avatarFile" type="file" accept="image/jpeg,image/png,image/webp" capture="user" hidden><small id="photoStatus">Foto akan tersimpan setelah layanan akun aktif.</small></div>
     </div>
     <form id="profileForm">
       <div class="grid">
@@ -82,7 +82,21 @@
     <form id="chatForm" class="chat-compose"><textarea id="chatMessage" name="message" required maxlength="2000" rows="2" placeholder="Tulis pesan untuk pelanggan atau penyedia..."></textarea><button type="submit">Kirim pesan</button></form>
     <p id="chatStatus" class="chat-status" role="status" aria-live="polite"></p>
   </section></dialog>
-  <p class="footnote">Jangan masukkan kata sandi atau informasi rahasia ke bagian profil.</p>
+  <section class="panel order-panel" id="accountDataPanel">
+  <p class="eyebrow">KENDALI DATA</p><h2>Data dan pengelolaan akun</h2>
+  <p>Unduh salinan data akun KerjaMudah yang tersedia, termasuk profil, postingan, draf, simpanan, notifikasi, dan riwayat percakapan.</p>
+  <button type="button" class="review-submit" id="exportAccountData">Unduh data saya</button><p id="accountDataStatus" role="status" aria-live="polite"></p>
+  <hr><h3>Ajukan penghapusan akun</h3>
+  <p>Permintaan memiliki masa tunggu 30 hari agar kamu masih dapat membatalkannya. Data tidak langsung dihapus saat permintaan dibuat. Pemrosesan akhir tetap mengikuti kewajiban penyimpanan transaksi dan pemeriksaan keamanan.</p>
+  <form id="deleteAccountForm">
+    <label>Alasan (opsional)<textarea name="reason" rows="2" maxlength="500" placeholder="Boleh dikosongkan"></textarea></label>
+    <label>Kata sandi saat ini untuk konfirmasi<input name="password" type="password" required autocomplete="current-password"></label>
+    <button type="submit" class="review-submit" id="requestAccountDeletion">Ajukan penghapusan akun</button>
+  </form>
+  <p id="deletionRequestStatus" role="status" aria-live="polite">Memeriksa status permintaan...</p>
+  <button type="button" class="remove-photo" id="cancelDeletionRequest" hidden>Batalkan permintaan penghapusan</button>
+</section>
+<p class="footnote">Jangan masukkan kata sandi atau informasi rahasia ke bagian profil.</p>
 </main>
-<link rel="stylesheet" href="./social.css"><nav class="social-nav" aria-label="Navigasi utama"><a href="./index.html"><span>⌂</span>Beranda</a><a href="./explore.html"><span>⌕</span>Jelajahi</a><a href="./chat.html"><span>▤</span>Pesan<i id="chatBadge" class="nav-count" hidden></i></a><a class="active" href="./profile.html"><span>◉</span>Profil</a></nav><script src="./session.js?v=20261222-session-3"></script><script src="./profile.js?v=20261223-social-1"></script>
+<link rel="stylesheet" href="./social.css"><nav class="social-nav" aria-label="Navigasi utama"><a href="./index.html"><span>⌂</span>Beranda</a><a href="./explore.html"><span>⌕</span>Jelajahi</a><a href="./chat.html"><span>▤</span>Pesan<i id="chatBadge" class="nav-count" hidden></i></a><a class="active" href="./profile.html"><span>◉</span>Profil</a></nav><script src="./session.js?v=20261222-session-3"></script><script src="./profile.js?v=20261223-social-2"></script><script src="./network-status.js"></script>
 </body></html>
