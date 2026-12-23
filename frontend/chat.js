@@ -12,6 +12,7 @@ const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
 }[char]));
 let active = null;
+let replyToMessage = null;
 let refreshTimer = null;
 
 async function api(path, options = {}) {
@@ -102,7 +103,7 @@ async function loadMessages(quiet = false) {
         content = esc(message.body);
       }
       return '<div class="message-bubble ' + (message.sender_id === getUserId() ? "mine" : "") +
-        '">' + content + '<time>' + esc(fmt(message.created_at)) + '</time><button type="button" data-pin-message="' + esc(message.id) + '">☆ Penting</button></div>';
+        '">' + (message.reply_to_body?'<small class="reply-preview">Balasan untuk: '+esc(message.reply_to_body)+'</small>':"") + content + '<time>' + esc(fmt(message.created_at)) + '</time>' + (message.sender_id===getUserId()?'<small class="message-read-status">'+(message.read_at?"✓ Dibaca":"✓ Terkirim")+'</small>':"") + '<button type="button" data-reply-message="' + esc(message.id) + '">Balas</button><button type="button" data-pin-message="' + esc(message.id) + '">☆ Penting</button></div>';
     }).join("") || '<div class="social-empty">Belum ada pesan. Mulai percakapan sekarang.</div>';
     if (!quiet) $("messageList").scrollTop = $("messageList").scrollHeight;
   } catch (error) {
@@ -159,10 +160,11 @@ $("messageForm").addEventListener("submit", async event => {
     $("messageStatus").textContent = "Mengirim...";
     await api("/api/conversations/" + encodeURIComponent(conversationId) + "/messages", {
       method: "POST",
-      body: JSON.stringify({ message_type: "text", body })
+      body: JSON.stringify({ message_type: "text", body, reply_to_message_id: replyToMessage })
     });
     if (active !== conversationId) return;
     input.value = "";
+    replyToMessage = null;
     $("messageStatus").textContent = "";
     await loadMessages();
     await loadConversations($("conversationSearch").value.trim());
@@ -174,6 +176,8 @@ $("messageForm").addEventListener("submit", async event => {
 $("messageSearchForm").addEventListener("submit",event=>{event.preventDefault();searchMessages()});
 $("showPinnedMessages").addEventListener("click",loadPinnedMessages);
 document.addEventListener("click",async event=>{
+  const reply=event.target.closest("[data-reply-message]");
+  if(reply){replyToMessage=reply.dataset.replyMessage;$("messageStatus").textContent="Membalas pesan. Tulis balasan lalu kirim.";$("messageText").focus();return}
   const button=event.target.closest("[data-pin-message]");
   if(!button||!active)return;
   button.disabled=true;
