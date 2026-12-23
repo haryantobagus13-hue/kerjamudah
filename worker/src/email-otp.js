@@ -52,7 +52,8 @@ export async function handleEmailOtpRoutes({req,path,sql,env,createSession,issue
   await sql`UPDATE email_login_otps SET attempts=attempts+1,updated_at=now() WHERE email=${email}`;
   return response({ok:false,message:"Kode OTP salah. Periksa kembali kode yang kamu terima."},400);
  }
- await sql`UPDATE email_login_otps SET code_hash=NULL,consumed_at=now(),updated_at=now() WHERE email=${email} AND code_hash=${candidate}`;
+ const claimed=await sql`UPDATE email_login_otps SET code_hash=NULL,consumed_at=now(),updated_at=now() WHERE email=${email} AND code_hash=${candidate} AND consumed_at IS NULL AND expires_at>now() RETURNING email`;
+ if(!claimed.length)return response({ok:false,message:"Kode OTP sudah digunakan. Minta kode baru jika perlu."},400);
  const found=await sql`SELECT id,email,full_name,role,is_active FROM users WHERE lower(email)=${email} LIMIT 1`;
  let user;
  if(found.length){
