@@ -83,6 +83,7 @@ try{
  await page.goto(base+"/chat.html",{waitUntil:"domcontentloaded"});
  await page.locator("[data-open-chat]").first().click();
  await page.locator("#roomProfileLink").waitFor({state:"visible"});
+ await page.waitForFunction(id=>document.querySelector("#roomProfileLink")?.getAttribute("href")?.includes(id),ownerId);
  assert((await page.locator("#roomProfileLink").getAttribute("href")).includes(ownerId),"Header chat tidak mengarah ke profil lawan bicara.");
  console.log("PASS profil lawan bicara dapat dibuka dari ruang chat.");
  await page.goto(base+"/profile.html",{waitUntil:"domcontentloaded"});
