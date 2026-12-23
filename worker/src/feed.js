@@ -263,7 +263,7 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
     const rows=await sql`DELETE FROM feed_post_drafts WHERE id=${draftId[1]} AND owner_id=${user.sub} RETURNING media_key`;
     if(!rows.length)return fail("Draf tidak ditemukan.",404);
-    if(rows[0].media_key){try{await storageDelete(env,rows[0].media_key)}catch(err){console.error("Draft media cleanup failed",err?.message||"unknown")}}
+    if(rows[0].media_key&&url.searchParams.get("keep_media")!=="1"){try{await storageDelete(env,rows[0].media_key)}catch(err){console.error("Draft media cleanup failed",err?.message||"unknown")}}
     return json({ok:true,data:{deleted:true}});
   }
   return null;
