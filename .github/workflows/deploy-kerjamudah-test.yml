@@ -6,8 +6,12 @@ on:
     branches:
       - feat/profile-ui-foundation
       - feat/beranda-final-rebuild
+      - feat/social-purple-redesign
     paths:
       - "worker/**"
+      - "frontend/**"
+      - "scripts/social-redesign-api-check.mjs"
+      - "scripts/social-redesign-browser-check.mjs"
       - "frontend/app.js"
       - "frontend/feed.js"
       - "frontend/feed.css"
@@ -71,12 +75,16 @@ jobs:
       - name: Smoke-test API and run full marketplace, private upload and access-control E2E checks
         env:
           API_BASE: "https://kerjamudah-api-test.haryantobagus13.workers.dev"
-          PREVIEW_ORIGIN: "https://feat-beranda-final-rebuild.kerjamudah.pages.dev"
+          PREVIEW_ORIGIN: "https://${{ github.ref_name }}.kerjamudah.pages.dev"
           ADMIN_TEST_EMAIL: ${{ secrets.ADMIN_TEST_EMAIL }}
           ADMIN_TEST_PASSWORD: ${{ secrets.ADMIN_TEST_PASSWORD }}
         run: |
-          node scripts/smoke-test.mjs
-          node scripts/e2e-test.mjs
+          if [ "$GITHUB_REF_NAME" = "feat/social-purple-redesign" ]; then
+            node scripts/social-redesign-api-check.mjs
+          else
+            node scripts/smoke-test.mjs
+            node scripts/e2e-test.mjs
+          fi
 
   browser-preview:
     needs: deploy-test-worker
@@ -96,5 +104,10 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Test Beranda preview in a real browser
         env:
-          PREVIEW_URL: "https://feat-beranda-final-rebuild.kerjamudah.pages.dev"
-        run: node scripts/browser-preview-check.mjs
+          PREVIEW_URL: "https://${{ github.ref_name }}.kerjamudah.pages.dev"
+        run: |
+          if [ "$GITHUB_REF_NAME" = "feat/social-purple-redesign" ]; then
+            node scripts/social-redesign-browser-check.mjs
+          else
+            node scripts/browser-preview-check.mjs
+          fi
