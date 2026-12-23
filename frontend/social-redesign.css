@@ -470,3 +470,15 @@ body.social-page:has(.messenger-layout){background:#f5f3f9!important}
 .messenger-layout .new-chat-person .conversation-main b{font-size:13px!important}
 .messenger-layout .new-chat-person>button{flex:0 0 auto!important;border:0!important;border-radius:18px!important;background:#eee9f8!important;color:#6842c7!important;padding:8px 11px!important;font-size:11px!important;font-weight:750!important}
 @media(max-width:760px){.messenger-layout .new-conversation-panel{margin-bottom:10px!important}.messenger-layout #newConversationResults:not(:empty){max-height:190px!important}}
+
+/* Chat inbox filters and notification tray */
+.messenger-layout .conversation-list-heading{position:relative}
+.messenger-layout #chatNotifications{position:relative;width:38px;height:38px;border:0;border-radius:50%;background:#f0eafb;color:#6842c7;font-size:20px}
+.messenger-layout #chatNotificationBadge{position:absolute;right:-2px;top:-3px;min-width:17px;height:17px;padding:0 4px;border-radius:10px;background:#e34c68;color:#fff;font-size:10px;font-style:normal;line-height:17px}
+.chat-notifications-panel{position:relative;z-index:5;max-height:260px;overflow:auto;margin:0 0 10px;border:1px solid #eeeaf4;border-radius:13px;background:#fff;box-shadow:0 8px 24px rgba(40,25,65,.1)}
+.chat-notifications-panel[hidden]{display:none!important}
+.chat-notification-item{display:flex;width:100%;flex-direction:column;gap:4px;padding:11px 13px;border:0;border-bottom:1px solid #f0edf4;background:#fff;text-align:left;color:#302744}
+.chat-notification-item b{font-size:12px}.chat-notification-item small{font-size:11px;color:#898396;line-height:1.4}
+.chat-list-filters{display:flex;gap:7px;margin:0 0 9px}
+.chat-list-filters button{border:0;border-radius:18px;padding:8px 13px;background:#f3f1f7;color:#746d80;font-size:12px;font-weight:700}
+.chat-list-filters button.active{background:#6842c7;color:#fff}
