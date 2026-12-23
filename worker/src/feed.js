@@ -82,10 +82,10 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
   if(path==="/api/feed/media/complete"&&req.method==="POST"){
     const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
     let b;try{b=await readJson(req)}catch{return fail("Data penyelesaian unggahan tidak valid.");}
-    const key=String(b.media_key||""),uploadId=String(b.upload_id||""),parts=Array.isArray(b.parts)?b.parts:[];
-    if(!key.startsWith("feed-media/"+user.sub+"/")||key.includes("..")||!uploadId||parts.length<1||parts.length>50)return fail("Data unggahan tidak valid.",403);
-    const normalized=parts.map(p=>({part_number:Number(p.part_number),etag:String(p.etag||"")})).sort((a,b)=>a.part_number-b.part_number);
-    if(normalized.some((p,i)=>p.part_number!==i+1||!/^"?[0-9a-f-]{16,128}"?$/i.test(p.etag)))return fail("Daftar bagian unggahan tidak lengkap.");
+    const key=String(b.media_key||""),uploadId=String(b.upload_id||"");
+    if(!key.startsWith("feed-media/"+user.sub+"/")||key.includes("..")||!uploadId)return fail("Data unggahan tidak valid.",403);
+    const normalized=(await storageListParts(env,key,uploadId)).sort((a,b)=>a.part_number-b.part_number);
+    if(normalized.length<1||normalized.length>50||normalized.some((p,i)=>p.part_number!==i+1||!p.etag))return fail("Daftar bagian unggahan tidak lengkap.");
     await storageCompleteMultipart(env,key,uploadId,normalized);
     const mediaType=(key.endsWith(".thumb.jpg")||/\.(jpg|png|webp)$/i.test(key))?"image":"video";
     return json({ok:true,data:{media_key:key,media_type:mediaType}},201);
@@ -340,7 +340,7 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
     const rows=await sql`DELETE FROM feed_post_drafts WHERE id=${draftId[1]} AND owner_id=${user.sub} RETURNING media_key`;
     if(!rows.length)return fail("Draf tidak ditemukan.",404);
-    if(rows[0].media_key&&url.searchParams.get("keep_media")!=="1"){const used=await sql`SELECT 1 FROM feed_post_drafts WHERE media_key=${rows[0].media_key} UNION ALL SELECT 1 FROM feed_posts WHERE media_url=${rows[0].media_key} LIMIT 1`;if(!used.length){try{await storageDelete(env,rows[0].media_key)}catch(err){console.error("Draft media cleanup failed",err?.message||"unknown")}}}
+    if(rows[0].media_key&&url.searchParams.get("keep_media")!=="1"){const used=await sql`SELECT 1 FROM feed_post_drafts WHERE media_key=${rows[0].media_key} UNION ALL SELECT 1 FROM feed_posts WHERE media_url=${rows[0].media_key} LIMIT 1`;if(!used.length){try{await storageDelete(env,rows[0].media_key);await storageDelete(env,rows[0].media_key+".thumb.jpg")}catch(err){console.error("Draft media cleanup failed",err?.message||"unknown")}}}
     return json({ok:true,data:{deleted:true}});
   }
   return null;
