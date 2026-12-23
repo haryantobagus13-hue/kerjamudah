@@ -75,12 +75,12 @@ jobs:
       - name: Smoke-test API and run full marketplace, private upload and access-control E2E checks
         env:
           API_BASE: "https://kerjamudah-api-test.haryantobagus13.workers.dev"
-          PREVIEW_ORIGIN: "https://${{ github.ref_name }}.kerjamudah.pages.dev"
           ADMIN_TEST_EMAIL: ${{ secrets.ADMIN_TEST_EMAIL }}
           ADMIN_TEST_PASSWORD: ${{ secrets.ADMIN_TEST_PASSWORD }}
         run: |
           if [ "$GITHUB_REF_NAME" = "feat/social-purple-redesign" ]; then
-            node scripts/social-redesign-api-check.mjs
+            export PREVIEW_ORIGIN="https://feat-social-purple-redesign.kerjamudah.pages.dev"
+            node ../scripts/social-redesign-api-check.mjs
           else
             node scripts/smoke-test.mjs
             node scripts/e2e-test.mjs
@@ -104,10 +104,11 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Test Beranda preview in a real browser
         env:
-          PREVIEW_URL: "https://${{ github.ref_name }}.kerjamudah.pages.dev"
         run: |
           if [ "$GITHUB_REF_NAME" = "feat/social-purple-redesign" ]; then
+            export PREVIEW_URL="https://feat-social-purple-redesign.kerjamudah.pages.dev"
             node scripts/social-redesign-browser-check.mjs
           else
+            export PREVIEW_URL="https://feat-beranda-final-rebuild.kerjamudah.pages.dev"
             node scripts/browser-preview-check.mjs
           fi
