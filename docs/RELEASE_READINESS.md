@@ -9,8 +9,8 @@ Status audit: pengerjaan pada branch `feat/social-purple-redesign` dan Neon TEST
 - Blokir dan laporan pengguna; laporan postingan dengan referensi konten untuk moderasi admin.
 - Simpan postingan, koleksi simpanan khusus per akun, dan halaman Postingan Disimpan.
 - Pengaturan preferensi notifikasi dalam aplikasi untuk suka, komentar, pesan, pertemanan, pengikut, dan pembaruan sistem; beberapa jenis notifikasi kini mengikuti preferensi penerima.
-- Pusat keamanan sesi: daftar perangkat/sesi, metadata user-agent dan hash IP, cabut satu sesi, atau cabut semua sesi lain.
-- Chat: pencarian isi pesan, penandaan pesan penting per pengguna, dan daftar pesan penting.
+- Pusat keamanan sesi: daftar perangkat/sesi, metadata user-agent dan hash IP, cabut satu sesi, cabut semua sesi lain, serta riwayat masuk/pencabutan tanpa menyimpan IP mentah.
+- Chat: pencarian isi pesan, penandaan pesan penting per pengguna, daftar pesan penting, balasan ke pesan tertentu, indikator terkirim/dibaca, dan tombol coba kirim ulang untuk pesan teks yang gagal.
 - Statistik postingan pemilik: tayangan unik per pengguna per hari, suka, dan komentar.
 - Rekomendasi pengguna berbasis aktivitas, koneksi bersama, status verifikasi, dan postingan keahlian.
 - Moderasi admin: sembunyikan postingan yang dilaporkan dan kirim peringatan akun; riwayat peringatan dapat dilihat pemilik akun.
@@ -37,7 +37,7 @@ Status audit: pengerjaan pada branch `feat/social-purple-redesign` dan Neon TEST
 - Preferensi notifikasi mengendalikan notifikasi dalam aplikasi pada beberapa alur yang sudah dihubungkan; seluruh tipe notifikasi harus diaudit sebelum dianggap konsisten. Push saat aplikasi tertutup tetap memerlukan FCM.
 - Statistik tayangan menghitung pengguna yang masuk dan unik per hari; bukan jumlah impression mentah, bukan analitik anonim, dan belum menyediakan grafik periode.
 - Rekomendasi pengguna memakai sinyal komunitas yang tersedia; personalisasi keterampilan/kota masih perlu evaluasi kualitas dan kontrol privasi.
-- Chat mendukung pencarian dan pesan penting; balas pesan berantai dan indikator status terkirim/dibaca yang lebih kaya masih perlu penyelesaian UI/API.
+- Chat tetap memakai polling berkala, bukan WebSocket/push real-time. Lampiran yang gagal unggah perlu dipilih ulang; tombol coba ulang saat ini untuk pesan teks.
 
 ## Belum boleh dinyatakan selesai
 
