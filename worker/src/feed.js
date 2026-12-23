@@ -43,13 +43,44 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     })));
     return json({ok:true,data});
   }
+  if(path==="/api/feed/media/multipart"&&req.method==="POST"){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    let b;try{b=await readJson(req)}catch{return fail("Data unggahan tidak valid.");}
+    const type=String(b.media_type||"").toLowerCase(),size=Number(b.size||0);
+    const image=["image/jpeg","image/png","image/webp"].includes(type),video=["video/mp4","video/webm","video/quicktime"].includes(type);
+    if(!image&&!video)return fail("Format foto atau video tidak didukung.");
+    if(!Number.isSafeInteger(size)||size<1||size>(image?15:500)*1024*1024)return fail(image?"Foto maksimal 15 MB.":"Video maksimal 500 MB.");
+    const ext=({"image/jpeg":"jpg","image/png":"png","image/webp":"webp","video/mp4":"mp4","video/webm":"webm","video/quicktime":"mov"})[type];
+    const key="feed-media/"+user.sub+"/"+crypto.randomUUID()+"."+ext;
+    const uploadId=await storageCreateMultipart(env,key,type);
+    return json({ok:true,data:{media_key:key,upload_id:uploadId,part_size:10*1024*1024,media_type:image?"image":"video"}},201);
+  }
+  if(path==="/api/feed/media/sign-part"&&req.method==="POST"){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    let b;try{b=await readJson(req)}catch{return fail("Data bagian unggahan tidak valid.");}
+    const key=String(b.media_key||""),uploadId=String(b.upload_id||""),part=Number(b.part_number);
+    if(!key.startsWith("feed-media/"+user.sub+"/")||key.includes("..")||!uploadId||uploadId.length>1024||!Number.isInteger(part)||part<1||part>50)return fail("Bagian unggahan tidak valid.",403);
+    const signed_url=await storageSignPart(env,key,uploadId,part);
+    return json({ok:true,data:{signed_url}});
+  }
+  if(path==="/api/feed/media/complete"&&req.method==="POST"){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    let b;try{b=await readJson(req)}catch{return fail("Data penyelesaian unggahan tidak valid.");}
+    const key=String(b.media_key||""),uploadId=String(b.upload_id||""),parts=Array.isArray(b.parts)?b.parts:[];
+    if(!key.startsWith("feed-media/"+user.sub+"/")||key.includes("..")||!uploadId||parts.length<1||parts.length>50)return fail("Data unggahan tidak valid.",403);
+    const normalized=parts.map(p=>({part_number:Number(p.part_number),etag:String(p.etag||"")})).sort((a,b)=>a.part_number-b.part_number);
+    if(normalized.some((p,i)=>p.part_number!==i+1||!/^"?[0-9a-f-]{16,128}"?$/i.test(p.etag)))return fail("Daftar bagian unggahan tidak lengkap.");
+    await storageCompleteMultipart(env,key,uploadId,normalized);
+    const mediaType=/\\.(jpg|png|webp)$/i.test(key)?"image":"video";
+    return json({ok:true,data:{media_key:key,media_type:mediaType}},201);
+  }
   if (path === "/api/feed/media" && req.method === "POST") {
     const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
     const type=(req.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
     const isImage=["image/jpeg","image/png","image/webp"].includes(type);
     const isVideo=["video/mp4","video/webm","video/quicktime"].includes(type);
     if(!isImage&&!isVideo)return fail("Gunakan foto JPG, PNG, WebP atau video MP4, WebM, MOV.");
-    let bytes;try{bytes=await readLimitedBody(req,isImage?5*1024*1024:20*1024*1024)}catch(e){return fail("Ukuran media terlalu besar atau file tidak dapat dibaca.",413);}
+    let bytes;try{bytes=await readLimitedBody(req,isImage?15*1024*1024:500*1024*1024)}catch(e){return fail("Ukuran media terlalu besar atau file tidak dapat dibaca.",413);}
     if(!bytes.length)return fail("File media kosong.");
     let ext;
     if(isImage)ext=imageExtension(bytes,type);
