@@ -374,3 +374,58 @@ body.profile-page .order-panel{padding:17px!important}
  .messenger-layout .compose-tools{gap:6px}
  .messenger-layout .compose-tools label,.messenger-layout .compose-tools button{width:34px;height:34px}
 }
+
+
+/* Messenger visual correction — compact, native-feeling mobile conversation */
+body.social-page:has(.messenger-layout){background:#f5f3f9!important}
+.messenger-wrap{max-width:1160px!important;padding:0 14px!important}
+.messenger-layout{height:calc(100dvh - 150px)!important;min-height:480px!important;border:1px solid #e8e3ef!important;border-radius:18px!important;box-shadow:0 8px 30px rgba(42,27,70,.07)!important}
+.messenger-layout .conversation-room{background:#fff!important}
+.messenger-layout .room-heading{padding:12px 16px!important;min-height:76px!important;background:#fff!important;border-bottom:1px solid #efedf3!important}
+.messenger-layout .room-profile-link{gap:12px!important}
+.messenger-layout .room-profile-link .conversation-avatar{width:46px!important;height:46px!important;overflow:hidden;background:#eee9f8!important;color:#6842c7!important;font-weight:800}
+.messenger-layout .room-profile-link h2{font-size:15px!important;font-weight:800!important;color:#2b2540!important}
+.messenger-layout .room-profile-link small{display:block!important;margin-top:3px!important;color:#918b9d!important}
+.messenger-layout .room-actions{display:flex!important;gap:7px!important}
+.messenger-layout .room-actions button#showPinnedMessages{height:36px!important;padding:0 12px!important;border:1px solid #e8e1f4!important;border-radius:20px!important;background:#f7f4fc!important;color:#6540bd!important;font-size:12px!important;font-weight:750!important}
+.messenger-layout .room-actions button#deleteConversation{width:36px!important;height:36px!important;padding:0!important;border:0!important;border-radius:50%!important;background:#fff1f2!important;color:#c04c62!important;font-size:0!important}
+.messenger-layout .room-actions button#deleteConversation:after{content:"⋯";font-size:23px;line-height:1}
+.messenger-layout .chat-search-tools{padding:7px 15px!important;background:#fff!important}
+.messenger-layout .chat-search-tools form{display:flex!important;gap:7px!important}
+.messenger-layout .chat-search-tools input{height:34px!important;border:1px solid #eeeaf4!important;border-radius:18px!important;background:#faf9fc!important;padding:0 13px!important;font-size:12px!important}
+.messenger-layout .chat-search-tools button{height:34px!important;border:0!important;border-radius:18px!important;background:#eee9f8!important;color:#6540bd!important;font-size:12px!important;font-weight:750!important}
+.messenger-layout .message-list{background:#f7f6fa!important;padding:18px 16px!important;gap:10px!important}
+.messenger-layout #messageList>.social-empty{align-self:center!important;max-width:360px!important;margin:auto!important;padding:16px 20px!important;border:0!important;border-radius:16px!important;background:transparent!important;color:#9690a0!important;text-align:center!important;font-size:13px!important}
+.messenger-layout .message-bubble{font-size:14px!important;line-height:1.45!important;min-width:48px!important}
+.messenger-layout .message-bubble time{display:block!important;margin-top:5px!important;font-size:10px!important;opacity:.7!important}
+.messenger-layout .room-compose{padding:12px 14px 10px!important;background:#fff!important;border-top:1px solid #eeeaf4!important}
+.messenger-layout #messageText{display:block!important;width:100%!important;min-height:46px!important;max-height:112px!important;padding:12px 16px!important;border:1px solid #e9e5ef!important;border-radius:22px!important;background:#f6f5f9!important;color:#302944!important;font-size:14px!important;line-height:1.4!important;box-shadow:none!important;outline:none!important}
+.messenger-layout #messageText:focus{border-color:#b8a5e5!important;background:#fff!important;box-shadow:0 0 0 3px rgba(104,66,199,.08)!important}
+.messenger-layout .compose-tools{display:flex!important;align-items:center!important;gap:9px!important;margin-top:9px!important}
+.messenger-layout .compose-tools .attach-button,.messenger-layout .compose-tools #takePhoto,.messenger-layout .compose-tools #shareLocation{display:inline-flex!important;align-items:center!important;justify-content:center!important;width:38px!important;height:38px!important;min-width:38px!important;padding:0!important;border:1px solid #eeeaf4!important;border-radius:50%!important;background:#fff!important;color:#6842c7!important;font-size:18px!important;font-weight:500!important;line-height:1!important;box-shadow:none!important}
+.messenger-layout .compose-tools .send-button{display:inline-flex!important;align-items:center!important;justify-content:center!important;width:46px!important;height:42px!important;min-width:46px!important;margin-left:auto!important;padding:0!important;border:0!important;border-radius:22px!important;background:#6842c7!important;color:#fff!important;font-size:20px!important;box-shadow:0 4px 10px rgba(104,66,199,.22)!important}
+.messenger-layout .compose-tools #retryMessage:not([hidden]){width:auto!important;border-radius:18px!important;padding:0 12px!important;font-size:11px!important}
+.messenger-layout .room-compose #messageStatus{display:block!important;margin:4px 8px 0!important;font-size:11px!important;color:#81798e!important}
+.messenger-layout .conversation-list-panel{background:#fff!important}
+.messenger-layout .conversation-list-heading h2{font-size:24px!important;font-weight:850!important;color:#2e2740!important}
+.messenger-layout .conversation-list-heading button{border:0!important;background:#eee9f8!important;color:#6842c7!important}
+.messenger-layout #conversationSearch{height:42px!important;border-radius:22px!important;background:#f6f5f9!important;border:1px solid #eeeaf4!important}
+.messenger-layout #conversationSearchForm button{height:42px!important;border:0!important;border-radius:22px!important;background:#6842c7!important;color:white!important}
+.messenger-layout .conversation-card.active{background:#f1edfa!important}
+.messenger-layout .conversation-card .conversation-main b{color:#302944!important}
+.messenger-layout .conversation-card .conversation-main small{color:#898396!important}
+@media(max-width:760px){
+ .messenger-wrap{padding:0!important;margin:0 auto 78px!important}
+ .messenger-layout{height:calc(100dvh - 136px)!important;min-height:430px!important;border-radius:0!important;border-left:0!important;border-right:0!important}
+ .messenger-layout .conversation-room{height:100%!important}
+ .messenger-layout .room-heading{min-height:66px!important;padding:8px 10px!important}
+ .messenger-layout .room-actions button#showPinnedMessages{height:33px!important;padding:0 10px!important;font-size:11px!important}
+ .messenger-layout .room-actions button#deleteConversation{width:33px!important;height:33px!important}
+ .messenger-layout .chat-search-tools{padding:6px 11px!important}
+ .messenger-layout .message-list{padding:14px 11px!important}
+ .messenger-layout .room-compose{padding:10px 10px 8px!important}
+ .messenger-layout #messageText{min-height:48px!important;border-radius:18px!important}
+ .messenger-layout .compose-tools{gap:8px!important}
+ .messenger-layout .compose-tools .attach-button,.messenger-layout .compose-tools #takePhoto,.messenger-layout .compose-tools #shareLocation{width:36px!important;height:36px!important;min-width:36px!important}
+ .messenger-layout .compose-tools .send-button{width:44px!important;height:40px!important;min-width:44px!important}
+}
