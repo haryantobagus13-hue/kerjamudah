@@ -16,10 +16,23 @@ async function validateVideoDuration(file){
  }finally{URL.revokeObjectURL(url);video.removeAttribute("src");video.load();}
 }
 async function uploadMultipartFile(file,parentKey=""){
- const session=await api("/api/feed/media/multipart",{method:"POST",body:JSON.stringify({media_type:file.type,size:file.size,...(parentKey?{parent_key:parentKey}:{})})});
- const chunkSize=session.part_size||10*1024*1024,total=Math.ceil(file.size/chunkSize),parts=[],status=$("createStatus");
+ const resumeKey="km_upload:"+[file.name,file.size,file.lastModified,file.type,parentKey].join("|");
+ let session=null,parts=[];
+ try{
+  const saved=JSON.parse(localStorage.getItem(resumeKey)||"null");
+  if(saved?.media_key&&saved?.upload_id){
+   try{parts=await api("/api/feed/media/list-parts",{method:"POST",body:JSON.stringify({media_key:saved.media_key,upload_id:saved.upload_id})});session=saved;}
+   catch{await api("/api/feed/media/abort",{method:"POST",body:JSON.stringify({media_key:saved.media_key,upload_id:saved.upload_id})}).catch(()=>{});localStorage.removeItem(resumeKey);}
+  }
+ }catch{localStorage.removeItem(resumeKey);}
+ if(!session){
+  session=await api("/api/feed/media/multipart",{method:"POST",body:JSON.stringify({media_type:file.type,size:file.size,...(parentKey?{parent_key:parentKey}:{})})});
+  parts=[];localStorage.setItem(resumeKey,JSON.stringify(session));
+ }
+ const chunkSize=session.part_size||10*1024*1024,total=Math.ceil(file.size/chunkSize),completed=new Map(parts.map(p=>[Number(p.part_number),p.etag])),status=$("createStatus");
  try{
   for(let part=1;part<=total;part++){
+   if(completed.has(part)){status.textContent="Melanjutkan unggahan "+Math.round(part/total*100)+"%";continue;}
    const blob=file.slice((part-1)*chunkSize,Math.min(part*chunkSize,file.size));let etag="",lastError=null;
    for(let attempt=1;attempt<=3&&!etag;attempt++){
     try{
@@ -28,16 +41,20 @@ async function uploadMultipartFile(file,parentKey=""){
       const xhr=new XMLHttpRequest();xhr.open("PUT",signed.signed_url);xhr.setRequestHeader("content-type","application/octet-stream");
       xhr.upload.onprogress=event=>{if(event.lengthComputable)status.textContent="Mengunggah "+Math.min(99,Math.round(((part-1+event.loaded/event.total)/total)*100))+"% · bagian "+part+"/"+total;};
       xhr.onload=()=>{if(xhr.status>=200&&xhr.status<300){const value=xhr.getResponseHeader("ETag");value?resolve(value):reject(new Error("Object Storage tidak mengembalikan ETag."));}else reject(new Error("Unggahan bagian gagal (HTTP "+xhr.status+")."));};
-      xhr.onerror=()=>reject(new Error("Koneksi terputus saat mengunggah. Coba ulang otomatis."));xhr.onabort=()=>reject(new Error("Unggahan dibatalkan."));xhr.send(blob);
+      xhr.onerror=()=>reject(new Error("Koneksi terputus. Bagian yang sudah selesai tersimpan dan unggahan bisa dilanjutkan."));
+      xhr.onabort=()=>reject(new Error("Unggahan dibatalkan."));xhr.send(blob);
      });
     }catch(error){lastError=error;if(attempt<3)await new Promise(resolve=>setTimeout(resolve,700*attempt));}
    }
    if(!etag)throw lastError||new Error("Bagian unggahan gagal.");
-   parts.push({part_number:part,etag});status.textContent="Mengunggah "+Math.round(part/total*100)+"%";
+   completed.set(part,etag);localStorage.setItem(resumeKey,JSON.stringify(session));
+   status.textContent="Mengunggah "+Math.round(completed.size/total*100)+"%";
   }
+  const finalParts=Array.from(completed.entries()).sort((a,b)=>a[0]-b[0]).map(([part_number,etag])=>({part_number,etag}));
   status.textContent="Menyelesaikan unggahan...";
-  return await api("/api/feed/media/complete",{method:"POST",body:JSON.stringify({media_key:session.media_key,upload_id:session.upload_id,parts})});
- }catch(error){await api("/api/feed/media/abort",{method:"POST",body:JSON.stringify({media_key:session.media_key,upload_id:session.upload_id})}).catch(()=>{});throw error;}
+  const result=await api("/api/feed/media/complete",{method:"POST",body:JSON.stringify({media_key:session.media_key,upload_id:session.upload_id,parts:finalParts})});
+  localStorage.removeItem(resumeKey);return result;
+ }catch(error){throw error;}
 }
 async function createMediaThumbnail(file){
  try{
