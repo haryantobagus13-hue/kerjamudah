@@ -43,7 +43,7 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
     const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
     if(user.role!=="admin")return fail("Akses admin diperlukan.",403);
     const status=["open","reviewing","resolved","dismissed"].includes(url.searchParams.get("status"))?url.searchParams.get("status"):"open";
-    const rows=await sql`SELECT r.id,r.reason,r.details,r.reference_url,r.status,r.created_at,r.updated_at,reporter.full_name AS reporter_name,reported.full_name AS reported_name,reported.id AS reported_user_id FROM user_reports r JOIN users reporter ON reporter.id=r.reporter_id JOIN users reported ON reported.id=r.reported_user_id WHERE r.status=${status} ORDER BY r.created_at ASC LIMIT 200`;
+    const rows=await sql`SELECT r.id,r.reason,r.details,r.reference_url,r.reported_post_id,r.status,r.created_at,r.updated_at,reporter.full_name AS reporter_name,reported.full_name AS reported_name,reported.id AS reported_user_id,rp.body AS reported_post_body,rp.post_type AS reported_post_type FROM user_reports r JOIN users reporter ON reporter.id=r.reporter_id JOIN users reported ON reported.id=r.reported_user_id LEFT JOIN feed_posts rp ON rp.id=r.reported_post_id WHERE r.status=${status} ORDER BY r.created_at ASC LIMIT 200`;
     return json({ok:true,data:rows});
   }
   const adminReport=path.match(/^\/api\/admin\/reports\/([0-9a-f-]{36})$/i);
