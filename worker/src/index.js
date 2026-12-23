@@ -181,7 +181,7 @@ async function handle(req,env){
  if(path==="/api/account/deletion-request"&&req.method==="DELETE"){
   let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
   const rows=await sql`UPDATE account_deletion_requests SET status='cancelled',updated_at=now()
-    WHERE user_id=${user.sub} AND status='pending' RETURNING id,status`;
+    WHERE user_id=${user.sub} AND status IN ('pending','approved') RETURNING id,status`;
   return json({ok:true,data:{cancelled:rows.length>0}});
  }
  if(path==="/api/account/export"&&req.method==="GET"){
