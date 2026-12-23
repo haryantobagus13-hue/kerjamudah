@@ -14,7 +14,8 @@ const email=process.env.ADMIN_TEST_EMAIL,password=process.env.ADMIN_TEST_PASSWOR
 if(email&&password){
  const login=await request("/api/auth/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email,password})});
  assert(login.r.ok&&login.data?.ok&&login.data.data?.token,"Admin QA login failed.");
- const token=login.data.data.token,auth={authorization:"Bearer "+token};
+ const token=login.data.data.token,refreshToken=login.data.data.refresh_token,auth={authorization:"Bearer "+token};
+ try {
  const profile=await request("/api/profile",{headers:auth});
  assert(profile.r.ok&&profile.data?.ok&&profile.data.data?.id,"Authenticated TEST profile endpoint failed.");
  const id=profile.data.data.id;
@@ -46,6 +47,9 @@ if(email&&password){
  assert(collections.r.ok&&collections.data?.ok&&Array.isArray(collections.data.data),"Saved collections endpoint failed.");
  assert(notificationPreferences.r.ok&&notificationPreferences.data?.ok&&typeof notificationPreferences.data.data?.messages==="boolean","Notification preferences endpoint failed.");
  assert(sessions.r.ok&&sessions.data?.ok&&Array.isArray(sessions.data.data),"Device sessions endpoint failed.");
+ const currentSession=sessions.data.data.find(session=>session.current===true);
+ assert(currentSession?.expires_at&&Date.parse(currentSession.expires_at)>Date.now(),"Current device session must have a future expiry.");
+ assert(currentSession.device_label,"Current device session must record its device label.");
  assert(securityEvents.r.ok&&securityEvents.data?.ok&&Array.isArray(securityEvents.data.data),"Security event history endpoint failed.");
  assert(recommendations.r.ok&&recommendations.data?.ok&&Array.isArray(recommendations.data.data),"Personalized recommendations endpoint failed.");
  assert(warnings.r.ok&&warnings.data?.ok&&Array.isArray(warnings.data.data),"Account warnings endpoint failed.");
@@ -100,7 +104,11 @@ if(email&&password){
  assert(missingPostReport.r.status===404,"Reporting a missing post must not create a report.");
  const oldCv=await request("/api/cv",{headers:auth});
  assert(oldCv.r.status===404,"Dedicated CV endpoint must be removed.");
- console.log("PASS authenticated profile, friends, followers/following, requests, blocks/reports, verification, saved posts and collections, notification preferences, device sessions/security events, recommendations, warnings, chat search/pins, post analytics, moderation guards, drafts, account export/deletion status, admin queues, self-action guards and removed CV API.");
+ console.log("PASS authenticated profile, friends, followers/following, requests, blocks/reports, verification, saved posts and collections, notification preferences, expiring device sessions/security events, recommendations, warnings, chat search/pins, post analytics, moderation guards, drafts, account export/deletion status, admin queues, self-action guards and removed CV API.");
+ } finally {
+  const logout=await request("/api/auth/logout",{method:"POST",headers:{...auth,"content-type":"application/json"},body:JSON.stringify({refresh_token:refreshToken})});
+  assert(logout.r.ok&&logout.data?.ok,"Admin QA session logout failed.");
+ }
 }else{
  console.log("SKIP authenticated API checks: ADMIN_TEST_EMAIL/ADMIN_TEST_PASSWORD secrets are not configured.");
 }
