@@ -65,9 +65,9 @@ forgotButton?.addEventListener("click",async()=>{
 });
 const resendButton=document.getElementById("resendVerification");
 resendButton?.addEventListener("click",async()=>{
- const email=String(form?.elements.namedItem("email")?.value||"").trim().toLowerCase();
- const password=String(form?.elements.namedItem("password")?.value||"");
- if(!email||!password){if(statusEl)statusEl.textContent="Isi email dan kata sandi terlebih dahulu, lalu tekan Kirim ulang email verifikasi.";return;}
+ const email=String(document.getElementById("resendEmail")?.value||form?.elements.namedItem("email")?.value||"").trim().toLowerCase();
+ const password=String(document.getElementById("resendPassword")?.value||form?.elements.namedItem("password")?.value||"");
+ if(!email||!password){if(statusEl)statusEl.textContent="Isi email dan kata sandi akun, lalu tekan Kirim verifikasi.";return;}
  resendButton.disabled=true;
  if(statusEl)statusEl.textContent="Meminta tautan verifikasi baru...";
  try{
@@ -100,7 +100,11 @@ form?.addEventListener("submit",async event=>{
    await firebase("accounts:sendOobCode",{requestType:"VERIFY_EMAIL",idToken:created.idToken});
    const draft={full_name:String(values.get("full_name")||"").trim(),email,phone:String(values.get("phone")||"").trim()};
    localStorage.setItem(draftKey,JSON.stringify(draft));
-   if(statusEl)statusEl.textContent="Email verifikasi sudah dikirim. Buka email kamu, tekan tautan verifikasi, lalu masuk kembali ke KerjaMudah dengan email dan kata sandi yang sama.";
+   const panel=document.getElementById("verificationPanel");
+   if(panel)panel.hidden=false;
+   const resendEmail=document.getElementById("resendEmail");
+   if(resendEmail)resendEmail.value=email;
+   if(statusEl)statusEl.textContent="Email verifikasi sudah dikirim. Buka tautan di email, lalu masuk kembali ke KerjaMudah. Jika belum masuk, isi kata sandi pada bagian Verifikasi Email dan tekan Kirim verifikasi.";
    form.reset();
    return;
   }
@@ -111,8 +115,7 @@ form?.addEventListener("submit",async event=>{
    const lookup=await firebase("accounts:lookup",{idToken:signed.idToken});
    firebaseUser=lookup.users?.[0]||null;
    if(firebaseUser&&!firebaseUser.emailVerified){
-    await firebase("accounts:sendOobCode",{requestType:"VERIFY_EMAIL",idToken:signed.idToken});
-    throw new Error("Email belum diverifikasi. Tautan verifikasi baru sudah dikirim. Periksa kotak masuk atau folder spam.");
+    throw new Error("Email belum diverifikasi. Buka halaman Daftar untuk mengirim ulang tautan verifikasi, lalu periksa Inbox atau folder Spam.");
    }
    if(firebaseUser?.emailVerified){
     let result;
@@ -132,7 +135,15 @@ form?.addEventListener("submit",async event=>{
   // Legacy accounts created before Firebase verification remain able to sign in.
   const legacy=await backend("login",{email,password});
   saveSession(legacy);
- }catch(error){if(statusEl)statusEl.textContent=error.message||"Terjadi kendala. Silakan coba lagi."}
+ }catch(error){
+ if(kind==="register"&&String(error.message||"").includes("EMAIL_EXISTS")){
+  const panel=document.getElementById("verificationPanel");
+  if(panel)panel.hidden=false;
+  const resendEmail=document.getElementById("resendEmail");
+  if(resendEmail)resendEmail.value=email;
+  if(statusEl)statusEl.textContent="Email ini sudah terdaftar. Jika belum diverifikasi, isi kata sandi pada bagian Verifikasi Email lalu tekan Kirim verifikasi.";
+ }else if(statusEl)statusEl.textContent=error.message||"Terjadi kendala. Silakan coba lagi.";
+}
  finally{if(submitButton)submitButton.disabled=false}
 });
 })();
