@@ -329,7 +329,7 @@ removeButton.addEventListener("click", async () => {
 loadProfile();
 loadMyPosts();
 async function refreshChatBadge(){const badge=$("#chatBadge");if(!badge||!token)return;try{const result=await api("/api/conversations"),rows=result.data||[],n=rows.reduce((a,x)=>a+Number(x.unread_count||0),0);badge.hidden=!n;badge.textContent=n>99?"99+":String(n)}catch{}}
-refreshChatBadge();setInterval(refreshChatBadge,15000);
+refreshChatBadge();setInterval(()=>{if(!document.hidden)refreshChatBadge()},60000);
 
 
 async function loadMyPosts(){
@@ -406,7 +406,7 @@ function openOrderChat(orderId,title){
   $("#chatMessages").replaceChildren();
   $("#chatDialog").showModal();
   loadOrderChat();
-  chatRefreshTimer=setInterval(()=>{if($("#chatDialog")?.open)loadOrderChat(true);else stopOrderChatRefresh()},5000);
+  chatRefreshTimer=setInterval(()=>{if(!document.hidden&&$("#chatDialog")?.open)loadOrderChat(true);else if(!$("#chatDialog")?.open)stopOrderChatRefresh()},20000);
 }
 async function loadNotifications(){
   const status=$("#notificationStatus"),list=$("#notificationList");
