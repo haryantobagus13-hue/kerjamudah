@@ -1,6 +1,7 @@
 import { chromium } from "playwright";
 const base=(process.env.PREVIEW_URL||"https://feat-social-purple-redesign.kerjamudah.pages.dev").replace(/\/$/,"");
 const profileResponse=await fetch(base+"/profile.html");const profileHtml=await profileResponse.text();console.log("PROFILE_HTML_DIAGNOSTIC",JSON.stringify({status:profileResponse.status,hasFriendRequestHint:profileHtml.includes('id="friendRequestHint"'),hasFriendRequestShortcut:profileHtml.includes("friend-request-shortcut"),hasProfileStats:profileHtml.includes('id="profileSocialStats"')}));
+const adminResponse=await fetch(base+"/admin.html");const adminHtml=await adminResponse.text();
 const apiBase="https://kerjamudah-api-test.haryantobagus13.workers.dev";
 const browser=await chromium.launch({headless:true});
 const page=await browser.newPage({viewport:{width:390,height:844}});
@@ -15,6 +16,8 @@ const posts=[
 {id:"44444444-4444-4444-8444-444444444444",owner_id:"dddddddd-dddd-4ddd-8ddd-dddddddddddd",post_kind:"info",post_type:"INFORMASI",category:null,city:null,address:null,body:"Tips mencari pekerjaan",wage_amount_idr:null,wage_negotiable:false,skill_name:null,media_url:null,media_type:null,created_at:new Date().toISOString(),full_name:"Komunitas QA",username:"komunitas-qa",avatar_url:null,like_count:0,comment_count:0,is_following:false}
 ];
 function assert(ok,msg){if(!ok)throw new Error(msg)}
+assert(profileResponse.ok&&profileHtml.includes('id="verificationForm"'),"Formulir verifikasi akun tidak tampil di Profil.");
+assert(adminResponse.ok&&adminHtml.includes('id="adminVerifications"'),"Antrean verifikasi akun tidak tampil di panel admin.");
 function json(data,status=200){return {status,contentType:"application/json",headers:{"access-control-allow-origin":base,"access-control-allow-headers":"authorization,content-type","access-control-allow-methods":"GET,POST,PUT,PATCH,DELETE,OPTIONS"},body:JSON.stringify({ok:true,data})}}
 function feedRows(url){const p=new URL(url).searchParams;let rows=[...posts];if(p.get("post_type"))rows=rows.filter(x=>x.post_kind===p.get("post_type"));if(p.get("type"))rows=rows.filter(x=>x.category===p.get("type")||(p.get("type")==="skill"&&x.post_kind==="skill"));if(p.get("city"))rows=rows.filter(x=>(x.city||"").toLowerCase().includes(p.get("city").toLowerCase()));return rows}
 page.on("pageerror",e=>errors.push(e.message));
@@ -31,7 +34,7 @@ await page.route(apiBase+"/**",async route=>{
  if(path==="/api/conversations"&&method==="GET")return route.fulfill(json([{id:conversationId,other_user_id:ownerId,other_user_name:"Pemilik Lowongan",username:"pemilik-lowongan",avatar_url:null,last_message:"Halo",last_message_at:new Date().toISOString(),unread_count:0}]));
  if(path==="/api/conversations/"+conversationId+"/messages"&&method==="GET")return route.fulfill(json([]));
  if(path==="/api/conversations/"+conversationId+"/messages"&&method==="POST")return route.fulfill(json({id:"message-1",sender_id:me.id,body:"Hai",message_type:"text",created_at:new Date().toISOString()},201));
- if(path==="/api/users/"+ownerId+"/profile"&&method==="GET")return route.fulfill(json({id:ownerId,username:"pemilik-lowongan",full_name:"Pemilik Lowongan",avatar_url:null,bio:"Membuka peluang kerja",city:"Jakarta",province:"DKI Jakarta",skills:["Administrasi"],experience_summary:"",education_level:null,education_detail:null,public_posts:true,followers_count:12,following_count:7,friend_count:8,friend_status:"none",is_following:false,posts:posts.slice(0,1)}));
+ if(path==="/api/users/"+ownerId+"/profile"&&method==="GET")return route.fulfill(json({id:ownerId,username:"pemilik-lowongan",full_name:"Pemilik Lowongan",avatar_url:null,bio:"Membuka peluang kerja",city:"Jakarta",province:"DKI Jakarta",skills:["Administrasi"],experience_summary:"",education_level:null,education_detail:null,public_posts:true,followers_count:12,following_count:7,friend_count:8,friend_status:"none",is_following:false,is_verified:true,posts:posts.slice(0,1)}));
  if(path==="/api/users/"+ownerId+"/follow"&&(method==="POST"||method==="DELETE"))return route.fulfill(json({is_following:method==="POST",followers_count:13,following_count:7}));
   if(path==="/api/users/"+ownerId+"/friend-request"&&method==="POST")return route.fulfill(json({status:"outgoing_pending",request_id:"req-qa"}));
   if(path==="/api/friend-requests"&&method==="GET")return route.fulfill(json([{request_id:"req-qa",id:ownerId,username:"pemilik-lowongan",full_name:"Pemilik Lowongan"}]));
@@ -85,6 +88,7 @@ try{
  console.log("PASS Jelajahi: mengikuti dan pertemanan terpisah.");
  await page.goto(base+"/public-profile.html?id="+ownerId,{waitUntil:"domcontentloaded"});
  await page.locator("#followUser").waitFor({state:"visible"});
+ assert((await page.locator(".verified-badge").innerText()).includes("Terverifikasi"),"Lencana akun terverifikasi tidak tampil pada profil publik.");
  const stats=await page.locator(".public-stats").innerText();assert(stats.includes("12")&&stats.includes("7"),"Jumlah pengikut/mengikuti tidak tampil.");
  await page.locator("#followUser").click();
  await page.locator("#friendAction").click();
