@@ -13,7 +13,7 @@ console.log("PASS information feed endpoint.");
 const email=process.env.ADMIN_TEST_EMAIL,password=process.env.ADMIN_TEST_PASSWORD;
 if(email&&password){
  const login=await request("/api/auth/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email,password})});
- assert(login.r.ok&&login.data?.ok&&login.data.data?.token,"Admin QA login failed.");
+ assert(login.r.ok&&login.data?.ok&&login.data.data?.token,"Admin QA login failed: HTTP "+login.r.status+" "+JSON.stringify(login.data));
  const token=login.data.data.token,refreshToken=login.data.data.refresh_token,auth={authorization:"Bearer "+token};
  try {
  const profile=await request("/api/profile",{headers:auth});
