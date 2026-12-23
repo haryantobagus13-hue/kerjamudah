@@ -1,5 +1,6 @@
 import { hashPassword, verifyPassword, issueToken, verifyToken } from "./auth.js";
 import { verifyFirebaseIdToken } from "./firebase-auth.js";
+import { handleEmailOtpRoutes } from "./email-otp.js";
 import { neon } from "@neondatabase/serverless";
 import { AwsClient } from "aws4fetch";
 import { handleFeedRoutes } from "./feed.js";
@@ -147,6 +148,8 @@ async function handle(req,env){
  if(socialResponse)return socialResponse;
  const feedResponse=await handleFeedRoutes({req,env,url,path,sql,auth,json,fail,readJson,avatarReadUrl,storagePut,storageDelete,storageCreateMultipart,storageSignPart,storageListParts,storageCompleteMultipart,storageAbortMultipart,readLimitedBody,imageExtension});
  if(feedResponse)return feedResponse;
+ const emailOtpResponse=await handleEmailOtpRoutes({req,path,sql,env,createSession:createPersistentSession,issueToken});
+ if(emailOtpResponse)return emailOtpResponse;
  if(path==="/api/health"&&req.method==="GET"){await sql`SELECT 1 AS database_ok`;return json({ok:true,app:"KerjaMudah API",database:"connected",environment:env.APP_ENV||"unknown"});}
  if(path==="/api/auth/register"&&req.method==="POST"){
   let body;try{body=await readJson(req)}catch{return fail("Format data tidak valid.")}
