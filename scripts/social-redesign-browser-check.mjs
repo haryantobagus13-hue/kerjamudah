@@ -17,7 +17,7 @@ const posts=[
 {id:"44444444-4444-4444-8444-444444444444",owner_id:"dddddddd-dddd-4ddd-8ddd-dddddddddddd",post_kind:"info",post_type:"INFORMASI",category:null,city:null,address:null,body:"Tips mencari pekerjaan",wage_amount_idr:null,wage_negotiable:false,skill_name:null,media_url:null,media_type:null,created_at:new Date().toISOString(),full_name:"Komunitas QA",username:"komunitas-qa",avatar_url:null,like_count:0,comment_count:0,is_following:false}
 ];
 function assert(ok,msg){if(!ok)throw new Error(msg)}
-assert(profileResponse.ok&&profileHtml.includes('id="verificationForm"'),"Formulir verifikasi akun tidak tampil di Profil.");
+assert(profileResponse.ok&&!profileHtml.includes('id="verificationForm"'),"Formulir verifikasi tidak boleh memenuhi Profil sosial.");
 assert(adminResponse.ok&&adminHtml.includes('id="adminVerifications"'),"Antrean verifikasi akun tidak tampil di panel admin.");
 assert(adminHtml.includes('id="adminDeletions"'),"Antrean penghapusan akun tidak tampil di panel admin.");
 assert(enhancementsResponse.ok&&enhancementsHtml.includes('id="notificationPreferences"')&&enhancementsHtml.includes('id="securityEventsList"'),"Pusat pengaturan dan keamanan akun tidak dapat dibuka.");
@@ -197,12 +197,7 @@ try{
  await page.locator("#accountDataPanel").waitFor({state:"visible"});
  await page.locator("#deletionRequestStatus").waitFor({state:"visible"});
  assert(await page.locator("#exportAccountData").count()===1&&await page.locator("#deleteAccountForm").count()===1,"Kontrol ekspor data/penghapusan akun tidak tampil.");
- await page.locator("#verificationForm").waitFor({state:"visible"});
- await page.locator('#verificationForm input[name="legal_name"]').fill("QA Pengguna KerjaMudah");
- await page.locator('#verificationForm textarea[name="note"]').fill("Uji permohonan verifikasi otomatis.");
- await page.locator("#verificationSubmit").click();
- await page.waitForFunction(()=>document.querySelector("#verificationState")?.textContent.includes("menunggu pemeriksaan"));
- assert(calls.some(x=>x.path==="/api/verification-requests"&&x.method==="POST"),"Permohonan verifikasi akun tidak terpanggil.");
+  assert(await page.locator("#verificationForm").count()===0,"Formulir verifikasi tidak boleh tampil di Profil sosial.");
  console.log("PROFILE_DOM_DIAGNOSTIC",JSON.stringify({status:profileNavigation?.status(),url:page.url(),hasFriendRequestHint:await page.locator("#friendRequestHint").count(),title:await page.title()}));
  assert(await page.locator("#cvFile").count()===0,"Fitur unggah CV khusus masih tampil di Profil.");
  assert(await page.locator("#profileFollowersCount").innerText()==="4","Jumlah pengikut di profil sendiri salah.");
