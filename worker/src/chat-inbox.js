@@ -9,13 +9,12 @@ export class ChatInbox extends DurableObject {
     if ((request.headers.get("upgrade") || "").toLowerCase() !== "websocket") {
       return new Response("WebSocket upgrade required", { status: 426 });
     }
-    const userId = request.headers.get("x-km-user-id");
-    if (!userId) return new Response("Unauthorized", { status: 401 });
-
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
+    const protocols = (request.headers.get("sec-websocket-protocol") || "").split(",").map(value => value.trim());
+    if (!protocols.includes("km-chat-v1")) return new Response("Invalid WebSocket protocol", { status: 400 });
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ userId, connectedAt: Date.now() });
+    server.serializeAttachment({ connectedAt: Date.now() });
     server.send(JSON.stringify({ type: "ready", connected: true }));
 
     const headers = new Headers({ "Sec-WebSocket-Protocol": "km-chat-v1" });

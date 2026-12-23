@@ -117,19 +117,12 @@ async function handle(req,env){
   if(!protocols.includes("km-chat-v1"))return fail("Protokol chat realtime tidak valid.",400);
   const bearer=protocols.find(value=>value.startsWith("bearer."));
   if(!bearer||bearer.length<16)return fail("Sesi chat realtime tidak tersedia.",401);
-  const authHeaders=new Headers(req.headers);
-  authHeaders.set("authorization","Bearer "+bearer.slice(7));
+  const authHeaders=new Headers({"authorization":"Bearer "+bearer.slice(7)});
   let user;
-  try{user=await auth(new Request(req,{headers:authHeaders}),env)}catch{return fail("Sesi tidak valid. Silakan masuk kembali.",401)}
+  try{user=await auth(new Request(req.url,{method:"GET",headers:authHeaders}),env)}catch{return fail("Sesi tidak valid. Silakan masuk kembali.",401)}
   if(!env.CHAT_INBOX)return fail("Layanan chat realtime belum dikonfigurasi.",503);
-  const internalHeaders=new Headers();
-  internalHeaders.set("upgrade","websocket");
-  internalHeaders.set("x-km-user-id",user.sub);
-  internalHeaders.set("sec-websocket-protocol","km-chat-v1");
-  const origin=req.headers.get("origin");
-  if(origin)internalHeaders.set("origin",origin);
-  return env.CHAT_INBOX.getByName(user.sub).fetch(new Request("https://chat-inbox/connect",{method:"GET",headers:internalHeaders}));
- }
+  return env.CHAT_INBOX.getByName(user.sub).fetch(req);
+ }}
  const advancedResponse=await handleAdvancedRoutes({req,env,url,path,sql,auth,json,fail,readJson});
  if(advancedResponse)return advancedResponse;
  const socialResponse=await handleSocialRoutes({req,env,url,path,sql,auth,json,fail,readJson,avatarReadUrl,storageReadUrl,storagePut,readLimitedBody,imageExtension});
