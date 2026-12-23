@@ -42,6 +42,17 @@ if(email&&password){
  assert(login.r.ok&&login.data?.ok&&login.data.data?.token,"Admin QA login failed: HTTP "+login.r.status+" "+JSON.stringify(login.data));
  const token=login.data.data.token,refreshToken=login.data.data.refresh_token,auth={authorization:"Bearer "+token};
  try {
+ const wsUrl=base.replace(/^https:/i,"wss:").replace(/^http:/i,"ws:")+"/api/chat/realtime";
+ const realtimeSocket=new WebSocket(wsUrl,["km-chat-v1","bearer."+token]);
+ const realtimeReady=await new Promise((resolve,reject)=>{
+  const timeout=setTimeout(()=>{realtimeSocket.close();reject(new Error("Chat realtime handshake timed out."))},10000);
+  realtimeSocket.addEventListener("message",event=>{clearTimeout(timeout);try{resolve(JSON.parse(event.data))}catch{reject(new Error("Chat realtime sent invalid JSON."))}},{once:true});
+  realtimeSocket.addEventListener("error",()=>{clearTimeout(timeout);reject(new Error("Chat realtime WebSocket connection failed."))},{once:true});
+ });
+ assert(realtimeSocket.protocol==="km-chat-v1","Chat realtime did not negotiate the expected WebSocket protocol.");
+ assert(realtimeReady?.type==="ready"&&realtimeReady.connected===true,"Chat realtime did not confirm a ready connection.");
+ realtimeSocket.close(1000,"QA complete");
+ console.log("PASS authenticated chat realtime WebSocket handshake and ready event.");
  const mediaInit=await request("/api/feed/media/multipart",{method:"POST",headers:{...auth,"content-type":"application/json"},body:JSON.stringify({media_type:"image/jpeg",size:1024*1024})});
  assert(mediaInit.r.status===201&&mediaInit.data?.ok&&mediaInit.data.data?.upload_id&&mediaInit.data.data?.media_key,"Direct multipart upload initialization failed: HTTP "+mediaInit.r.status+" "+JSON.stringify(mediaInit.data));
  const mediaSession=mediaInit.data.data;

@@ -422,10 +422,6 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
     await sql`INSERT INTO direct_conversation_user_state(conversation_id,user_id,hidden_at) VALUES(${c[0].id},${user.sub},NULL),(${c[0].id},${other},NULL)
       ON CONFLICT(conversation_id,user_id) DO UPDATE SET hidden_at=NULL`;
     const created=rows[0];
-    if(inserted&&env.CHAT_INBOX){
-      const event={type:"message",conversation_id:c[0].id,message_id:created.id,sender_id:user.sub,created_at:created.created_at};
-      await Promise.allSettled([user.sub,other].map(userId=>env.CHAT_INBOX.getByName(userId).broadcast(event)));
-    }
     return json({ok:true,data:{...created,media_url:created.media_key?await storageReadUrl(env,created.media_key):null,media_key:undefined}},inserted?201:200);
   }
   return null;

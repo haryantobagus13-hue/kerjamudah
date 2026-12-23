@@ -19,12 +19,3 @@ head_sampling_rate = 1
 [observability.traces]
 enabled = true
 head_sampling_rate = 0.1
-
-
-[[durable_objects.bindings]]
-name = "CHAT_INBOX"
-class_name = "ChatInbox"
-
-[[migrations]]
-tag = "v1-chat-inbox"
-new_sqlite_classes = ["ChatInbox"]

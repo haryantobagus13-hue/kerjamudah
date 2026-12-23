@@ -17,6 +17,9 @@ let pendingAttachment = null;
 let pendingLocation = null;
 let sendingMessage = false;
 let refreshCycle = 0;
+let realtimeSocket = null;
+let realtimeReconnectTimer = null;
+let realtimeAttempts = 0;
 let conversationRows = [];
 let conversationFilter = "all";
 
@@ -201,6 +204,65 @@ async function searchMessages(){
     $("messageSearchResults").innerHTML=rows.length?rows.map(m=>'<article class="conversation-card"><div class="conversation-main"><b>'+esc(m.body||"Lampiran")+'</b><small>'+esc(fmt(m.created_at))+'</small></div></article>').join(""):'<p class="social-empty">Pesan tidak ditemukan.</p>';
   }catch(error){$("messageSearchResults").textContent=error.message}
 }
+function realtimeSocketUrl() {
+  return API_BASE.replace(/^https:/i, "wss:").replace(/^http:/i, "ws:").replace(/\/$/, "") + "/api/chat/realtime";
+}
+function startRealtimeFallback() {
+  if (refreshTimer) return;
+  refreshTimer = setInterval(() => {
+    if (document.hidden || !navigator.onLine || realtimeSocket?.readyState === WebSocket.OPEN) return;
+    if (active) loadMessages(true);
+    loadConversations();
+    loadChatNotifications();
+  }, 30000);
+}
+function connectChatRealtime() {
+  if (!token() || !navigator.onLine) return;
+  if (realtimeSocket && [WebSocket.CONNECTING, WebSocket.OPEN].includes(realtimeSocket.readyState)) return;
+  if (realtimeReconnectTimer) clearTimeout(realtimeReconnectTimer);
+  realtimeReconnectTimer = null;
+  let socket;
+  try {
+    socket = new WebSocket(realtimeSocketUrl(), ["km-chat-v1", "bearer." + token()]);
+  } catch {
+    startRealtimeFallback();
+    scheduleRealtimeReconnect();
+    return;
+  }
+  realtimeSocket = socket;
+  socket.addEventListener("open", () => {
+    realtimeAttempts = 0;
+    if (refreshTimer) clearInterval(refreshTimer);
+    refreshTimer = null;
+    loadConversations();
+    if (active) loadMessages(true);
+  });
+  socket.addEventListener("message", event => {
+    let payload;
+    try { payload = JSON.parse(event.data); } catch { return; }
+    if (payload?.type !== "message") return;
+    if (payload.conversation_id && String(payload.conversation_id) === String(active)) loadMessages(true);
+    loadConversations();
+    loadChatNotifications();
+  });
+  socket.addEventListener("close", () => {
+    if (realtimeSocket === socket) realtimeSocket = null;
+    startRealtimeFallback();
+    scheduleRealtimeReconnect();
+  });
+  socket.addEventListener("error", () => {
+    try { socket.close(); } catch {}
+  });
+}
+function scheduleRealtimeReconnect() {
+  if (realtimeReconnectTimer || document.hidden || !navigator.onLine || !token()) return;
+  const delay = Math.min(30000, 1000 * (2 ** Math.min(realtimeAttempts, 5)));
+  realtimeAttempts += 1;
+  realtimeReconnectTimer = setTimeout(() => {
+    realtimeReconnectTimer = null;
+    connectChatRealtime();
+  }, delay);
+}
 async function openConversation(id) {
   active = id;
   document.querySelector(".messenger-layout")?.classList.add("chat-open");
@@ -218,14 +280,10 @@ async function openConversation(id) {
   lastMessageAt = null;
   await loadMessages();
   if (refreshTimer) clearInterval(refreshTimer);
+  refreshTimer = null;
   refreshCycle = 0;
-  refreshTimer = setInterval(async () => {
-    if (!document.hidden && active === id && navigator.onLine) {
-      await loadMessages(true);
-      refreshCycle += 1;
-      if (refreshCycle % 6 === 0) await loadConversations();
-    }
-  }, 5000);
+  connectChatRealtime();
+  startRealtimeFallback();
 }
 
 async function sendPendingTextMessage() {
@@ -437,6 +495,9 @@ document.getElementById("backToChats")?.addEventListener("click", () => {
 });
 loadConversations();
 loadChatNotifications();
+connectChatRealtime();
+startRealtimeFallback();
+window.addEventListener("online", connectChatRealtime);
 const notificationTimer = setInterval(() => {
   if (!document.hidden && navigator.onLine) loadChatNotifications();
 }, 60000);
@@ -444,14 +505,12 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     if (refreshTimer) clearInterval(refreshTimer);
     refreshTimer = null;
+    if (realtimeReconnectTimer) clearTimeout(realtimeReconnectTimer);
+    realtimeReconnectTimer = null;
   } else {
-    if (active) {
-      if (refreshTimer) clearInterval(refreshTimer);
-      refreshTimer = setInterval(() => {
-        if (active && !document.hidden && navigator.onLine) loadMessages(true);
-      }, 5000);
-      loadMessages(true);
-    }
+    if (active) loadMessages(true);
+    connectChatRealtime();
+    if (!realtimeSocket || realtimeSocket.readyState !== WebSocket.OPEN) startRealtimeFallback();
     loadConversations();
     loadChatNotifications();
   }
