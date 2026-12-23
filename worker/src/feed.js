@@ -87,7 +87,7 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     const normalized=parts.map(p=>({part_number:Number(p.part_number),etag:String(p.etag||"")})).sort((a,b)=>a.part_number-b.part_number);
     if(normalized.some((p,i)=>p.part_number!==i+1||!/^"?[0-9a-f-]{16,128}"?$/i.test(p.etag)))return fail("Daftar bagian unggahan tidak lengkap.");
     await storageCompleteMultipart(env,key,uploadId,normalized);
-    const mediaType=/\\.(jpg|png|webp)$/i.test(key)?"image":"video";
+    const mediaType=(key.endsWith(".thumb.jpg")||/\.(jpg|png|webp)$/i.test(key))?"image":"video";
     return json({ok:true,data:{media_key:key,media_type:mediaType}},201);
   }
   if (path === "/api/feed/media" && req.method === "POST") {
