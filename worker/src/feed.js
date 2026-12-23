@@ -203,6 +203,23 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     if(!rows.length)return fail("Notifikasi tidak ditemukan.",404);
     return json({ok:true,data:{id:rows[0].post_id,read_at:rows[0].read_at}});
   }
+  const reportPost=path.match(/^\/api\/feed\/posts\/([0-9a-f-]{36})\/report$/i);
+  if(reportPost&&req.method==="POST"){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    let b;try{b=await readJson(req)}catch{return fail("Format laporan tidak valid.");}
+    const reason=["spam","scam","harassment","fake_account","inappropriate","other"].includes(b.reason)?b.reason:"";
+    const details=String(b.details||"").trim().slice(0,1500);
+    if(!reason)return fail("Pilih alasan laporan yang tersedia.");
+    const post=await sql`SELECT id,owner_id,body FROM feed_posts WHERE id=${reportPost[1]} AND status='published' LIMIT 1`;
+    if(!post.length)return fail("Postingan tidak ditemukan.",404);
+    if(post[0].owner_id===user.sub)return fail("Kamu tidak dapat melaporkan postingan sendiri.",400);
+    if(await isBlocked(user.sub,post[0].owner_id))return fail("Postingan tidak tersedia.",404);
+    const duplicate=await sql`SELECT id FROM user_reports WHERE reporter_id=${user.sub} AND reported_post_id=${post[0].id} AND status IN ('open','reviewing') LIMIT 1`;
+    if(duplicate.length)return fail("Postingan ini sudah kamu laporkan dan sedang ditinjau.",409);
+    const rows=await sql`INSERT INTO user_reports(reporter_id,reported_user_id,reported_post_id,reason,details,reference_url)
+      VALUES(${user.sub},${post[0].owner_id},${post[0].id},${reason},${details},${"/index.html?post="+post[0].id}) RETURNING id,status,created_at`;
+    return json({ok:true,data:rows[0]},201);
+  }
   // Saved posts: private to the signed-in owner.
   if(path==="/api/feed/saved"&&req.method==="GET"){
     const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
