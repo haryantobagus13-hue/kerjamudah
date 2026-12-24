@@ -4,11 +4,13 @@ Dokumen ini adalah satu-satunya catatan progres berjalan. Setelah pekerjaan berm
 
 - Repository: https://github.com/haryantobagus13-hue/kerjamudah
 - Branch: `main`
-- Commit API Feed terbaru: `8198411b2b1241d86d44384ee459b5149f12985d` (ambil komentar terbaru).
-- Commit frontend Feed terbaru: `653ef297bcb7e75d4a3dfb960d2c3ace45e29140`.
-- Head MAIN saat pembaruan catatan ini: `653ef297bcb7e75d4a3dfb960d2c3ace45e29140`.
-- Tanggal: 24 Desember 2026.
-- Fokus aktif: perbaiki workflow build Android, hasilkan Signed Release APK dari MAIN terbaru, lalu verifikasi signature, isi paket, dan uji emulator.
+- Head MAIN sebelum pembaruan catatan ini: `b275af39f9901a87fd3fa2044090d84623fe9a65`.
+- Tanggal: 25 Desember 2026.
+- Fokus aktif: verifikasi perbaikan unggah Feed, penguncian scroll/unduhan saat modal, cache satu halaman 60 detik, koneksi, dan editor foto profil/sampul; lanjutkan validasi API, browser, dan Signed Release APK.
+- Selesai terbaru: memperbaiki selector formulir unggah yang menghentikan proses sebelum upload; memperbaiki selector pemulihan modal; modal unggah/notifikasi mengunci latar dan menghentikan media; perpindahan SPA menyimpan satu halaman sebelumnya dengan event listener tetap utuh selama maksimal 60 detik dan membuang cache medianya setelah kedaluwarsa; retry hanya untuk GET/HEAD agar POST tidak terkirim ganda; foto sampul dan avatar dapat diganti langsung dari Profil; editor foto di Pengaturan dihapus; gaya riwayat, teks bantuan, dan kontrol pilih semua diperhalus.
+- Database produksi: kolom `user_profiles.cover_url` ditambahkan secara aditif melalui migrasi `0014_profile_cover_image.sql`; pemeriksaan produksi mengonfirmasi kolom tersedia dan data profil lama tetap ada. Tidak ada data akun/profil yang dihapus.
+- Belum selesai: uji manual unggah foto/video dengan akun aktif; uji ganti sampul/avatar dari galeri dan reload; uji navigasi kembali sebelum/sesudah 60 detik, modal unggah/notifikasi, serta pemulihan koneksi; tunggu API checks dan Signed Release APK terbaru.
+- Langkah berikut: pastikan workflow commit terbaru lulus, verifikasi Worker produksi dan website, lalu uji alur nyata di browser/emulator sebelum menyatakan APK siap.
 
 ### Pengendalian iklan mengganggu pada APK Android
 - Permintaan pengguna: hilangkan iklan yang muncul terus-menerus/mengganggu dari APK Android, tetapi simpan nama jaringan, domain asal, ID zona, dan kode integrasinya di catatan agar bisa dipasang kembali bila diminta.
@@ -31,10 +33,10 @@ Dokumen ini adalah satu-satunya catatan progres berjalan. Setelah pekerjaan berm
   ```
 - Filter diterapkan hanya pada hasil salinan aset Capacitor Android setelah `npx cap sync android`: build menghapus pemanggilan skrip Monetag dan skrip pop/direct-link Adsterra dari file HTML APK serta integrasi Monetag dari `sw.js` APK. Filter APK hanya memverifikasi aset Android hasil `cap sync`; sumber pop-up sudah dibersihkan dari HTML website dan service worker. Banner Adsterra `/22/` dan Native `/21/` tetap dipertahankan di website.
 - Build workflow Debug dan Signed Release kini memverifikasi bahwa aset Android hasil `cap sync` bebas dari skrip pop-up. Pemeriksaan lama keliru mewajibkan setidaknya satu skrip terhapus pada tahap build, padahal sumber website telah dibersihkan sebelumnya; keadaan bersih dianggap gagal walau memang tidak ada skrip tersisa. Pemeriksaan diganti menjadi validasi hasil akhir: gagal hanya jika salah satu sumber pop-up masih ada.
-- Pemeriksaan pola filter dengan contoh HTML/JavaScript lulus: skrip Monetag dan pop/direct-link Adsterra terhapus, sedangkan banner Adsterra `/22/` tetap dipertahankan. Build Debug run `51627510837` dan Signed Release run `51627518475` sedang berjalan untuk commit workflow terbaru sebelum penambahan menu informasi iklan; perubahan menu ini memicu build baru. APK belum dinyatakan selesai sampai artefak dan pemeriksaan emulator selesai.
+- Pemeriksaan pola filter dengan contoh HTML/JavaScript lulus: skrip Monetag dan pop/direct-link Adsterra terhapus, sedangkan banner Adsterra `/22/` tetap dipertahankan. Untuk MAIN terbaru sebelum pembaruan catatan ini, Debug run `51636156427`, Signed Release run `51636156426`, dan API checks run `51636156462` masih antre (queued). APK belum dinyatakan selesai sampai artefak, signature/package, izin, dan uji emulator selesai.
 - Menu khusus **Informasi iklan** ditambahkan untuk APK Android dan dapat dibuka dari halaman Profil (juga dari sidebar pada layar lebar). Ini memastikan aksesnya tersedia pada layar HP ketika sidebar disembunyikan. Menu menampilkan nama jaringan (Monetag dan Adsterra), jenis integrasi, domain asal (`quge5.com`, `5gvci.com`, `bicea.org`, `afders.org`), dan ID zona. Menu tidak menjalankan atau memuat ulang kode iklan. Website tidak menampilkan menu ini.
 - APK tidak memuat integrasi pop-up yang diarsipkan. Website mempertahankan Adsterra Banner `/22/` dan Native `/21/`; Google AdSense Auto Ads dinonaktifkan di website. Menu info iklan pada APK tetap menjadi arsip informasi, bukan pemuat iklan.
-- Status build: workflow sebelumnya gagal karena pemeriksaan mengharuskan ada perubahan file, padahal semua sumber pop-up sudah tidak ada di aset website. Workflow diperbaiki agar memeriksa bahwa sumber tersebut benar-benar tidak tersisa. Build Debug dan Signed Release baru harus selesai, artifact harus tersedia, signature/package/izin harus diverifikasi, dan emulator harus berhasil sebelum APK dinyatakan siap.
+- Status build: pemeriksaan aset Android telah diubah agar hasil bersih diterima dan hanya gagal bila sumber pop-up masih ditemukan. Build Debug dan Signed Release terbaru masih antre; artefak, signature/package/izin, dan emulator belum diverifikasi untuk commit terbaru.
 - Catatan teknis: kode iklan diarsipkan di dokumen ini sebagai referensi pemasangan kembali; tidak ada kredensial rahasia yang disimpan.
 
 
