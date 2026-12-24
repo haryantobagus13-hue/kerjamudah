@@ -11,6 +11,7 @@
   const REFRESH_KEY = "km_refresh_token";
   const REFRESH_AFTER_SECONDS = 5 * 60;
   let refreshInProgress = null;
+  let logoutStarted = false;
 
   const getToken = () => TOKEN_KEYS.map(key => localStorage.getItem(key)).find(Boolean) || "";
   const setToken = value => TOKEN_KEYS.forEach(key => value ? localStorage.setItem(key, value) : localStorage.removeItem(key));
@@ -73,7 +74,9 @@
         });
         const result = await response.json().catch(() => null);
         if (response.status === 401) { clearSession(); return false; }
+        if (logoutStarted) return false;
         if (!response.ok || !result?.ok || !result.data?.token || !result.data?.refresh_token) return true;
+        if (logoutStarted) return false;
         setToken(result.data.token);
         setRefreshToken(result.data.refresh_token);
         setUser(result.data.user);
@@ -129,10 +132,8 @@
     location.replace("./login.html?next=" + encodeURIComponent(next));
   }
 
-  let logoutStarted = false;
   function logout() {
     if (logoutStarted) return;
-    if (!confirm("Keluar dari akun KerjaMudah?\\n\\nKamu perlu Masuk kembali untuk menggunakan fitur akun.")) return;
     logoutStarted = true;
     const refreshToken = getRefreshToken(), token = getToken();
     // Clear local credentials immediately so the app cannot silently restore this account.
@@ -155,7 +156,8 @@
 
   // Delegated handling also covers logout controls added by page navigation/rendering.
   document.addEventListener("click", event => {
-    const button = event.target.closest("[data-session-logout]");
+    const target = event.target instanceof Element ? event.target : event.target?.parentElement;
+    const button = target?.closest("[data-session-logout]");
     if (!button) return;
     event.preventDefault();
     logout();
