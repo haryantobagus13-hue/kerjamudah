@@ -4,8 +4,8 @@ Dokumen ini adalah satu-satunya catatan progres berjalan. Setelah pekerjaan berm
 
 - Repository: https://github.com/haryantobagus13-hue/kerjamudah
 - Branch: `main`
-- Commit kode aplikasi terakhir: `b64ec8aa6e305f942fa8aa5097c45e7a193c3de9`
-- Head MAIN saat catatan ini diperbarui: `a158e99b2feed57a4c849fae2df0ab05a9856f10` (commit dokumentasi sebelumnya; catatan ini akan menjadi commit berikutnya).
+- Commit kode aplikasi terakhir: `e423e8454f881c2ea2e5c22117b629cd278bf972`
+- Head MAIN sebelum pembaruan catatan ini: `e423e8454f881c2ea2e5c22117b629cd278bf972`.
 - Tanggal: 24 Desember 2026.
 - Fokus aktif: uji runtime composer foto/video, lanjutkan port aksi Feed, uji Chat realtime dua akun, dan validasi PWA offline.
 
@@ -23,16 +23,19 @@ Dokumen ini adalah satu-satunya catatan progres berjalan. Setelah pekerjaan berm
 - JavaScript frontend lolos pemeriksaan sintaks setelah perbaikan callback progres unggah. Kesalahan sintaks sementara pada commit `5d59c29` sudah diperbaiki di `b64ec8a`.
 - **APK Debug untuk `b64ec8a` berhasil dibangun, dipasang, dan diluncurkan di emulator.** Artifact `kerjamudah-android-debug` tersedia, ukuran 6,515,233 byte. Workflow run: https://github.com/haryantobagus13-hue/kerjamudah/actions/runs/51619048782
 - **Signed Release APK untuk `b64ec8a` berhasil dibangun, tanda tangan/package/izin diverifikasi, dipasang, dan diluncurkan di emulator.** Artifact `kerjamudah-android-release` tersedia, ukuran 5,116,189 byte. Workflow run: https://github.com/haryantobagus13-hue/kerjamudah/actions/runs/51619048917
+- Composer kini mencegah perubahan lampiran/penutupan modal saat proses terbit berlangsung. Jika unggahan thumbnail gagal, sesi multipart thumbnail dicoba di-abort; jika pengguna menutup composer atau menghapus file setelah kegagalan, sesi multipart yang tertinggal untuk file tersebut juga dicoba dibatalkan. Mekanisme resume tetap aktif selama composer dipertahankan untuk percobaan ulang.
+- Perbaikan cleanup sesi multipart dibuat pada commit `e423e8454f881c2ea2e5c22117b629cd278bf972`. Signed Release build untuk commit ini sedang berjalan (workflow run `51621016869`); belum ada hasil build baru untuk perubahan cleanup.
 - Tidak ada perubahan database/migrasi, data akun, deployment Worker/Pages, atau perubahan produksi dalam siklus ini.
 
 ### Belum selesai
-1. Uji composer media sungguhan di browser dan APK: foto tunggal, banyak foto, video, batas ukuran/durasi, pembatalan, jaringan terputus/resume, thumbnail gagal, publikasi gagal, dan pastikan cleanup media yatim berjalan.
-2. Audit kontrak upload multipart end-to-end: bentuk respons `list-parts`, penandatanganan part, complete/abort, jenis MIME yang diterima Worker, serta struktur `media_items`.
-3. Port dan uji sisa aksi Feed ke shell utama: komentar (7 terbaru + lihat semua/sembunyikan), follow pemilik, simpan/laporkan posting, analitik pemilik, filter/paginasi, dan draft. Pastikan seluruh tombol memiliki handler.
-4. Uji Chat runtime dua akun: handshake WebSocket, kirim/terima, tidak ada pesan ganda, reconnect/offline, unread badge/mark-as-read, foto/video/file/lokasi, pencarian, pin, dan fallback polling.
-5. Validasi Service Worker v42 di browser/PWA: instalasi, precache aset shell, pembaruan cache, dan mode offline.
-6. Uji seluruh Feed dan Chat pada web/APK. Hapus kode lama seperti `feed.js` hanya setelah seluruh fitur pengganti terbukti lengkap, semua referensi diperiksa, dan runtime test lulus.
-7. Setelah uji selesai, lakukan audit keamanan/otorisasi route Chat, akses lampiran, batas file, lokasi, presence, broadcast, retry, dan idempotensi.
+1. Tunggu Signed Release build untuk commit `e423e84` selesai; periksa hasil build, verifikasi APK, instalasi/emulator, dan artifact. Setelah itu jalankan pemeriksaan sintaks/API yang sesuai untuk commit tersebut.
+2. Uji composer media sungguhan di browser dan APK: foto tunggal, banyak foto, video, batas ukuran/durasi, pembatalan, jaringan terputus/resume, thumbnail gagal, publikasi gagal, dan pastikan cleanup media yatim berjalan.
+3. Audit kontrak upload multipart end-to-end: bentuk respons `list-parts`, penandatanganan part, complete/abort, jenis MIME yang diterima Worker, serta struktur `media_items`.
+4. Port dan uji sisa aksi Feed ke shell utama: komentar (7 terbaru + lihat semua/sembunyikan), follow pemilik, simpan/laporkan posting, analitik pemilik, filter/paginasi, dan draft. Pastikan seluruh tombol memiliki handler.
+5. Uji Chat runtime dua akun: handshake WebSocket, kirim/terima, tidak ada pesan ganda, reconnect/offline, unread badge/mark-as-read, foto/video/file/lokasi, pencarian, pin, dan fallback polling.
+6. Validasi Service Worker v42 di browser/PWA: instalasi, precache aset shell, pembaruan cache, dan mode offline.
+7. Uji seluruh Feed dan Chat pada web/APK. Hapus kode lama seperti `feed.js` hanya setelah seluruh fitur pengganti terbukti lengkap, semua referensi diperiksa, dan runtime test lulus.
+8. Setelah uji selesai, lakukan audit keamanan/otorisasi route Chat, akses lampiran, batas file, lokasi, presence, broadcast, retry, dan idempotensi.
 8. Periksa apakah ada kebutuhan migrasi Durable Object tambahan sebelum deployment; jangan melakukan deployment hanya berdasarkan keberadaan binding.
 
 ## 2. Keputusan produk dan arsitektur yang wajib dipertahankan
