@@ -23,12 +23,12 @@
 <div class="km-adsterra-wrap km-adsterra-banner-mobile"><p class="km-adsterra-label">Iklan</p><div id="container-d266966ca5b832615f3d1d363c76a227"></div><script>atOptions={'key':'d266966ca5b832615f3d1d363c76a227','format':'iframe','height':50,'width':320,'params':{}};</script><script data-cfasync="false" src="https://bicea.org/22/d266966ca5b832615f3d1d363c76a227"></script></div>
 <div class="km-adsterra-wrap km-adsterra-banner-wide"><p class="km-adsterra-label">Iklan</p><div id="container-13d19d68f593c8be0576bb4c15e0b6d4"></div><script>atOptions={'key':'13d19d68f593c8be0576bb4c15e0b6d4','format':'iframe','height':90,'width':728,'params':{}};</script><script data-cfasync="false" src="https://bicea.org/22/13d19d68f593c8be0576bb4c15e0b6d4"></script></div>
 <section class="my-profile-card">
- <div class="my-cover"><span>KerjaMudah</span></div>
+ <div class="my-cover" id="myCover"><span>KerjaMudah</span><label class="my-cover-edit" for="myCoverFile">✎ Edit Sampul</label><input id="myCoverFile" type="file" accept="image/jpeg,image/png,image/webp" hidden></div>
  <div class="my-identity">
-  <div id="myAvatar" class="my-avatar">KM</div>
+  <div class="my-avatar-wrap"><div id="myAvatar" class="my-avatar">KM</div><label class="my-avatar-edit" for="myAvatarFile" aria-label="Edit foto profil">✎</label><input id="myAvatarFile" type="file" accept="image/jpeg,image/png,image/webp" hidden></div>
   <div class="my-identity-copy"><h1 id="myName">Profil saya</h1><p id="myUsername"></p><p id="myBio" class="my-bio"></p></div>
   <a class="edit-profile-button" href="./account-settings.html">Edit Profil</a>
- </div>
+ </div><p id="myProfilePhotoStatus" class="my-profile-photo-status" role="status" aria-live="polite"></p>
  <div class="my-stats">
   <a id="myFriendsLink" href="#"><b id="myFriends">0</b><span>Teman</span></a>
   <a id="myFollowersLink" href="#"><b id="myFollowers">0</b><span>Pengikut</span></a>
