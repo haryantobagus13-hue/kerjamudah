@@ -166,7 +166,7 @@
         history.back();
         return;
       }
-      if (isHome) {
+      if (isHome || page === "login.html") {
         if (confirm("Ingin keluar dari KerjaMudah?\n\nApakah kamu yakin ingin keluar dari aplikasi? Kamu bisa kembali kapan saja.")) {
           if (appPlugin?.exitApp) appPlugin.exitApp();
           else if (history.length > 1) history.back();
