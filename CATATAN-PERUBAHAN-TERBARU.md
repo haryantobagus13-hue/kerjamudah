@@ -37,6 +37,34 @@ Dokumen ini adalah satu-satunya catatan progres berjalan. Setelah pekerjaan berm
 - Status verifikasi: filter iklan pada workflow sudah diperbaiki; menu informasi iklan kini ditambahkan untuk Android. Menunggu build baru setelah perubahan menu, lalu periksa isi APK hasil build dan uji aplikasi di emulator/perangkat. Sampai verifikasi selesai, jangan menyatakan iklan sudah hilang dari APK terpasang.
 - Catatan teknis: kode iklan diarsipkan di dokumen ini sebagai referensi pemasangan kembali; tidak ada kredensial rahasia yang disimpan.
 
+
+### Pengendalian iklan mengganggu pada website
+- Permintaan pengguna: website juga dibersihkan dari iklan yang mengganggu; pertahankan hanya iklan yang tampil wajar di dalam area halaman dan simpan nama jaringan serta domain sumber di catatan.
+- Dinonaktifkan dari seluruh halaman HTML website:
+  - **Monetag — Pop-up / Pop-under**: `https://quge5.com/88/tag.min.js`, zone `327114`.
+  - **Adsterra — Pop / Direct Link**: `https://bicea.org/14/931ce05367ffb7b96c7b8ef76b8a6f2c`.
+  - **Adsterra — Pop / Direct Link**: `https://afders.org/1/f7d9435d7e259a807ef3dc145485981a`.
+  - **Monetag — Service Worker / push-pop delivery**: domain `5gvci.com`, zone `12558869`, import `https://5gvci.com/act/files/service-worker.min.js?r=sw`; integrasi dihapus dari `frontend/sw.js`.
+  - **Google AdSense Auto Ads**: pemuatan otomatis dari `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2395723394277924` dihapus dari halaman yang memuatnya. `autoAds` pada `frontend/adsense-config.js` juga dimatikan sebagai pengaman agar format overlay otomatis tidak aktif kembali.
+- Kode integrasi yang diarsipkan untuk referensi (jangan aktifkan ulang tanpa permintaan):
+  ```html
+  <script src="https://quge5.com/88/tag.min.js" data-zone="327114" async data-cfasync="false"></script>
+  <script data-cfasync="false" src="https://bicea.org/14/931ce05367ffb7b96c7b8ef76b8a6f2c"></script>
+  <script data-cfasync="false" src="https://afders.org/1/f7d9435d7e259a807ef3dc145485981a"></script>
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2395723394277924" crossorigin="anonymous"></script>
+  ```
+  ```js
+  /* Monetag service worker integration yang dilepas */
+  self.options = { "domain": "5gvci.com", "zoneId": 12558869 };
+  self.lary = "";
+  importScripts('https://5gvci.com/act/files/service-worker.min.js?r=sw');
+  ```
+- Tetap dipertahankan sebagai iklan in-page:
+  - **Adsterra Banner**: domain `bicea.org`, path `/22/` (ukuran 300×250, 320×50, dan 728×90).
+  - **Adsterra Native Banner**: domain `bicea.org`, path `/21/`, native placement pada halaman Jelajahi.
+- Tidak ada database, akun pengguna, atau API yang diubah. Versi cache service worker dinaikkan dari `kerjamudah-preview-v42` ke `kerjamudah-preview-v43` agar browser memperbarui aset website setelah deploy.
+- Status verifikasi: kode sumber HTML dan service worker diperbarui di MAIN. Setelah deploy website, perlu uji browser untuk memastikan tidak ada pop-up yang tersisa dan banner in-page tetap tampil. Iklan pihak ketiga yang sudah disisipkan dari cache lama mungkin baru hilang setelah halaman/service worker diperbarui.
+
 ## 1. Status terkini
 
 ### Verifikasi duplikasi lanjutan
