@@ -186,7 +186,7 @@ try{
  await page.locator("#userSearch").fill("Pemilik");
  await page.locator("#userSearchForm button").click();
  await page.locator("[data-follow-user]").waitFor({state:"visible"});
- const exploreProfileNavigation=page.waitForURL(url=>url.pathname.endsWith("/public-profile.html"),{waitUntil:"commit",timeout:15000});
+ const exploreProfileNavigation=page.waitForURL(url=>(url.pathname.endsWith("/public-profile")||url.pathname.endsWith("/public-profile.html")),{waitUntil:"commit",timeout:15000});
  await page.locator('[data-open-user="'+ownerId+'"]').first().click({noWaitAfter:true});
  await exploreProfileNavigation;
  const visited=await page.evaluate(()=>JSON.parse(localStorage.getItem("km_explore_profile_history_v1")||"[]"));
