@@ -25,16 +25,37 @@ async function loadNativeGoogleAuth(){
  if(!nativeAuth?.signInWithGoogle||!nativeAuth?.getIdToken)throw new Error("Modul login Google native belum tersedia di APK ini. Buat ulang APK terbaru.");
  return nativeAuth;
 }
+function firebaseTokenEmail(token){
+ try{
+  const part=String(token||"").split(".")[1];if(!part)return "";
+  const normalized=part.replace(/-/g,"+").replace(/_/g,"/");
+  const payload=JSON.parse(atob(normalized+"=".repeat((4-normalized.length%4)%4)));
+  return String(payload.email||"").trim().toLowerCase();
+ }catch{return ""}
+}
+function googleBackendFailure(error,email=""){
+ const account=email?"Akun Google "+email+" sudah terverifikasi. ":"";
+ if(error?.status===402)return account+"Server KerjaMudah belum dapat membuat sesi karena database menolak permintaan (HTTP 402). Coba lagi setelah layanan database pulih.";
+ if(error?.status===503||error?.status>=500)return account+"Layanan KerjaMudah sedang bermasalah. Akun Google tetap aman; silakan coba lagi nanti.";
+ return error?.message||"Login Google belum berhasil. Silakan coba lagi.";
+}
 async function completeNativeGoogleLogin(nativeAuth){
  const tokenResult=await nativeAuth.getIdToken({forceRefresh:true});
  const idToken=tokenResult?.token;
  if(!idToken)throw new Error("Token Google tidak diterima. Silakan ulangi login.");
- saveSession(await backend("google",{firebase_id_token:idToken}));
+ const email=firebaseTokenEmail(idToken);
+ if(statusEl&&email)statusEl.textContent="Akun Google terpilih: "+email+". Menyiapkan sesi KerjaMudah...";
+ try{saveSession(await backend("google",{firebase_id_token:idToken}));}
+ catch(error){error.googleEmail=email;throw error;}
 }
 async function resumePendingNativeGoogleLogin(){
  if(!isNativeCapacitorApp())return;
  try{const nativeAuth=await loadNativeGoogleAuth();const pending=await nativeAuth.getPendingAuthResult();if(pending?.user)await completeNativeGoogleLogin(nativeAuth);}
- catch(error){if(error?.code&&error.code!=="NO_PENDING_AUTH_RESULT")console.warn("Pending Google sign-in was not resumed:",error);}
+ catch(error){
+  if(error?.code==="NO_PENDING_AUTH_RESULT")return;
+  console.warn("Pending Google sign-in was not resumed:",error);
+  if(statusEl)statusEl.textContent=googleBackendFailure(error,error?.googleEmail||"");
+ }
 }
 async function getWebFirebaseAuth(){
  const appSdk=await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js");
@@ -48,13 +69,15 @@ async function resumeWebGoogleRedirect(){
   const {authSdk,firebaseAuth}=await getWebFirebaseAuth();
   const credential=await authSdk.getRedirectResult(firebaseAuth);
   if(credential?.user){
-   if(statusEl)statusEl.textContent="Memverifikasi akun Google...";
-   saveSession(await backend("google",{firebase_id_token:await credential.user.getIdToken(true)}));
+   const email=String(credential.user.email||"").trim().toLowerCase();
+   if(statusEl)statusEl.textContent=email?"Akun Google terpilih: "+email+". Menyiapkan sesi KerjaMudah...":"Memverifikasi akun Google...";
+   try{saveSession(await backend("google",{firebase_id_token:await credential.user.getIdToken(true)}));}
+   catch(error){error.googleEmail=email;throw error;}
   }
  }catch(error){
   if(statusEl)statusEl.textContent=error?.code?.includes("unauthorized-domain")
    ?"Domain KerjaMudah belum diizinkan di Firebase Authentication."
-   :(error?.message||"Login Google belum berhasil. Silakan coba lagi.");
+   :googleBackendFailure(error,error?.googleEmail||"");
  }
 }
 async function googleLogin(){
@@ -74,10 +97,14 @@ async function googleLogin(){
   const isMobileBrowser=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
   if(isMobileBrowser){await authSdk.signInWithRedirect(firebaseAuth,provider);return;}
   const credential=await authSdk.signInWithPopup(firebaseAuth,provider);
-  saveSession(await backend("google",{firebase_id_token:await credential.user.getIdToken(true)}));
+  const email=String(credential.user.email||"").trim().toLowerCase();
+  if(statusEl)statusEl.textContent=email?"Akun Google terpilih: "+email+". Menyiapkan sesi KerjaMudah...":"Memverifikasi akun Google...";
+  try{saveSession(await backend("google",{firebase_id_token:await credential.user.getIdToken(true)}));}
+  catch(error){error.googleEmail=email;throw error;}
  }catch(error){
   const code=String(error.code||error.message||"");let message="Login Google belum berhasil. Periksa koneksi internet lalu coba lagi.";
-  if(code.includes("auth/unauthorized-domain"))message="Domain KerjaMudah belum diizinkan di Firebase Authentication.";
+  if(error?.status===402||error?.status===503||error?.status>=500)message=googleBackendFailure(error,error?.googleEmail||"");
+  else if(code.includes("auth/unauthorized-domain"))message="Domain KerjaMudah belum diizinkan di Firebase Authentication.";
   else if(code.includes("auth/operation-not-allowed")||code.includes("OPERATION_NOT_ALLOWED"))message="Login Google belum diaktifkan pada Firebase Authentication.";
   else if(code.includes("auth/popup-closed-by-user")||code.includes("SIGN_IN_CANCELED"))message="Proses login Google dibatalkan. Silakan coba lagi.";
   else if(code.includes("auth/popup-blocked"))message="Pop-up login Google diblokir browser. Gunakan browser utama lalu coba lagi.";
