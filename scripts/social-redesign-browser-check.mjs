@@ -7,6 +7,13 @@ const apiBase="https://kerjamudah-api-test.haryantobagus13.workers.dev";
 const browser=await chromium.launch({headless:true});
 const page=await browser.newPage({viewport:{width:390,height:844}});
 const errors=[],calls=[];
+const signedOutPage=await browser.newPage({viewport:{width:390,height:844}});
+signedOutPage.on("dialog",dialog=>dialog.accept());
+await signedOutPage.goto(base+"/",{waitUntil:"domcontentloaded"});
+await signedOutPage.waitForURL("**/login.html**",{timeout:15000});
+assert(signedOutPage.url().includes("/login.html"),"Pengunjung tanpa sesi tidak boleh melihat Beranda.");
+await signedOutPage.close();
+console.log("PASS pengunjung tanpa sesi dialihkan ke Login sebelum feed ditampilkan.");
 const conversationId="22222222-3333-4444-8555-666666666666";
 const ownerId="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const me={id:"99999999-9999-4999-8999-999999999999",full_name:"QA Social",username:"qa-social",role:"member"};
@@ -118,7 +125,8 @@ try{
  await page.locator(".gallery-viewer-next").click();
  assert(await page.locator(".gallery-viewer-count").textContent()==="5 / 6","Navigasi galeri harus dapat membuka foto berikutnya.");
  await page.locator(".gallery-viewer-close").click();
- await page.locator('button[data-create="info"]').click();
+ await page.locator("#openCreatePost").click();
+ await page.locator('[data-select-create="info"]').click();
  assert(await page.locator("#createDialog").evaluate(el=>el.open),"Dialog buat postingan harus terbuka.");
  assert(await page.locator("#postMedia").getAttribute("multiple")!==null,"Pemilih lampiran harus mendukung beberapa foto.");
  await page.locator("#postMedia").setInputFiles([
@@ -160,7 +168,8 @@ try{
  const nav=await page.locator(".bottom-nav").innerText();assert(["Beranda","Jelajahi","Pesan","Profil"].every(x=>nav.includes(x)),"Navigasi utama tidak sesuai.");
  for(const item of [{v:"job",n:1},{v:"service",n:1},{v:"skill",n:1},{v:"",n:4}]){await page.locator('[data-feed-filter="'+item.v+'"]').click();await page.waitForFunction(n=>document.querySelectorAll("#feedList .post-card").length===n,item.n)}
  console.log("PASS feed: Semua, Lowongan, Jasa, Keahlian dan empat jenis postingan.");
- await page.locator('[data-create="info"]').click();
+ await page.locator("#openCreatePost").click();
+ await page.locator('[data-select-create="info"]').click();
  assert(await page.locator("#cityLabel").isHidden(),"Post informasi tidak boleh meminta kota.");
  assert(await page.locator("#wageLabel").isHidden(),"Post informasi tidak boleh meminta upah.");
  await page.locator("#postBody").fill("Berbagi tips mencari pekerjaan.");
@@ -174,6 +183,18 @@ try{
  assert(infoCall&&JSON.parse(infoCall.body).post_type==="info","Post informasi tidak dikirim sebagai tipe info.");
  console.log("PASS komposer informasi tanpa upah/lokasi.");
  await page.goto(base+"/explore.html",{waitUntil:"domcontentloaded"});
+ assert(await page.locator(".social-header a[href=\"./profile.html\"]").count()===0,"Tautan Profil di kanan atas Jelajahi harus dihapus.");
+ assert(!(await page.locator("body").innerText()).includes("Masukkan nama atau username untuk mulai mencari"),"Helper copy pencarian lama harus dihapus.");
+ await page.locator("#userSearch").fill("Pemilik");
+ await page.locator("#userSearchForm button").click();
+ await page.locator("[data-follow-user]").waitFor({state:"visible"});
+ await page.locator('[data-open-user="'+ownerId+'"]').first().click();
+ await page.waitForURL("**/public-profile.html?id="+ownerId);
+ const visited=await page.evaluate(()=>JSON.parse(localStorage.getItem("km_explore_profile_history_v1")||"[]"));
+ assert(visited.length===1&&visited[0].id===ownerId,"Profil yang dibuka harus tersimpan di riwayat Jelajahi.");
+ await page.goto(base+"/explore.html",{waitUntil:"domcontentloaded"});
+ assert(await page.locator(".explore-history-profile").count()===1,"Riwayat profil harus tampil langsung di bawah judul Jelajahi.");
+ assert((await page.locator(".explore-history-profile").first().innerText()).includes("Pemilik Lowongan"),"Riwayat harus menampilkan nama profil.");
  await page.locator("#userSearch").fill("Pemilik");
  await page.locator("#userSearchForm button").click();
  await page.locator("[data-follow-user]").waitFor({state:"visible"});
