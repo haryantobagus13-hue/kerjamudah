@@ -6,8 +6,8 @@ Dokumen ini adalah **satu-satunya catatan progres berjalan**. Setiap selesai sat
 - Branch kerja: `main`
 - Head kode aplikasi terakhir yang dicatat: `7c3349aac1704ab19c3b7904a6c5945fe227593c`; commit dokumentasi terbaru: `042448801ef825d0fe374db7e98ee96a0640c508` (catatan ini diperbarui pada commit tersebut).
 - Terakhir diperbarui: 24 Desember 2026
-- Fokus aktif: integrasikan composer unggah media Feed ke shell utama; konsolidasikan implementasi lama setelah pengganti lulus uji; lanjutkan uji runtime Chat dua akun.
-- Status rilis: API checks, APK Debug, dan Signed Release untuk head aplikasi `7c3349a` lulus; kedua APK dipasang dan dijalankan di emulator. Artifact Signed Release tersedia. Perbaikan precache PWA terbaru sudah masuk MAIN; build Debug/Release dan API checks yang dipicu oleh perubahan ini sedang berjalan.
+- Fokus aktif: validasi build terbaru dan uji composer foto/video; setelah itu port sisa aksi Feed dan uji Chat realtime dua akun.
+- Status rilis: API checks untuk Service Worker v42 lulus. Build Debug pada commit `0b26641` gagal karena Maven Central membalas HTTP 429 (rate limit dependency), bukan karena kesalahan kode; Signed Release saat pemeriksaan terakhir masih berjalan. Composer media baru masuk MAIN setelah run tersebut, sehingga perlu validasi/build ulang.
 
 ## 1. Posisi pekerjaan sekarang
 
@@ -28,6 +28,8 @@ Dokumen ini adalah **satu-satunya catatan progres berjalan**. Setiap selesai sat
 - Perubahan integrasi Chat dibuat di MAIN pada commit `95d972cb6042cf0498c4a9f96537f10c42275a27`; koreksi pembentukan URL WebSocket dibuat pada commit `650d2e84c55925255f9fdea2b03ea57b9aa91124`.
 - Feed utama `app-v2.js` sekarang merender lampiran foto/video dari struktur `media_items` maupun media tunggal. Foto memakai thumbnail lebih dahulu, mengunduh foto asli saat masuk viewport, membatalkan unduhan saat keluar viewport, dan memakai cache terbatas 24 MB/maksimal 2 item. Permintaan lama dibatalkan saat feed dirender ulang.
 - Feed utama kini menampilkan galeri foto 1–4+ dengan viewer, dan video memakai poster serta tombol putar manual (tanpa autoplay), kontrol video, fullscreen, serta pause saat keluar viewport atau aplikasi tidak aktif. Perubahan tampilan ada di `frontend/app-v2.css`.
+- Composer di shell utama `app-v2.js` kini mendukung pilihan dan pratinjau foto/video, penghapusan lampiran sebelum terbit, unggah multipart hanya saat tombol Terbitkan ditekan, progres unggah, resume bagian yang sudah selesai, thumbnail JPEG, dan pengiriman `media_items` untuk galeri foto atau `media_key`/`media_type` untuk satu video. Validasi: JPG/PNG/WebP maksimal 15 MB per foto; MP4/WebM/MOV maksimal 100 MB dan durasi maksimal 5 menit; maksimal 10 foto; video tidak boleh dicampur foto.
+- Jika penerbitan gagal setelah media selesai diunggah, kode mencoba menghapus media yang belum dipakai; kunci media dicatat segera setelah upload utama selesai agar kegagalan saat membuat thumbnail juga dibersihkan. Preview object URL dibersihkan saat lampiran dihapus atau composer ditutup.
 - Integrasi tampilan media dibuat pada commit `41f721496b0cdcc77b26356a99225d9612428172`, CSS pada `f74978444070d72c5d853658a6c7e010be38f14f`, dan cleanup observer/request pada `7c3349aac1704ab19c3b7904a6c5945fe227593c`.
 - Kecocokan protokol WebSocket diperiksa terhadap Worker: shell meminta `km-chat-v1` dan bearer subprotocol; Worker memvalidasi keduanya dan mengirim event `message` dengan `conversation_id`. Ini pemeriksaan kode, bukan bukti handshake runtime.
 - Catatan perlindungan dan hasil audit sudah ditulis ke GitHub MAIN dan diverifikasi dengan fetch ulang.
@@ -40,7 +42,7 @@ Dokumen ini adalah **satu-satunya catatan progres berjalan**. Setiap selesai sat
 3. Coordinator transport Chat dasar sudah ditambahkan ke shell utama: WebSocket utama, polling API fallback, reconnect bertahap, dan sinkronisasi percakapan. Tetap perlu diuji untuk race condition, reconnect, dan alur dua akun.
 4. Verifikasi integrasi WebSocket yang baru ditambahkan ke shell utama: validasi JavaScript, handshake pada Worker yang benar-benar berjalan, dan alur dua akun. Renderer Chat shell utama tetap menjadi UI; polling API adalah fallback transport.
 5. Uji end-to-end dengan dua akun nyata: kirim/terima pesan, pesan ganda, reconnect, unread badge, mark-as-read, foto, video, file, lokasi, pencarian, pin, dan kondisi offline.
-6. Integrasikan composer media ke shell utama: pilihan/pratinjau foto-video, upload multipart hanya saat posting diterbitkan, thumbnail, batas 15 MB foto/100 MB video, validasi durasi, dan pembersihan upload gagal. Pertahankan draft dan laporan posting bila dipindahkan.
+6. Uji composer media di browser dan APK dengan foto tunggal, beberapa foto, video, ukuran batas, durasi batas, jaringan putus, dan retry. Pastikan upload tidak dimulai saat file hanya dipilih dan media yatim dibersihkan saat publikasi gagal.
 7. Port komentar (7 terbaru + lihat semua), follow pemilik, simpan/laporkan posting, analitik pemilik, filter/paginasi, dan draft ke shell utama. Pastikan semua aksi punya handler.
 8. Validasi Service Worker v42 pada browser/PWA: instalasi, precache aset shell, pembaruan cache, dan mode offline.
 9. Uji Feed media dan seluruh aksi di web/APK, kemudian uji Chat realtime dua akun. Setelah pengganti terbukti berfungsi, baru bersihkan kode lama yang benar-benar duplikat.
@@ -48,7 +50,7 @@ Dokumen ini adalah **satu-satunya catatan progres berjalan**. Setiap selesai sat
 ### Belum dilakukan pada siklus audit Chat ini
 - Kode aplikasi berubah: integrasi transport realtime WebSocket + polling fallback ditambahkan ke shell utama di `frontend/app-v2.js`; konfigurasi precache PWA diperbaiki di `frontend/sw.js`.
 - Belum ada file atau kode yang dihapus.
-- Composer upload media Feed belum dipindahkan; media yang sudah ada di postingan hanya ditampilkan. Pembuatan postingan di shell utama belum dapat melampirkan file.
+- Composer upload media kini sudah dipindahkan ke shell utama; validasi runtime end-to-end masih belum dilakukan.
 - Belum ada perubahan database/migrasi atau data pengguna.
 - Tidak ada deployment Worker/Pages baru yang dilakukan pada siklus ini; pemeriksaan Cloudflare hanya membaca status deployment yang sudah ada.
 - API checks dan pemeriksaan sintaks seluruh JavaScript frontend untuk head `7c3349a` lulus (workflow #51616582871).
