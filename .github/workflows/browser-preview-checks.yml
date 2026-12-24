@@ -26,26 +26,36 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Wait for the social redesign Cloudflare Pages preview
+      - name: Resolve this commit's Cloudflare Pages preview deployment
+        id: pages-preview
         env:
-          PREVIEW_URL: https://feat-social-purple-redesign.kerjamudah.pages.dev
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "90b97e282478c2a4bd10b9824a185175"
         run: |
           for attempt in $(seq 1 30); do
-            if curl --fail --silent --show-error "$PREVIEW_URL/" -o /tmp/kerjamudah-preview.html; then
-              break
-            fi
-            if [ "$attempt" -eq 30 ]; then
-              echo "Cloudflare Pages preview did not become reachable."
-              exit 1
+            response=$(curl --fail --silent --show-error \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/kerjamudah/deployments?per_page=100")
+            preview_url=$(echo "$response" | jq -r --arg sha "$GITHUB_SHA" '
+              .result[] |
+              select(.environment == "preview" and .deployment_trigger.metadata.commit_hash == $sha and .latest_stage.status == "success") |
+              .url' | head -n 1)
+            if [ -n "$preview_url" ]; then
+              echo "url=$preview_url" >> "$GITHUB_OUTPUT"
+              curl --fail --silent --show-error "$preview_url/" -o /tmp/kerjamudah-preview.html
+              grep -q 'id="openCreatePost"' /tmp/kerjamudah-preview.html
+              grep -q 'id="postTypeDialog"' /tmp/kerjamudah-preview.html
+              exit 0
             fi
             sleep 10
           done
-          grep -q 'KerjaMudah' /tmp/kerjamudah-preview.html
+          echo "No successful Pages preview deployment found for commit $GITHUB_SHA."
+          exit 1
       - name: Install isolated Playwright browser test dependency
         run: npm install --no-save --no-package-lock playwright
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Test social redesign pages and responsive layouts
         env:
-          PREVIEW_URL: https://feat-social-purple-redesign.kerjamudah.pages.dev
+          PREVIEW_URL: ${{ steps.pages-preview.outputs.url }}
         run: node scripts/social-redesign-browser-check.mjs
