@@ -121,7 +121,7 @@
     } catch { renderActions(); return true; }
   }
   function requireLogin(message = "Silakan Masuk atau Daftar terlebih dahulu.") {
-    const page = location.pathname.replace(/\\/+$/, "").split("/").pop().toLowerCase();
+    const page = location.pathname.replace(/\/+$/, "").split("/").pop().toLowerCase();
     if (page === "login" || page === "login.html" || sessionStorage.getItem("km_login_redirecting") === "1") return;
     const next = safeNext(location.pathname + location.search + location.hash);
     try {
