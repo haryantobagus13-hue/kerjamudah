@@ -4,12 +4,11 @@ Dokumen ini adalah satu-satunya catatan progres berjalan. Setelah pekerjaan berm
 
 - Repository: https://github.com/haryantobagus13-hue/kerjamudah
 - Branch: `main`
-- Commit kode aplikasi terakhir: `e423e8454f881c2ea2e5c22117b629cd278bf972` (cleanup multipart).
-- Commit pembersihan duplikasi CSS terbaru: `637e90ab19f9d7f2c68bcef6d1fd9599e1365687`.
-- Commit catatan audit sebelumnya: `a553d4428169e4e0ecbda0a880fdbcedad4b3f6a`.
-- Head MAIN saat pembaruan catatan ini: `8c2b221cdf5f66716d98c0542252d4acfdf35098`.
+- Commit fitur Feed terbaru: `7abfc73b3f79f50c0c15ecaed54d12b1292d2e51` (komentar, simpan, laporkan).
+- Commit gaya Feed terbaru: `ba242d78ca87c1ac22adf70746697393b741d3fc`.
+- Head MAIN saat pembaruan catatan ini: `ba242d78ca87c1ac22adf70746697393b741d3fc`.
 - Tanggal: 24 Desember 2026.
-- Fokus aktif: tunggu workflow APK/API untuk commit pembersihan CSS, lalu lanjutkan uji runtime composer foto/video, port aksi Feed, Chat dua akun, dan PWA offline.
+- Fokus aktif: validasi sintaks/build perubahan Feed, lalu uji runtime upload media, Chat dua akun, dan PWA offline.
 
 ## 1. Status terkini
 
@@ -31,6 +30,9 @@ Dokumen ini adalah satu-satunya catatan progres berjalan. Setelah pekerjaan berm
 - JavaScript frontend lolos pemeriksaan sintaks setelah perbaikan callback progres unggah. Kesalahan sintaks sementara pada commit `5d59c29` sudah diperbaiki di `b64ec8a`.
 - **APK Debug untuk `b64ec8a` berhasil dibangun, dipasang, dan diluncurkan di emulator.** Artifact `kerjamudah-android-debug` tersedia, ukuran 6,515,233 byte. Workflow run: https://github.com/haryantobagus13-hue/kerjamudah/actions/runs/51619048782
 - **Signed Release APK untuk `b64ec8a` berhasil dibangun, tanda tangan/package/izin diverifikasi, dipasang, dan diluncurkan di emulator.** Artifact `kerjamudah-android-release` tersedia, ukuran 5,116,189 byte. Workflow run: https://github.com/haryantobagus13-hue/kerjamudah/actions/runs/51619048917
+- Shell Feed utama kini menampilkan tombol Simpan/Tersimpan dan Laporkan pada setiap kartu. Simpan memakai endpoint `POST/DELETE /api/feed/posts/:id/save`; status awal menggunakan `is_saved` dari API feed. Laporan memakai endpoint `POST /api/feed/posts/:id/report` yang sudah ada, dengan pilihan alasan dan keterangan melalui dialog tersendiri. Tidak ada route backend atau skema database baru.
+- Komentar tidak lagi memakai `prompt()`: tombol Komentar membuka panel inline, memuat komentar dari endpoint GET yang ada, menampilkan 7 komentar terbaru secara default, menyediakan Lihat semua/Sembunyikan, dan mengirim komentar melalui satu submit handler POST. Penghitung komentar diperbarui di kartu setelah berhasil.
+- Perubahan Feed dibuat hanya pada `frontend/app-v2.js` dan `frontend/app-v2.css`; tidak menghapus renderer legacy, mengubah database, atau mengubah konfigurasi/deployment Worker/Pages. Perlu uji runtime pada akun nyata untuk memastikan interaksi simpan/laporan/komentar bekerja pada data dan otorisasi sebenarnya.
 - Composer kini mencegah perubahan lampiran/penutupan modal saat proses terbit berlangsung. Jika unggahan thumbnail gagal, sesi multipart thumbnail dicoba di-abort; jika pengguna menutup composer atau menghapus file setelah kegagalan, sesi multipart yang tertinggal untuk file tersebut juga dicoba dibatalkan. Mekanisme resume tetap aktif selama composer dipertahankan untuk percobaan ulang.
 - Perbaikan cleanup sesi multipart dibuat pada commit `e423e8454f881c2ea2e5c22117b629cd278bf972`. Signed Release build run `51621016869` selesai sukses: APK Release ditandatangani, identitas package/izin diverifikasi, dipasang dan diluncurkan di emulator, artifact diunggah.
 - Audit duplikasi MAIN pada 24 Desember 2026: pohon repo berisi 126 file dan tidak ditemukan file dengan blob identik. Pemeriksaan deklarasi fungsi tidak menemukan nama fungsi ganda di file utama shell, modul Chat/Feed yang diperiksa, maupun Worker `index.js`, `feed.js`, `social.js`, `advanced.js`, `auth.js`, `firebase-auth.js`, `chat-inbox.js`, dan `fcm.js`.
@@ -48,7 +50,7 @@ Dokumen ini adalah satu-satunya catatan progres berjalan. Setelah pekerjaan berm
 ### Belum selesai
 1. Uji runtime composer media sungguhan di browser dan APK: foto tunggal, banyak foto, video, batas ukuran/durasi, pembatalan, jaringan terputus/resume, thumbnail gagal, publikasi gagal, dan cleanup media yatim.
 2. Audit kontrak upload multipart end-to-end: bentuk respons `list-parts`, penandatanganan part, complete/abort, jenis MIME yang diterima Worker, serta struktur `media_items`.
-3. Port dan uji sisa aksi Feed ke shell utama: komentar saat ini masih memakai `prompt` dan belum menampilkan 7 komentar terbaru; tombol simpan/laporkan belum muncul di `postCard`; backend laporan tersedia, endpoint simpan perlu dipastikan sebelum UI dipasang. Lanjutkan follow pemilik, analitik pemilik, filter/paginasi, dan draft. Pastikan seluruh tombol memiliki handler.
+3. Uji runtime interaksi Feed yang baru dipasang: komentar (7 terbaru, lihat semua/sembunyikan, kirim), simpan/hapus simpan, dan laporkan. Setelah itu lanjutkan follow pemilik, analitik pemilik, filter/paginasi, dan draft; pastikan setiap tombol memiliki handler.
 4. Uji Chat runtime dua akun: handshake WebSocket, kirim/terima, tidak ada pesan ganda, reconnect/offline, unread badge/mark-as-read, foto/video/file/lokasi, pencarian, pin, dan fallback polling.
 5. Validasi Service Worker v42 di browser/PWA: instalasi, precache aset shell, pembaruan cache, dan mode offline.
 6. Uji seluruh Feed dan Chat pada web/APK. Hapus kode lama seperti `feed.js` hanya setelah seluruh fitur pengganti terbukti lengkap, semua referensi diperiksa, dan runtime test lulus.
