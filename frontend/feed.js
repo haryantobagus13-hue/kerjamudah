@@ -140,7 +140,7 @@ async function loadPostComments(postId,showAll=false){
    (hiddenCount?'<button class="comments-expand" type="button" data-show-all-comments="'+esc(postId)+'">Lihat semua komentar ('+rows.length+')</button>':"")+
    '<div class="comments-list">'+(comments||"")+'</div>'+
    (showAll&&rows.length>5?'<button class="comments-collapse" type="button" data-hide-comments="'+esc(postId)+'">Sembunyikan komentar</button>':"")+
-   '<form class="comment-compose" data-comment-form="'+esc(postId)+'"><span class="comment-compose-avatar-wrap"><img class="comment-compose-avatar" src="'+esc(ownAvatar)+'" alt=""'+(ownAvatar?'':' hidden')+'><span class="comment-compose-avatar-fallback"'+(ownAvatar?' hidden':'')+'>'+ownInitial+'</span></span><textarea name="body" rows="1" maxlength="2000" required placeholder="Tulis komentar..."></textarea><button type="submit" aria-label="Kirim komentar">Kirim</button></form>';
+   '<form class="comment-compose" data-comment-form="'+esc(postId)+'"><span class="comment-compose-avatar-wrap"><img class="comment-compose-avatar" src="'+esc(ownAvatar)+'" alt="" onerror="this.hidden=true;this.nextElementSibling.hidden=false"'+(ownAvatar?'':' hidden')+'><span class="comment-compose-avatar-fallback"'+(ownAvatar?' hidden':'')+'>'+ownInitial+'</span></span><textarea name="body" rows="1" maxlength="2000" required placeholder="Tulis komentar..."></textarea><button type="submit" aria-label="Kirim komentar">Kirim</button></form>';
   section.querySelector("[data-show-all-comments]")?.addEventListener("click",()=>loadPostComments(postId,true));
   section.querySelector("[data-hide-comments]")?.addEventListener("click",()=>loadPostComments(postId,false));
   section.querySelector("[data-comment-form]")?.addEventListener("submit",async event=>{
