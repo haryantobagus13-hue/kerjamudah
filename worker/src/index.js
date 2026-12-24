@@ -193,6 +193,22 @@ async function handle(req,env){
   const session=await createPersistentSession(sql,user,req);
   return json({ok:true,data:{token:await issueToken(user,env,session.id),refresh_token:session.refreshToken,user}});
  }
+ if(path==="/api/auth/claim-password"&&req.method==="POST"){
+  let body;try{body=await readJson(req)}catch{return fail("Format data tidak valid.")}
+  let identity;try{identity=await verifyFirebaseIdToken(body.firebase_id_token)}catch{return fail("Sesi verifikasi email tidak valid. Buka tautan verifikasi email lalu coba lagi.",403)}
+  if(identity.emailVerified!==true)return fail("Email belum diverifikasi. Buka tautan verifikasi yang dikirim ke email.",403);
+  const password=String(body.password||"");
+  if(password.length<10||password.length>128)return fail("Kata sandi harus 10 sampai 128 karakter.");
+  const existing=await sql`SELECT id,email,full_name,role,is_active,password_hash FROM users WHERE lower(email)=${identity.email} LIMIT 1`;
+  if(!existing.length)return fail("Akun KerjaMudah dengan email ini tidak ditemukan.",404);
+  if(!existing[0].is_active)return fail("Akun KerjaMudah ini tidak aktif.",403);
+  if(existing[0].password_hash)return fail("Akun ini sudah memiliki kata sandi. Gunakan halaman Masuk.",409);
+  const passwordHash=await hashPassword(password);
+  const updated=await sql`UPDATE users SET password_hash=${passwordHash},updated_at=now() WHERE id=${existing[0].id} AND password_hash IS NULL RETURNING id,email,full_name,role`;
+  if(!updated.length)return fail("Kata sandi akun sudah diatur. Silakan masuk.",409);
+  const user=updated[0],session=await createPersistentSession(sql,user,req);
+  return json({ok:true,message:"Kata sandi akun lama berhasil diaktifkan.",data:{token:await issueToken(user,env,session.id),refresh_token:session.refreshToken,user}});
+ }
  if(path==="/api/auth/login"&&req.method==="POST"){
   let body;try{body=await readJson(req)}catch{return fail("Format data tidak valid.")}
   const email=String(body.email||"").trim().toLowerCase(),password=String(body.password||"");if(!email||email.length>254||password.length<1||password.length>128)return fail("Email atau kata sandi belum valid.");
