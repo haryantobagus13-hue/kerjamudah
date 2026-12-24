@@ -357,7 +357,7 @@ async function handle(req,env){
   let body;try{body=await readJson(req)}catch{return fail("Format data tidak valid.")}
   const fullName=String(body.full_name||"").trim().slice(0,100),phone=String(body.phone||"").trim().slice(0,24);
   const currentUser=await sql`SELECT phone FROM users WHERE id=${user.sub} LIMIT 1`;
-  if((phone||"")!==(currentUser[0]?.phone||""))return fail("Perubahan nomor HP memerlukan verifikasi OTP. Nomor belum diubah.",409);
+  if((phone||"")!==(currentUser[0]?.phone||""))return fail("Pengubahan nomor HP belum tersedia. Nomor belum diubah.",409);
   const bio=String(body.bio||"").trim().slice(0,500),city=String(body.city||"").trim().slice(0,100),province=String(body.province||"").trim().slice(0,100);
   const publicBio=body.public_bio===true,publicSkills=body.public_skills===true,publicExperience=body.public_experience===true,publicEducation=body.public_education===true,publicPosts=body.public_posts===true,publicCity=body.public_city===true;
   const education=String(body.education_level||"").trim(),educationDetail=String(body.education_detail||"").trim().slice(0,160);
