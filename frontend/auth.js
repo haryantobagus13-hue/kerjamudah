@@ -154,7 +154,7 @@ async function verifyEmailOtp(email,values){
 resendButton?.addEventListener("click",async()=>{
  const email=String(form?.elements.namedItem("email")?.value||"").trim().toLowerCase();if(!email)return;
  resendButton.disabled=true;
- try{await requestEmailOtp(email);}catch(error){if(statusEl)statusEl.textContent=error.message||"Coba lagi.";const wait=Number(error.retryAfter||0);if(wait>0)startOtpCooldown(wait);else{resendButton.disabled=false;resendButton.textContent="Coba lagi";}}
+ try{await requestEmailOtp(email);}catch(error){const retryable=["EMAIL_SEND_FAILED","EMAIL_NOT_CONFIGURED"].includes(error.code);if(statusEl)statusEl.textContent=retryable?"Coba lagi. Kode OTP belum berhasil dikirim.":error.message||"Coba lagi.";const wait=Number(error.retryAfter||0);if(wait>0)startOtpCooldown(wait);else{resendButton.disabled=false;resendButton.textContent="Coba lagi";}}
 });
 form?.elements.namedItem("email")?.addEventListener("input",()=>{
  if(!otpRequested)return;
@@ -172,7 +172,7 @@ form?.addEventListener("submit",async event=>{
  try{
   if(!otpRequested){if(statusEl)statusEl.textContent="Mengirim kode OTP...";await requestEmailOtp(email);}
   else{if(!/^\d{6}$/.test(String(values.get("otp")||"").trim()))throw new Error("Masukkan kode OTP enam digit.");if(statusEl)statusEl.textContent="Memverifikasi kode OTP...";await verifyEmailOtp(email,values);}
- }catch(error){if(statusEl)statusEl.textContent=error.message||"Terjadi kendala. Silakan coba lagi.";}
+ }catch(error){const retryable=["EMAIL_SEND_FAILED","EMAIL_NOT_CONFIGURED"].includes(error.code);if(statusEl)statusEl.textContent=retryable?"Coba lagi. Kode OTP belum berhasil dikirim.":error.message||"Terjadi kendala. Silakan coba lagi.";if(retryable&&!otpRequested&&submitButton)submitButton.textContent="Coba lagi";}
  finally{if(submitButton)submitButton.disabled=false;}
 });
 })();
