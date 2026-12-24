@@ -1,3 +1,12 @@
+### Status terbaru — Diagnostik login Google dan identitas akun (25 Desember 2026)
+- Halaman login kini menampilkan email akun Google yang dipilih setelah Firebase mengembalikan identitas/token, sebelum aplikasi meminta Worker membuat sesi KerjaMudah.
+- Jika pemulihan hasil login Google Android tertunda gagal, pesan kesalahan sekarang ditampilkan kepada pengguna; sebelumnya sebagian kegagalan hanya tercatat di console sehingga layar tampak diam.
+- Respons HTTP 402 dan 5xx dari backend diberi pesan khusus agar jelas bahwa autentikasi Google bisa berhasil di Firebase tetapi sesi KerjaMudah belum berhasil dibuat oleh server/database.
+- Perubahan hanya pada `frontend/auth.js`; tidak mengubah login email, profil, Feed, data akun, Firebase config, Worker, atau database.
+- Perbaikan provisioning pendaftaran idempotent masih di PR #9 dan belum diterapkan. Neon project KerjaMudah sedang terkena batas kuota, sehingga pengujian login yang memerlukan database dan penerapan migrasi `firebase_uid` harus menunggu koneksi database pulih.
+- Setelah kuota pulih: uji Google login web dan APK fisik, pastikan email yang tampil sama dengan akun yang dipilih, verifikasi `/api/me` mengembalikan akun yang sama, lalu uji pendaftaran ulang setelah kegagalan provisioning. Jangan deploy perubahan Worker yang memerlukan kolom `firebase_uid` sebelum migrasi TEST berhasil diverifikasi.
+- Perubahan kode didorong ke `main`; pemeriksaan otomatis dan deployment masih perlu dipastikan dari hasil workflow.
+
 # CATATAN PROGRES KERJAMUDAH
 
 ### Status terbaru — Feed tanpa batas 5 postingan (25 Desember 2026)
