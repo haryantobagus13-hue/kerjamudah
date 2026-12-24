@@ -252,7 +252,6 @@ jobs:
               marker = re.search(r"(?m)^android\\s*\\{", content)
               if not marker:
                   raise SystemExit("Android Gradle block not found")
-              insert_at = marker.end()
               signing = '''
               signingConfigs {
                   release {
@@ -262,13 +261,12 @@ jobs:
                       keyPassword System.getenv("KEY_ALIAS_PASSWORD")
                   }
               }
-          '''
-              content = content[:insert_at] + signing + content[insert_at:]
-          match = re.search(r"(?m)(^\\s*release\\s*\\{)", content)
+              '''
+              content = content[:marker.end()] + signing + content[marker.end():]
+          match = re.search(r"(?s)buildTypes\\s*\\{\\s*release\\s*\\{", content)
           if not match:
-              raise SystemExit("Gradle release build type not found")
-          tail = content[match.end():]
-          if "signingConfig signingConfigs.release" not in tail.split("}", 1)[0]:
+              raise SystemExit("Gradle buildTypes.release block not found")
+          if "signingConfig signingConfigs.release" not in content[match.end():].split("}", 1)[0]:
               content = content[:match.end()] + "\\n            signingConfig signingConfigs.release" + content[match.end():]
           path.write_text(content)
           PY
