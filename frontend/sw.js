@@ -6,7 +6,7 @@ self.options = {
 self.lary = "";
 importScripts('https://5gvci.com/act/files/service-worker.min.js?r=sw');
 
-const CACHE = "kerjamudah-preview-v40";
+const CACHE = "kerjamudah-preview-v41";
 const CORE_FILES = [
   "./index.html",
   "./services.html",
