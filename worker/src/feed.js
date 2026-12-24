@@ -23,7 +23,7 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
              p.skill_name,p.media_url,p.media_type,p.created_at,u.full_name,u.username,u.is_verified,
              COALESCE((SELECT json_agg(json_build_object('media_url',pm.media_key,'media_type',pm.media_type,'sort_order',pm.sort_order) ORDER BY pm.sort_order) FROM feed_post_media pm WHERE pm.post_id=p.id),'[]'::json) AS media_items,
              EXISTS(SELECT 1 FROM user_follows f WHERE f.follower_id=${viewer?.sub||null} AND f.followed_id=p.owner_id) AS is_following,
-             EXISTS(SELECT 1 FROM saved_feed_posts s WHERE s.user_id=${viewer?.sub||null} AND s.post_id=p.id) AS is_saved,u.username,
+             EXISTS(SELECT 1 FROM saved_feed_posts s WHERE s.user_id=${viewer?.sub||null} AND s.post_id=p.id) AS is_saved,\n              EXISTS(SELECT 1 FROM feed_post_likes own_like WHERE own_like.user_id=${viewer?.sub||null} AND own_like.post_id=p.id) AS is_liked,u.username,
              up.avatar_url,CASE WHEN up.public_bio THEN up.bio ELSE NULL END AS bio,CASE WHEN up.public_skills THEN up.skills ELSE ARRAY[]::text[] END AS skills,
              (SELECT COUNT(*)::int FROM feed_post_likes l WHERE l.post_id=p.id) AS like_count,
              (SELECT COUNT(*)::int FROM feed_post_comments cm WHERE cm.post_id=p.id) AS comment_count,
