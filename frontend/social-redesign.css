@@ -458,3 +458,14 @@ body.social-page:has(.messenger-layout){background:#f5f3f9!important}
 .messenger-layout .room-presence{display:block!important;font-size:11px!important;line-height:1.2;color:#8b8795!important;margin-top:2px}
 .messenger-layout .room-presence.online{color:#16834a!important}
 .messenger-layout .room-presence.online::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#20b66a;margin-right:5px;vertical-align:1px}
+
+
+/* Feed actions: keep labels on one baseline and each count directly below. */
+.post-card>.post-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;gap:4px}
+.post-card>.post-actions button[data-action="like"],.post-card>.post-actions button[data-action="comment"],.post-card>.post-actions button[data-action="share"]{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:48px;padding:7px 3px;line-height:1.2;white-space:nowrap}
+.post-card>.post-actions .post-action-label{display:block;min-height:14px;font-size:12px;font-weight:800}
+.post-card>.post-actions .post-like-count,.post-card>.post-actions .post-comment-count,.post-card>.post-actions .post-share-count{display:block;min-height:12px;font-size:10px;line-height:1.1;font-weight:800;color:#817b90}
+.post-card>.post-actions button[data-action="like"] .post-action-label{color:#e53955}
+.post-card>.post-actions .post-view-stat{grid-column:1/-1;justify-self:end;min-height:22px;padding:2px 0}
+@media(max-width:620px){.post-card>.post-actions .post-action-label{font-size:11px}}
+@media(max-width:360px){.post-card>.post-actions .post-action-label{font-size:10px}}

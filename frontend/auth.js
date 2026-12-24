@@ -15,6 +15,21 @@ async function googleLogin(){
  if(button)button.disabled=true;
  if(statusEl)statusEl.textContent="Menghubungkan ke Google...";
  try{
+  const capacitor=window.Capacitor;
+  const isNative=!!capacitor?.isNativePlatform?.();
+  if(isNative){
+   const nativeAuth=capacitor?.Plugins?.FirebaseAuthentication;
+   if(!nativeAuth?.signInWithGoogle||!nativeAuth?.getIdToken){
+    throw new Error("Fitur login Google native belum terpasang pada APK ini. Perbarui aplikasi ke versi terbaru.");
+   }
+   await nativeAuth.signInWithGoogle();
+   const tokenResult=await nativeAuth.getIdToken({forceRefresh:true});
+   const idToken=tokenResult?.token;
+   if(!idToken)throw new Error("Token Google tidak diterima. Silakan ulangi login.");
+   const result=await backend("google",{firebase_id_token:idToken});
+   saveSession(result);
+   return;
+  }
   const appSdk=await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js");
   const authSdk=await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js");
   const app=appSdk.initializeApp({apiKey:FIREBASE_API_KEY,authDomain:"kerjamudah.firebaseapp.com",projectId:"kerjamudah"},"kerjamudah-google-auth");
@@ -30,9 +45,12 @@ async function googleLogin(){
   let message="Login Google belum berhasil. Periksa koneksi internet lalu coba lagi.";
   if(code.includes("auth/unauthorized-domain"))message="Domain KerjaMudah belum diizinkan di Firebase Authentication.";
   else if(code.includes("auth/operation-not-allowed"))message="Login Google belum diaktifkan pada Firebase Authentication.";
-  else if(code.includes("auth/popup-closed-by-user"))message="Proses login Google dibatalkan. Silakan coba lagi.";
+  else if(code.includes("auth/popup-closed-by-user")||code.includes("SIGN_IN_CANCELED"))message="Proses login Google dibatalkan. Silakan coba lagi.";
   else if(code.includes("auth/popup-blocked"))message="Pop-up login Google diblokir browser. Izinkan pop-up lalu coba lagi.";
   else if(code.includes("auth/network-request-failed"))message="Koneksi internet terputus. Periksa jaringan lalu coba lagi.";
+  else if(code.includes("CREDENTIAL_NOT_AVAILABLE")||code.includes("DEVELOPER_ERROR")||code.includes("10")){
+   message="Google Sign-In belum siap. Konfigurasi OAuth Android (SHA-1 dan Web Client ID) perlu dilengkapi di Firebase.";
+  }else if(error.message)message=error.message;
   if(statusEl)statusEl.textContent=message;
  }finally{if(button)button.disabled=false;}
 }

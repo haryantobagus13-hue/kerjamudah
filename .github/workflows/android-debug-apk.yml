@@ -47,6 +47,19 @@ jobs:
 
       - name: Add Android platform
         run: npx cap add android
+      - name: Enable native Firebase Google authentication dependency
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("android/variables.gradle")
+          content = path.read_text()
+          if "rgcfaIncludeGoogle" not in content:
+              marker = "ext {"
+              if marker not in content:
+                  raise SystemExit("Android variables.gradle ext block was not found")
+              content = content.replace(marker, marker + "\n    rgcfaIncludeGoogle = true", 1)
+              path.write_text(content)
+          PY
       - name: Configure Firebase Android and Google Services Gradle plugin
         run: |
           mkdir -p android/app
