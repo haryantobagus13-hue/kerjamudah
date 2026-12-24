@@ -4,10 +4,10 @@ Dokumen ini adalah **satu-satunya catatan progres berjalan**. Setiap selesai sat
 
 - Repository: https://github.com/haryantobagus13-hue/kerjamudah
 - Branch kerja: `main`
-- Head MAIN saat catatan ini diperbarui: `650d2e84c55925255f9fdea2b03ea57b9aa91124`
+- Head kode aplikasi terakhir yang dicatat: `650d2e84c55925255f9fdea2b03ea57b9aa91124` (commit catatan progres menyusul).
 - Terakhir diperbarui: 24 Desember 2026
 - Fokus aktif: verifikasi integrasi Chat realtime di shell utama, lalu integrasi Feed/media.
-- Status rilis: belum dinyatakan siap; build/deploy terbaru belum diverifikasi dalam pekerjaan ini.
+- Status rilis: belum dinyatakan siap; API checks untuk integrasi realtime lulus, sedangkan build APK Debug dan Signed Release masih berjalan saat pemeriksaan terakhir. Deployment belum diverifikasi.
 
 ## 1. Posisi pekerjaan sekarang
 
