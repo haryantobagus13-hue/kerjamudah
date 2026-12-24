@@ -3,10 +3,32 @@ const $=id=>document.getElementById(id),token=()=>localStorage.getItem("km_token
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=n=>new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(Number(n||0));
 let activeConversation=null,activePostFilter="",activeDraftId=null,activeDraftMedia=null,selectedPostFiles=[],feedOffset=0,feedHasMore=false,feedRequestController=null,feedCursor=null,activeGalleryItems=[],activeGalleryIndex=0,galleryTouchStartX=0;
-let feedVideoObserver=null,feedVideoCandidates=new Map(),activeFeedVideo=null;
-function loadVideoForAutoplay(video){if(!video.dataset.loaded){video.src=video.dataset.videoSrc;video.dataset.loaded="true";video.load()}video.muted=true;video.play().then(()=>{delete video.dataset.autoplayBlocked}).catch(()=>{video.dataset.autoplayBlocked="true";});}
-document.addEventListener("visibilitychange",()=>{if(document.hidden&&activeFeedVideo){activeFeedVideo.pause();activeFeedVideo=null;}});
-window.addEventListener("pagehide",()=>{if(activeFeedVideo){activeFeedVideo.pause();activeFeedVideo=null;}});
+let feedVideoObserver=null,feedVideoCandidates=new Map(),activeFeedVideo=null,feedVideoFallbackFrame=0,feedVideoFallbackBound=false;
+function loadVideoForAutoplay(video){
+ if(!video.dataset.loaded){video.src=video.dataset.videoSrc;video.dataset.loaded="true";video.load();}
+ video.muted=true;video.defaultMuted=true;
+ video.play().then(()=>{delete video.dataset.autoplayBlocked;}).catch(()=>{video.dataset.autoplayBlocked="true";});
+}
+function pauseActiveFeedVideo(){if(activeFeedVideo&&!activeFeedVideo.paused)activeFeedVideo.pause();activeFeedVideo=null;}
+function activateFeedVideo(video){if(activeFeedVideo!==video){pauseActiveFeedVideo();activeFeedVideo=video;}if(video.paused&&!video.dataset.autoplayBlocked)loadVideoForAutoplay(video);}
+function updateFeedVideoFallback(){
+ feedVideoFallbackFrame=0;let best=null,bestRatio=0;
+ for(const [video] of feedVideoCandidates){
+  if(!video.isConnected){feedVideoCandidates.delete(video);continue;}
+  const rect=video.getBoundingClientRect(),area=Math.max(1,rect.width*rect.height);
+  const vw=Math.max(0,Math.min(rect.right,innerWidth)-Math.max(rect.left,0));
+  const vh=Math.max(0,Math.min(rect.bottom,innerHeight)-Math.max(rect.top,0));
+  const ratio=vw*vh/area;if(ratio>bestRatio){best=video;bestRatio=ratio;}
+ }
+ if(best&&bestRatio>=0.5)activateFeedVideo(best);else pauseActiveFeedVideo();
+}
+function bindFeedVideoFallback(){
+ if(feedVideoFallbackBound)return;feedVideoFallbackBound=true;
+ const schedule=()=>{if(!feedVideoFallbackFrame)feedVideoFallbackFrame=requestAnimationFrame(updateFeedVideoFallback);};
+ window.addEventListener("scroll",schedule,{passive:true});window.addEventListener("resize",schedule,{passive:true});schedule();
+}
+document.addEventListener("visibilitychange",()=>{if(document.hidden)pauseActiveFeedVideo();else if(!feedVideoObserver)updateFeedVideoFallback();});
+window.addEventListener("pagehide",pauseActiveFeedVideo);
 async function api(path,options={}){const headers={...(options.body?{"content-type":"application/json"}:{}),...(options.headers||{})};if(token())headers.authorization="Bearer "+token();const r=await fetch(API_BASE+path,{...options,headers});const j=await r.json().catch(()=>null);if(!r.ok||!j?.ok)throw new Error(j?.message||"Permintaan belum berhasil.");return j.data}
 function toast(s){const el=$("feedToast");el.textContent=s;el.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("show"),3000)}
 function requireAuth(){if(!token()){window.KM_SESSION?.requireLogin("Masuk atau daftar untuk menggunakan fitur ini.");return false}return true}
@@ -145,7 +167,7 @@ function setPostMediaFiles(files,append=false){
  if(next.some(file=>!file.type.startsWith("image/")&&!file.type.startsWith("video/"))){toast("Format media tidak didukung.");return;}
  selectedPostFiles=next;syncPostMediaInput();renderPostMediaPreview();
 }
-async function loadFeed(filters={}){if(!filters.append){feedRequestController?.abort();feedRequestController=new AbortController();filters={...filters,signal:feedRequestController.signal}}const type=$("feedType").value,city=$("feedCity").value.trim(),params=new URLSearchParams();if(type)params.set("type",type);if(city)params.set("city",city);const postType=filters.postType!==undefined?filters.postType:activePostFilter;if(postType)params.set("post_type",postType);const sharedPost=new URLSearchParams(location.search).get("post");if(sharedPost)params.set("post",sharedPost);params.set("limit","20");if(filters.append&&feedCursor){params.set("before",feedCursor.created_at);params.set("before_id",feedCursor.id)}else{params.set("offset",String(filters.append?feedOffset:0))}if(!filters.append){feedOffset=0;feedCursor=null;$("feedList").innerHTML='<div class="feed-empty">Memuat postingan...</div>'}try{const rows=await api("/api/feed?"+params.toString(),{signal:filters.signal});feedOffset=(filters.append?feedOffset:0)+rows.length;if(rows.length)feedCursor={created_at:rows[rows.length-1].created_at,id:rows[rows.length-1].id};feedHasMore=rows.length===20;const html=rows.length?rows.map(p=>{const label=p.post_type, wage=p.post_type==="KEAHLIAN"?"":p.wage_negotiable?"Bisa dinegosiasikan":money(p.wage_amount_idr);return '<article class="post-card" data-post-id="'+p.id+'"><div class="post-owner"><img class="post-avatar" src="'+esc(p.avatar_url||"")+'" alt="" onerror="this.style.display=\'none\'"><div class="post-owner-info"><a data-following="'+(p.is_following?"true":"false")+'" href="./public-profile.html?id='+encodeURIComponent(p.owner_id)+'">'+esc(p.full_name)+(p.is_verified?'<span class="verified-badge">✓ Terverifikasi</span>':'')+'</a><small>'+timeAgo(p.created_at)+'</small></div><span class="post-type">'+label+'</span></div>'+renderPostMedia(p)+'<p class="post-body">'+esc(p.body)+'</p><div class="post-meta">'+(p.city?'<span><b>KOTA</b> '+esc(p.city)+'</span>':'')+(p.address?'<span><b>ALAMAT</b> '+esc(p.address)+'</span>':'')+(p.category?'<span><b>'+p.category.toUpperCase()+'</b></span>':'')+(p.skill_name?'<span><b>KEAHLIAN</b> '+esc(p.skill_name)+'</span>':'')+(wage?'<span><b>UPAH</b> '+esc(wage)+'</span>':'')+'</div><div class="post-actions"><button type="button" data-action="like" data-id="'+p.id+'"><strong class="post-like-count">'+(p.like_count||0)+'</strong><span class="post-action-label">♡ Suka</span></button><button type="button" data-action="comment" data-id="'+p.id+'"><strong class="post-comment-count">'+(p.comment_count||0)+'</strong><span class="post-action-label">Komentar</span></button><button type="button" data-action="share" data-id="'+p.id+'"><strong class="post-share-count">'+(p.share_count||0)+'</strong><span class="post-action-label">Bagikan</span></button><button type="button" data-save-post="'+p.id+'" data-saved="'+(p.is_saved?"true":"false")+'">'+(p.is_saved?"Tersimpan":"Simpan")+'</button><button type="button" data-report-post="'+p.id+'">Laporkan</button><button class="post-chat" type="button" data-chat="'+p.id+'">'+(p.post_type==="job"?"Kirim Pesan":p.post_type==="service"?"Hubungi Penyedia Jasa":p.post_type==="skill"?"Hubungi Pemilik Keahlian":"Kirim Pesan")+'</button></div><section class="post-comments" data-comments-for="'+p.id+'"><div class="comments-loading">Memuat komentar...</div></section></article>'}).join(""):(filters.append?"":"<div class=\"feed-empty\">Belum ada postingan yang cocok.</div>");if(filters.append)$("feedList").insertAdjacentHTML("beforeend",html);else $("feedList").innerHTML=html;let more=$("loadMoreFeed");if(!more){more=document.createElement("button");more.id="loadMoreFeed";more.className="primary-action";more.type="button";more.textContent="Muat postingan lainnya";more.onclick=()=>loadFeed({append:true});$("feedList").after(more)}more.hidden=!feedHasMore;bindFeedActions()}catch(e){if(e.name!=="AbortError")$("feedList").innerHTML='<div class="feed-empty">'+esc(e.message)+'</div>'}}
+async function loadFeed(filters={}){if(!filters.append){feedRequestController?.abort();feedRequestController=new AbortController();filters={...filters,signal:feedRequestController.signal}}const type=$("feedType").value,city=$("feedCity").value.trim(),params=new URLSearchParams();if(type)params.set("type",type);if(city)params.set("city",city);const postType=filters.postType!==undefined?filters.postType:activePostFilter;if(postType)params.set("post_type",postType);const sharedPost=new URLSearchParams(location.search).get("post");if(sharedPost)params.set("post",sharedPost);params.set("limit","20");if(filters.append&&feedCursor){params.set("before",feedCursor.created_at);params.set("before_id",feedCursor.id)}else{params.set("offset",String(filters.append?feedOffset:0))}if(!filters.append){feedOffset=0;feedCursor=null;$("feedList").innerHTML='<div class="feed-empty">Memuat postingan...</div>'}try{const rows=await api("/api/feed?"+params.toString(),{signal:filters.signal});feedOffset=(filters.append?feedOffset:0)+rows.length;if(rows.length)feedCursor={created_at:rows[rows.length-1].created_at,id:rows[rows.length-1].id};feedHasMore=rows.length===20;const html=rows.length?rows.map(p=>{const label=p.post_type, wage=p.post_type==="KEAHLIAN"?"":p.wage_negotiable?"Bisa dinegosiasikan":money(p.wage_amount_idr);return '<article class="post-card" data-post-id="'+p.id+'"><div class="post-owner"><img class="post-avatar" src="'+esc(p.avatar_url||"")+'" alt="" onerror="this.style.display=\'none\'"><div class="post-owner-info"><a data-following="'+(p.is_following?"true":"false")+'" href="./public-profile.html?id='+encodeURIComponent(p.owner_id)+'">'+esc(p.full_name)+(p.is_verified?'<span class="verified-badge">✓ Terverifikasi</span>':'')+'</a><small>'+timeAgo(p.created_at)+'</small></div><span class="post-type">'+label+'</span></div>'+renderPostMedia(p)+'<p class="post-body">'+esc(p.body)+'</p><div class="post-meta">'+(p.city?'<span><b>KOTA</b> '+esc(p.city)+'</span>':'')+(p.address?'<span><b>ALAMAT</b> '+esc(p.address)+'</span>':'')+(p.category?'<span><b>'+p.category.toUpperCase()+'</b></span>':'')+(p.skill_name?'<span><b>KEAHLIAN</b> '+esc(p.skill_name)+'</span>':'')+(wage?'<span><b>UPAH</b> '+esc(wage)+'</span>':'')+'</div><div class="post-actions"><button type="button" data-action="like" data-id="'+p.id+'"><strong class="post-like-count">'+(p.like_count||0)+'</strong><span class="post-action-label">♡ Suka</span></button><button type="button" data-action="comment" data-id="'+p.id+'"><strong class="post-comment-count">'+(p.comment_count||0)+'</strong><span class="post-action-label">Komentar</span></button><button type="button" data-action="share" data-id="'+p.id+'"><strong class="post-share-count">'+(p.share_count||0)+'</strong><span class="post-action-label">Bagikan</span></button><button type="button" data-save-post="'+p.id+'" data-saved="'+(p.is_saved?"true":"false")+'">'+(p.is_saved?"Tersimpan":"Simpan")+'</button><button type="button" data-report-post="'+p.id+'">Laporkan</button><button class="post-chat" type="button" data-chat="'+p.id+'">'+(p.post_type==="job"?"Kirim Pesan":p.post_type==="service"?"Hubungi Penyedia Jasa":p.post_type==="skill"?"Hubungi Pemilik Keahlian":"Kirim Pesan")+'</button></div><section class="post-comments" data-comments-for="'+p.id+'"><div class="comments-loading">Komentar belum dimuat. Tekan tombol Komentar untuk melihat.</div></section></article>'}).join(""):(filters.append?"":"<div class=\"feed-empty\">Belum ada postingan yang cocok.</div>");if(filters.append)$("feedList").insertAdjacentHTML("beforeend",html);else $("feedList").innerHTML=html;let more=$("loadMoreFeed");if(!more){more=document.createElement("button");more.id="loadMoreFeed";more.className="primary-action";more.type="button";more.textContent="Muat postingan lainnya";more.onclick=()=>loadFeed({append:true});$("feedList").after(more)}more.hidden=!feedHasMore;bindFeedActions()}catch(e){if(e.name!=="AbortError")$("feedList").innerHTML='<div class="feed-empty">'+esc(e.message)+'</div>'}}
 function currentUserId(){try{return JSON.parse(localStorage.getItem("km_user")||"{}").id||""}catch{return ""}}
 let currentCommentProfilePromise=null;
 async function getCurrentCommentProfile(){if(!currentCommentProfilePromise)currentCommentProfilePromise=api("/api/profile").catch(()=>null);return currentCommentProfilePromise;}
@@ -160,6 +182,7 @@ function renderPostComment(comment){
 }
 async function loadPostComments(postId,showAll=false){
  const section=document.querySelector('.post-comments[data-comments-for="'+CSS.escape(postId)+'"]');if(!section)return;
+ if(section.dataset.loading==="true")return;
  section.dataset.loading="true";
  try{
   const rows=await api("/api/feed/posts/"+encodeURIComponent(postId)+"/comments");
@@ -170,6 +193,7 @@ async function loadPostComments(postId,showAll=false){
   const ownProfile=await getCurrentCommentProfile();
   const ownAvatar=ownProfile?.data?.avatar_url||"";
   const ownInitial=esc((localUser.full_name||localUser.name||"K").trim().charAt(0).toUpperCase()||"K");
+  section.dataset.loaded="true";
   section.innerHTML='<div class="comments-summary">'+(rows.length?'<span>'+rows.length+' komentar</span>':'<span>Belum ada komentar. Jadilah yang pertama berkomentar.</span>')+'</div>'+
    (hiddenCount?'<button class="comments-expand" type="button" data-show-all-comments="'+esc(postId)+'">Lihat semua komentar ('+rows.length+')</button>':"")+
    '<div class="comments-list">'+(comments||"")+'</div>'+
@@ -188,18 +212,17 @@ async function loadPostComments(postId,showAll=false){
  finally{section.dataset.loading="false";}
 }
 function bindFeedActions(){
-  document.querySelectorAll(".post-comments[data-comments-for]").forEach(section=>{if(section.dataset.initialized)return;section.dataset.initialized="true";loadPostComments(section.dataset.commentsFor,false)});
+  document.querySelectorAll(".post-comments[data-comments-for]").forEach(section=>{if(section.dataset.initialized)return;section.dataset.initialized="true";});
  document.querySelectorAll("video.post-media[data-video-src]").forEach(video=>{
   if(video.dataset.lazyBound)return;
   video.dataset.lazyBound="true";
   video.muted=true;video.defaultMuted=true;video.playsInline=true;video.setAttribute("muted","");video.setAttribute("playsinline","");
-  const loadVideo=()=>{if(video.dataset.loaded)return;video.src=video.dataset.videoSrc;video.dataset.loaded="true";video.load()};
   video.addEventListener("play",()=>{
    document.querySelectorAll("video.post-media").forEach(other=>{if(other!==video&&!other.paused)other.pause()});
    activeFeedVideo=video;
   });
   video.addEventListener("ended",()=>{if(activeFeedVideo===video)activeFeedVideo=null});
-  video.addEventListener("pause",()=>{if(activeFeedVideo===video&&video.ended)activeFeedVideo=null});
+  video.addEventListener("pause",()=>{if(activeFeedVideo===video)activeFeedVideo=null});
   feedVideoCandidates.set(video,0);
   if(feedVideoObserver)feedVideoObserver.observe(video);
   else if("IntersectionObserver" in window){
@@ -207,19 +230,11 @@ function bindFeedActions(){
     for(const entry of entries)feedVideoCandidates.set(entry.target,entry.isIntersecting?entry.intersectionRatio:0);
     let best=null,bestRatio=0;
     for(const [candidate,ratio] of feedVideoCandidates){if(!candidate.isConnected){feedVideoCandidates.delete(candidate);continue}if(ratio>bestRatio){best=candidate;bestRatio=ratio}}
-    if(!best||bestRatio<0.5){
-     if(activeFeedVideo&&!activeFeedVideo.paused)activeFeedVideo.pause();
-     activeFeedVideo=null;return;
-    }
-    if(activeFeedVideo!==best){
-     if(activeFeedVideo&&!activeFeedVideo.paused)activeFeedVideo.pause();
-     activeFeedVideo=best;loadVideoForAutoplay(best);
-    }else if(best.paused&&!best.dataset.autoplayBlocked)loadVideoForAutoplay(best);
+    if(!best||bestRatio<0.5){pauseActiveFeedVideo();return;}
+    activateFeedVideo(best);
    },{threshold:[0,0.15,0.3,0.5,0.65,0.8,1]});
    feedVideoObserver.observe(video);
-  }else{
-   loadVideo();video.play().catch(()=>{});
-  }
+  }else bindFeedVideoFallback();
  });
 
  document.querySelectorAll(".post-card[data-post-id]").forEach(card=>{
@@ -259,7 +274,8 @@ function bindFeedActions(){
  });
  document.querySelectorAll('[data-action="comment"]').forEach(b=>b.onclick=()=>{
   const section=document.querySelector('.post-comments[data-comments-for="'+CSS.escape(b.dataset.id)+'"]');
-  section?.querySelector('textarea')?.focus();
+  if(section&&section.dataset.loaded!=="true")loadPostComments(b.dataset.id,false).then(()=>section.querySelector("textarea")?.focus());
+  else section?.querySelector("textarea")?.focus();
   section?.scrollIntoView({behavior:"smooth",block:"center"});
  });
 }
