@@ -26,15 +26,43 @@ async function resumePendingNativeGoogleLogin(){
  try{const nativeAuth=await loadNativeGoogleAuth();const pending=await nativeAuth.getPendingAuthResult();if(pending?.user)await completeNativeGoogleLogin(nativeAuth);}
  catch(error){if(error?.code&&error.code!=="NO_PENDING_AUTH_RESULT")console.warn("Pending Google sign-in was not resumed:",error);}
 }
+async function getWebFirebaseAuth(){
+ const appSdk=await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js");
+ const authSdk=await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js");
+ const app=appSdk.initializeApp({apiKey:FIREBASE_API_KEY,authDomain:"kerjamudah.firebaseapp.com",projectId:"kerjamudah"},"kerjamudah-google-auth");
+ return {authSdk,firebaseAuth:authSdk.getAuth(app)};
+}
+async function resumeWebGoogleRedirect(){
+ if(window.Capacitor?.isNativePlatform?.())return;
+ try{
+  const {authSdk,firebaseAuth}=await getWebFirebaseAuth();
+  const credential=await authSdk.getRedirectResult(firebaseAuth);
+  if(credential?.user){
+   if(statusEl)statusEl.textContent="Memverifikasi akun Google...";
+   saveSession(await backend("google",{firebase_id_token:await credential.user.getIdToken(true)}));
+  }
+ }catch(error){
+  if(statusEl)statusEl.textContent=error?.code?.includes("unauthorized-domain")
+   ?"Domain KerjaMudah belum diizinkan di Firebase Authentication."
+   :(error?.message||"Login Google belum berhasil. Silakan coba lagi.");
+ }
+}
 async function googleLogin(){
  const button=document.getElementById("googleLogin");if(button)button.disabled=true;
  if(statusEl)statusEl.textContent="Menghubungkan ke Google...";
  try{
-  if(window.Capacitor?.isNativePlatform?.()){const nativeAuth=await loadNativeGoogleAuth();await Promise.race([nativeAuth.signInWithGoogle(),new Promise((_,reject)=>setTimeout(()=>reject(Object.assign(new Error("Google belum merespons setelah 45 detik. Tutup jendela login lalu coba lagi."),{code:"GOOGLE_SIGN_IN_TIMEOUT"})),45000))]);if(statusEl)statusEl.textContent="Memverifikasi akun Google...";await completeNativeGoogleLogin(nativeAuth);return;}
-  const appSdk=await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js");
-  const authSdk=await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js");
-  const app=appSdk.initializeApp({apiKey:FIREBASE_API_KEY,authDomain:"kerjamudah.firebaseapp.com",projectId:"kerjamudah"},"kerjamudah-google-auth");
-  const firebaseAuth=authSdk.getAuth(app),provider=new authSdk.GoogleAuthProvider();provider.setCustomParameters({prompt:"select_account"});
+  if(window.Capacitor?.isNativePlatform?.()){
+   const nativeAuth=await loadNativeGoogleAuth();
+   await Promise.race([nativeAuth.signInWithGoogle(),new Promise((_,reject)=>setTimeout(()=>reject(Object.assign(new Error("Google belum merespons setelah 45 detik. Tutup jendela login lalu coba lagi."),{code:"GOOGLE_SIGN_IN_TIMEOUT"})),45000))]);
+   if(statusEl)statusEl.textContent="Memverifikasi akun Google...";
+   await completeNativeGoogleLogin(nativeAuth);return;
+  }
+  const {authSdk,firebaseAuth}=await getWebFirebaseAuth();
+  const provider=new authSdk.GoogleAuthProvider();provider.setCustomParameters({prompt:"select_account"});
+  // Mobile browsers and embedded webviews use a full-page redirect instead of a popup.
+  // This avoids opening a second browser window that immediately closes or returns.
+  const isMobileBrowser=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  if(isMobileBrowser){await authSdk.signInWithRedirect(firebaseAuth,provider);return;}
   const credential=await authSdk.signInWithPopup(firebaseAuth,provider);
   saveSession(await backend("google",{firebase_id_token:await credential.user.getIdToken(true)}));
  }catch(error){
@@ -42,7 +70,7 @@ async function googleLogin(){
   if(code.includes("auth/unauthorized-domain"))message="Domain KerjaMudah belum diizinkan di Firebase Authentication.";
   else if(code.includes("auth/operation-not-allowed")||code.includes("OPERATION_NOT_ALLOWED"))message="Login Google belum diaktifkan pada Firebase Authentication.";
   else if(code.includes("auth/popup-closed-by-user")||code.includes("SIGN_IN_CANCELED"))message="Proses login Google dibatalkan. Silakan coba lagi.";
-  else if(code.includes("auth/popup-blocked"))message="Pop-up login Google diblokir browser. Izinkan pop-up lalu coba lagi.";
+  else if(code.includes("auth/popup-blocked"))message="Pop-up login Google diblokir browser. Gunakan browser utama lalu coba lagi.";
   else if(code.includes("auth/network-request-failed"))message="Koneksi internet terputus. Periksa jaringan lalu coba lagi.";
   else if(code.includes("GOOGLE_SIGN_IN_TIMEOUT"))message=error.message;
   else if(code.includes("CREDENTIAL_NOT_AVAILABLE")||code.includes("DEVELOPER_ERROR")||code.includes("10"))message="Google Sign-In belum siap. SHA-1 sertifikat APK dan konfigurasi Google di Firebase perlu dilengkapi.";
@@ -52,6 +80,7 @@ async function googleLogin(){
 }
 document.getElementById("googleLogin")?.addEventListener("click",googleLogin);
 resumePendingNativeGoogleLogin();
+resumeWebGoogleRedirect();
 async function firebase(path,body){
  const response=await fetch("https://identitytoolkit.googleapis.com/v1/"+path+"?key="+FIREBASE_API_KEY,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
  const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error?.message||"FIREBASE_REQUEST_FAILED");return data;
