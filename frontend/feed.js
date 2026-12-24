@@ -253,7 +253,7 @@ $("createForm").addEventListener("submit",async e=>{
   await api("/api/feed/posts",{method:"POST",body:JSON.stringify(data)});
   if(activeDraftId)await api("/api/feed/drafts/"+encodeURIComponent(activeDraftId)+"?keep_media=1",{method:"DELETE"}).catch(()=>{});
   activeDraftId=null;activeDraftMedia=null;selectedPostFiles=[];renderPostMediaPreview();
-  $("createDialog").close();e.currentTarget.reset();toast("Postingan berhasil diterbitkan.");await window.KM_SESSION?.ready?.then(valid=>{if(valid)loadFeed()});
+  $("createDialog").close();e.currentTarget.reset();toast("Postingan berhasil diterbitkan.");await loadFeed();
  }catch(err){
   $("createStatus").textContent=err.message;
   if(uploadedThisAttempt){for(const item of uploadedMedia){if(item?.media_key)await api("/api/feed/media",{method:"DELETE",body:JSON.stringify({media_key:item.media_key})}).catch(()=>{});}}
@@ -395,4 +395,4 @@ $("notificationsBtn").onclick=loadNotifications;$("markAllNotificationsRead")?.a
 document.querySelectorAll("[data-select-create]").forEach(b=>b.addEventListener("click",()=>{$("postTypeDialog")?.close();openCreate(b.dataset.selectCreate)}));document.querySelectorAll("[data-feed-filter]").forEach(b=>b.onclick=()=>{activePostFilter=b.dataset.feedFilter||"";document.querySelectorAll("[data-feed-filter]").forEach(x=>x.classList.toggle("active",x===b));loadFeed()});document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>$(b.dataset.close)?.close());
 async function refreshChatBadge(){if(!token())return;try{const rows=await api("/api/conversations");const count=rows.reduce((n,c)=>n+Number(c.unread_count||0),0);const badge=$("chatUnreadBadge");if(badge){badge.hidden=!count;badge.textContent=count>99?"99+":String(count)}}catch{}}
 if(token()){$("headerLogin").hidden=true;refreshNotificationDot()}refreshChatBadge();let chatBadgeTimer=setInterval(()=>{if(!document.hidden&&navigator.onLine)refreshChatBadge()},90000);document.addEventListener("visibilitychange",()=>{if(document.hidden){clearInterval(chatBadgeTimer)}else{refreshChatBadge();chatBadgeTimer=setInterval(()=>{if(!document.hidden&&navigator.onLine)refreshChatBadge()},90000)}});
-loadFeed();
+window.KM_SESSION?.ready?.then(valid=>{if(valid)loadFeed()});
