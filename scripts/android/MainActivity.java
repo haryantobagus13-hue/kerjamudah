@@ -30,9 +30,11 @@ public class MainActivity extends BridgeActivity {
         String path = currentUri.getPath();
         boolean isHome = path == null || path.isEmpty() || "/".equals(path) || path.endsWith("/index.html");
         boolean isLogin = path != null && path.endsWith("/login.html");
-        boolean hasHash = currentUri.getFragment() != null && !currentUri.getFragment().isEmpty();
+        String fragment = currentUri.getFragment();
+        boolean isHomeRoot = isHome && (fragment == null || fragment.isEmpty() || "beranda".equals(fragment));
+        boolean isLoginRoot = isLogin && (fragment == null || fragment.isEmpty());
 
-        if ((isHome || isLogin) && !hasHash) {
+        if (isHomeRoot || isLoginRoot) {
             new AlertDialog.Builder(this)
                 .setTitle("Ingin keluar dari KerjaMudah?")
                 .setMessage("Apakah kamu yakin ingin keluar dari aplikasi? Kamu bisa kembali kapan saja.")
