@@ -143,6 +143,38 @@ jobs:
       - name: Sync web assets and native plugins
         run: npx cap sync android
 
+      - name: Disable intrusive third-party pop-up ads in Android package only
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root = Path("android/app/src/main/assets/public")
+          if not root.is_dir():
+              raise SystemExit("Capacitor Android public assets directory was not found")
+          removed = []
+          for page in root.rglob("*.html"):
+              original = page.read_text()
+              updated = re.sub(
+                  r'<script\\b(?=[^>]*\\bsrc=["\\'][^"\\']*(?:quge5\\.com/88/tag\\.min\\.js|bicea\\.org/14/931ce05367ffb7b96c7b8ef76b8a6f2c|afders\\.org/1/f7d9435d7e259a807ef3dc145485981a)[^"\\']*["\\'])[^>]*>\\s*</script>',
+                  '', original, flags=re.IGNORECASE
+              )
+              if updated != original:
+                  page.write_text(updated)
+                  removed.append(str(page.relative_to(root)))
+          worker = root / "sw.js"
+          if worker.exists():
+              original = worker.read_text()
+              updated = re.sub(
+                  r'/\\* Monetag publisher service worker integration \\*/\\s*self\\.options\\s*=\\s*\\{.*?importScripts\\([\\'\"]https://5gvci\\.com/act/files/service-worker\\.min\\.js\\?r=sw[\\'\"]\\);\\s*',
+                  '', original, count=1, flags=re.DOTALL
+              )
+              if updated != original:
+                  worker.write_text(updated)
+                  removed.append("sw.js (Monetag publisher service worker)")
+          print("Removed intrusive ad scripts from Android assets:", removed)
+          if not removed:
+              raise SystemExit("No intrusive ad integrations were found in the Android assets; refusing silent no-op")
+          PY
       - name: Load push registration in app pages and configure notification channel
         run: |
           python3 - <<'PY'
