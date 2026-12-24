@@ -213,7 +213,7 @@ function startRealtimeFallback() {
     if (document.hidden || !navigator.onLine || realtimeSocket?.readyState === WebSocket.OPEN) return;
     if (active) loadMessages(true);
     loadConversations();
-    loadChatNotifications();
+
   }, 30000);
 }
 function connectChatRealtime() {
@@ -243,7 +243,7 @@ function connectChatRealtime() {
     if (payload?.type !== "message") return;
     if (payload.conversation_id && String(payload.conversation_id) === String(active)) loadMessages(true);
     loadConversations();
-    loadChatNotifications();
+
   });
   socket.addEventListener("close", () => {
     if (realtimeSocket === socket) realtimeSocket = null;
@@ -443,22 +443,6 @@ $("deleteConversation").onclick = async () => {
 
 
 
-async function loadChatNotifications(){
-  try{
-    const rows=await api("/api/notifications");
-    const unread=rows.filter(item=>!item.read_at);
-    const badge=$("chatNotificationBadge");
-    badge.hidden=!unread.length;
-    badge.textContent=unread.length>99?"99+":String(unread.length);
-    $("chatNotificationsPanel").innerHTML=rows.slice(0,8).map(item=>'<button type="button" class="chat-notification-item" data-notification-id="'+esc(item.id)+'" data-notification-type="'+esc(item.reference_type||"")+'" data-notification-ref="'+esc(item.reference_id||"")+'"><b>'+esc(item.title||"Notifikasi")+'</b><small>'+esc(item.body||"")+'</small></button>').join("")||'<p class="social-empty">Belum ada notifikasi.</p>';
-    $("chatNotificationsPanel").querySelectorAll("[data-notification-id]").forEach(button=>button.addEventListener("click",async()=>{
-      try{await api("/api/notifications/"+encodeURIComponent(button.dataset.notificationId)+"/read",{method:"PATCH",body:"{}"});}catch{}
-      if(button.dataset.notificationType==="conversation"&&button.dataset.notificationRef){$("chatNotificationsPanel").hidden=true;await openConversation(button.dataset.notificationRef);}
-      await loadChatNotifications();
-    }));
-  }catch(error){$("chatNotificationsPanel").innerHTML='<p class="social-empty">'+esc(error.message)+'</p>'}
-}
-$("chatNotifications").addEventListener("click",()=>{$("chatNotificationsPanel").hidden=!$("chatNotificationsPanel").hidden;if(!$("chatNotificationsPanel").hidden)loadChatNotifications()});
 document.querySelectorAll("[data-chat-filter]").forEach(button=>button.addEventListener("click",()=>{
   conversationFilter=button.dataset.chatFilter;
   document.querySelectorAll("[data-chat-filter]").forEach(item=>item.classList.toggle("active",item===button));
@@ -516,13 +500,10 @@ document.getElementById("backToChats")?.addEventListener("click", () => {
   presenceTimer = null;
 });
 loadConversations();
-loadChatNotifications();
+
 connectChatRealtime();
 startRealtimeFallback();
 window.addEventListener("online", connectChatRealtime);
-const notificationTimer = setInterval(() => {
-  if (!document.hidden && navigator.onLine) loadChatNotifications();
-}, 60000);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     if (refreshTimer) clearInterval(refreshTimer);
@@ -534,7 +515,7 @@ document.addEventListener("visibilitychange", () => {
     connectChatRealtime();
     if (!realtimeSocket || realtimeSocket.readyState !== WebSocket.OPEN) startRealtimeFallback();
     loadConversations();
-    loadChatNotifications();
+
   }
 });
 const initialConversation = new URLSearchParams(location.search).get("conversation");
