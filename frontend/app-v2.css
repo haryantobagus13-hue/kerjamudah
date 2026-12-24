@@ -15,3 +15,14 @@
 .chat-compose .primary-button{min-height:40px;padding:10px 16px;border-radius:14px;font-size:11px;flex:none}
 .chat-compose button:disabled{opacity:.55;cursor:wait}
 @media(max-width:700px){.chat-room{padding:12px}.chat-messages{padding:14px 2px}.bubble{max-width:88%;font-size:12px}.chat-compose textarea{min-height:39px;max-height:112px;font-size:12px}.chat-compose .primary-button{padding:10px 13px}}
+
+.chat-compose{display:flex;align-items:flex-end;gap:8px;flex-wrap:nowrap}
+.chat-compose textarea{min-width:0;flex:1}
+.chat-attach-actions{display:flex;align-items:center;flex:none}
+.chat-tool-button{min-height:39px;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:0 10px;border:1px solid rgba(218,208,235,.8);border-radius:13px;background:rgba(248,245,253,.78);color:#6841c8;font:600 10px "DM Sans";cursor:pointer;white-space:nowrap}
+.chat-tool-button:active{background:rgba(232,223,255,.9)}
+.chat-tool-button:disabled{opacity:.5;cursor:wait}
+.chat-attachment-image{display:block;max-width:min(100%,280px);max-height:300px;object-fit:contain;border-radius:12px}
+.chat-attachment-video{display:block;width:min(100%,300px);max-height:300px;border-radius:12px;background:#1c1725}
+.chat-attachment-file{display:inline-block;color:#6841c8;text-decoration:none;font-size:12px;overflow-wrap:anywhere}
+@media(max-width:420px){.chat-compose{gap:6px}.chat-tool-button{padding:0 8px;font-size:9px}.chat-compose .primary-button{padding:10px 11px}}
