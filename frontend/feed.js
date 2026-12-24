@@ -206,7 +206,7 @@ function bindFeedActions(){
    feedVideoObserver=new IntersectionObserver(entries=>{
     for(const entry of entries)feedVideoCandidates.set(entry.target,entry.isIntersecting?entry.intersectionRatio:0);
     let best=null,bestRatio=0;
-    for(const [candidate,ratio] of feedVideoCandidates){if(ratio>bestRatio){best=candidate;bestRatio=ratio}}
+    for(const [candidate,ratio] of feedVideoCandidates){if(!candidate.isConnected){feedVideoCandidates.delete(candidate);continue}if(ratio>bestRatio){best=candidate;bestRatio=ratio}}
     if(!best||bestRatio<0.5){
      if(activeFeedVideo&&!activeFeedVideo.paused)activeFeedVideo.pause();
      activeFeedVideo=null;return;
