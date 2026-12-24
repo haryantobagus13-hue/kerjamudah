@@ -5,6 +5,95 @@ const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const initials=n=>String(n||"KM").trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase();
 const money=n=>new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(Number(n||0));
 const state={route:"beranda",profileId:null,filter:"",feed:[],people:[],conversations:[],activeChat:null,messages:[],profile:null,searchTimer:null};
+let feedImageObserver=null,feedVideoObserver=null,activeFeedVideo=null,feedImageCache=new Map(),feedImageCacheBytes=0,feedImagePending=new Map(),galleryItems=[],galleryIndex=0;
+const FEED_IMAGE_CACHE_LIMIT=24*1024*1024,FEED_IMAGE_CACHE_ITEMS=2;
+function cacheFeedImage(url,blob){
+ const objectUrl=URL.createObjectURL(blob),entry={objectUrl,size:blob.size,used:Date.now()};
+ feedImageCache.set(url,entry);feedImageCacheBytes+=entry.size;
+ while(feedImageCache.size>FEED_IMAGE_CACHE_ITEMS||feedImageCacheBytes>FEED_IMAGE_CACHE_LIMIT){
+  const oldest=[...feedImageCache.entries()].sort((a,b)=>a[1].used-b[1].used)[0];
+  if(!oldest)break;URL.revokeObjectURL(oldest[1].objectUrl);feedImageCacheBytes-=oldest[1].size;feedImageCache.delete(oldest[0]);
+ }
+ return entry;
+}
+function loadFullPostImage(image){
+ const full=image.dataset.fullSrc;if(!full||image.dataset.loadingFull==="true")return;
+ const cached=feedImageCache.get(full);
+ if(cached){cached.used=Date.now();image.src=cached.objectUrl;image.dataset.showingFull="true";return}
+ const controller=new AbortController();feedImagePending.set(image,controller);image.dataset.loadingFull="true";
+ fetch(full,{signal:controller.signal,mode:"cors",credentials:"omit"}).then(r=>{if(!r.ok)throw new Error("Image request failed");return r.blob()}).then(blob=>{
+  if(!blob.type.startsWith("image/"))throw new Error("Invalid image");
+  const entry=cacheFeedImage(full,blob);
+  if(image.isConnected&&feedImagePending.get(image)===controller&&image.dataset.inView==="true"){image.src=entry.objectUrl;image.dataset.showingFull="true"}
+ }).catch(error=>{if(error.name!=="AbortError"&&image.isConnected&&image.dataset.inView==="true"){image.src=full;image.dataset.showingFull="true"}}).finally(()=>{
+  if(feedImagePending.get(image)===controller)feedImagePending.delete(image);delete image.dataset.loadingFull;
+ });
+}
+function releasePostImage(image){
+ image.dataset.inView="false";const pending=feedImagePending.get(image);
+ if(pending){pending.abort();feedImagePending.delete(image)}
+ if(image.dataset.showingFull==="true"&&image.dataset.thumbnailSrc){image.src=image.dataset.thumbnailSrc;delete image.dataset.showingFull}
+}
+function pauseFeedVideo(){if(activeFeedVideo&&!activeFeedVideo.paused)activeFeedVideo.pause();activeFeedVideo=null}
+function renderPostMedia(post){
+ const items=Array.isArray(post.media_items)&&post.media_items.length?post.media_items:(post.media_url?[{media_url:post.media_url,media_type:post.media_type,media_thumbnail_url:post.media_thumbnail_url}]:[]);
+ if(!items.length)return "";
+ if(items[0].media_type==="video"){
+  const item=items[0];
+  return '<div class="post-video-frame"><video class="post-media" playsinline preload="none" poster="'+esc(item.media_thumbnail_url||"")+'" data-video-src="'+esc(item.media_url)+'" aria-label="Video postingan"></video><button type="button" class="post-video-play-overlay" aria-label="Putar video">▶</button><button type="button" class="post-video-fullscreen" aria-label="Tampilkan video layar penuh" title="Layar penuh">⛶</button></div>';
+ }
+ const visible=items.slice(0,4),cls="post-gallery post-gallery-count-"+Math.min(items.length,4)+(items.length===1?" post-gallery-single":"");
+ const all=esc(JSON.stringify(items.map(item=>({media_url:item.media_url,media_thumbnail_url:item.media_thumbnail_url||item.media_url}))));
+ return '<div class="'+cls+'" data-gallery-items="'+all+'">'+visible.map((item,index)=>'<button type="button" class="post-gallery-item" data-gallery-index="'+index+'" aria-label="Lihat foto '+(index+1)+' dari '+items.length+'"><img src="'+esc(item.media_thumbnail_url||item.media_url)+'" alt="Foto postingan '+(index+1)+'" loading="lazy" decoding="async" data-thumbnail-src="'+esc(item.media_thumbnail_url||item.media_url)+'" data-full-src="'+esc(item.media_url)+'">'+(index===3&&items.length>4?'<span class="post-gallery-more">+'+(items.length-4)+'</span>':"")+'</button>').join("")+'</div>';
+}
+function showFeedGallery(items,index=0){
+ if(!items.length)return;galleryItems=items;galleryIndex=Math.max(0,Math.min(index,items.length-1));
+ let dialog=$("postGalleryViewer");
+ if(!dialog){
+  dialog=document.createElement("dialog");dialog.id="postGalleryViewer";dialog.className="post-gallery-viewer";
+  dialog.innerHTML='<button type="button" class="gallery-viewer-close" aria-label="Tutup">×</button><button type="button" class="gallery-viewer-nav gallery-viewer-prev" aria-label="Foto sebelumnya">‹</button><img class="gallery-viewer-image" alt="Foto postingan ukuran penuh"><button type="button" class="gallery-viewer-nav gallery-viewer-next" aria-label="Foto berikutnya">›</button><p class="gallery-viewer-count"></p>';
+  document.body.append(dialog);
+  dialog.querySelector(".gallery-viewer-close").onclick=()=>dialog.close();
+  dialog.querySelector(".gallery-viewer-prev").onclick=()=>showFeedGallery(galleryItems,galleryIndex-1);
+  dialog.querySelector(".gallery-viewer-next").onclick=()=>showFeedGallery(galleryItems,galleryIndex+1);
+  dialog.addEventListener("keydown",event=>{if(event.key==="ArrowLeft"){event.preventDefault();showFeedGallery(galleryItems,galleryIndex-1)}else if(event.key==="ArrowRight"){event.preventDefault();showFeedGallery(galleryItems,galleryIndex+1)}});
+ }
+ const img=dialog.querySelector(".gallery-viewer-image");img.src=galleryItems[galleryIndex].media_url;
+ dialog.querySelector(".gallery-viewer-count").textContent=(galleryIndex+1)+" / "+galleryItems.length;
+ dialog.querySelector(".gallery-viewer-prev").hidden=galleryIndex===0;
+ dialog.querySelector(".gallery-viewer-next").hidden=galleryIndex===galleryItems.length-1;
+ if(!dialog.open)dialog.showModal();
+}
+function bindPostMedia(){
+ feedImageObserver?.disconnect();feedVideoObserver?.disconnect();feedImageObserver=null;feedVideoObserver=null;
+ document.querySelectorAll(".post-gallery-item img[data-full-src]").forEach(image=>{
+  image.dataset.thumbnailSrc=image.dataset.thumbnailSrc||image.currentSrc||image.src;
+  if(!feedImageObserver&&"IntersectionObserver" in window)feedImageObserver=new IntersectionObserver(entries=>entries.forEach(entry=>{
+   const img=entry.target;if(entry.isIntersecting){img.dataset.inView="true";loadFullPostImage(img)}else releasePostImage(img);
+  }),{rootMargin:"0px",threshold:0.01});
+  if(feedImageObserver)feedImageObserver.observe(image);else image.loading="lazy";
+ });
+ document.querySelectorAll("video.post-media[data-video-src]").forEach(video=>{
+  const frame=video.closest(".post-video-frame"),play=frame?.querySelector(".post-video-play-overlay");
+  const start=()=>{
+   if(!video.dataset.loaded){video.src=video.dataset.videoSrc;video.dataset.loaded="true";video.load()}
+   video.controls=true;video.play().then(()=>{if(play)play.hidden=true}).catch(()=>{if(play)play.hidden=false;toast("Video belum dapat diputar. Coba lagi.")});
+  };
+  play?.addEventListener("click",start);
+  video.addEventListener("play",()=>{document.querySelectorAll("video.post-media").forEach(other=>{if(other!==video&&!other.paused)other.pause()});activeFeedVideo=video;if(play)play.hidden=true});
+  video.addEventListener("pause",()=>{if(activeFeedVideo===video)activeFeedVideo=null;if(play&&!video.ended)play.hidden=false});
+  video.addEventListener("ended",()=>{if(activeFeedVideo===video)activeFeedVideo=null;if(play)play.hidden=false});
+  if(!feedVideoObserver&&"IntersectionObserver" in window)feedVideoObserver=new IntersectionObserver(entries=>entries.forEach(entry=>{if(!entry.isIntersecting&&entry.target===activeFeedVideo)pauseFeedVideo()}),{threshold:0.05});
+  feedVideoObserver?.observe(video);
+  frame?.querySelector(".post-video-fullscreen")?.addEventListener("click",()=>{if(document.fullscreenElement===frame){document.exitFullscreen?.();return}(frame.requestFullscreen||frame.webkitRequestFullscreen)?.call(frame)});
+ });
+ document.querySelectorAll(".post-gallery").forEach(gallery=>gallery.querySelectorAll(".post-gallery-item").forEach(button=>button.addEventListener("click",()=>showFeedGallery(JSON.parse(gallery.dataset.galleryItems||"[]"),Number(button.dataset.galleryIndex||0)))));
+}
+document.addEventListener("visibilitychange",()=>{if(document.hidden)pauseFeedVideo()});
+window.addEventListener("pagehide",pauseFeedVideo);
+window.addEventListener("hashchange",pauseFeedVideo);
+window.addEventListener("popstate",pauseFeedVideo);
+
 async function api(path,options={}){const headers={...(options.body?{"content-type":"application/json"}:{}),...(options.headers||{})};if(token())headers.authorization="Bearer "+token();const res=await fetch(API+path,{...options,headers});const data=await res.json().catch(()=>({}));if(!res.ok||data.ok===false)throw new Error(data.message||"Belum berhasil. Coba sekali lagi.");return data.data}
 function toast(msg){const el=$("toast");el.textContent=msg;el.classList.add("show");clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove("show"),2600)}
 function requireLogin(){if(token())return true;toast("Masuk dulu, ya, supaya kamu bisa ikut berinteraksi.");setTimeout(()=>location.href="./login.html",650);return false}
@@ -14,9 +103,9 @@ function setRoute(route){state.route=route;history.replaceState(null,"","#"+rout
 function heading(kicker,title,sub,action=""){return '<div class="page-heading"><div><span class="page-kicker">'+kicker+'</span><h1>'+title+'</h1><p>'+sub+'</p></div>'+action+'</div>'}
 function empty(icon,title,copy,button=""){return '<div class="empty-state"><div class="empty-illustration">'+icon+'</div><b>'+title+'</b><p>'+copy+'</p>'+button+'</div>'}
 async function renderRoute(){const root=$("mainContent");root.innerHTML='<div class="loading-state"><span class="loader"></span><p>Sebentar, kami siapkan…</p></div>';try{if(state.route==="beranda")await renderFeed();else if(state.route==="jelajahi")renderExplore();else if(state.route==="pesan")await renderChat();else if(state.route==="profil"&&state.profileId)await renderPublicProfile(state.profileId);else if(state.route==="profil")await renderProfile();else await renderFeed()}catch(e){root.innerHTML=empty("☁","Sepertinya koneksi sedang beristirahat",esc(e.message),'<button class="primary-button" id="retry">Coba lagi</button>');$("retry")?.addEventListener("click",renderRoute)}}
-function postCard(p){const type=p.post_kind||String(p.post_type||"").toLowerCase();const kind=({job:"Lowongan",service:"Jasa",skill:"Keahlian",info:"Informasi"})[type]||"Informasi";const liked=Boolean(p.is_liked);return '<article class="post-card"><div class="post-head"><a href="#profil/'+esc(p.owner_id)+'">'+avatar(p.avatar_url,p.full_name)+'</a><div class="post-author"><b><a href="#profil/'+esc(p.owner_id)+'">'+esc(p.full_name||"Teman KerjaMudah")+'</a></b><small>@'+esc(p.username||"pengguna")+' · '+ago(p.created_at)+'</small></div><span class="post-tag">'+kind+'</span></div><div class="post-body">'+esc(p.body)+'</div>'+(p.media_url?'<img src="'+esc(p.media_url)+'" loading="lazy" alt="Lampiran postingan" style="width:100%;max-height:360px;object-fit:cover;border-radius:15px;margin-bottom:12px">':"")+'<div class="post-meta">'+(p.city?'<span>📍 '+esc(p.city)+'</span>':"")+(p.wage_negotiable?'<span>💰 Upah bisa dibicarakan</span>':p.wage_amount_idr?'<span>💰 '+money(p.wage_amount_idr)+'</span>':"")+'<span>❤️ '+Number(p.like_count||0)+' suka</span><span>💬 '+Number(p.comment_count||0)+' komentar</span></div><div class="post-actions"><button class="post-like-button'+(liked?' is-liked':'')+'" data-like="'+p.id+'" aria-pressed="'+(liked?'true':'false')+'">'+(liked?'❤️ Disukai':'👍 Suka')+'</button><button data-comment="'+p.id+'">💬 Komentar</button><button data-share="'+p.id+'">🔗 Bagikan</button><button data-chat-post="'+p.id+'">✉️ Sapa</button></div></article>'}
+function postCard(p){const type=p.post_kind||String(p.post_type||"").toLowerCase();const kind=({job:"Lowongan",service:"Jasa",skill:"Keahlian",info:"Informasi"})[type]||"Informasi";const liked=Boolean(p.is_liked);return '<article class="post-card"><div class="post-head"><a href="#profil/'+esc(p.owner_id)+'">'+avatar(p.avatar_url,p.full_name)+'</a><div class="post-author"><b><a href="#profil/'+esc(p.owner_id)+'">'+esc(p.full_name||"Teman KerjaMudah")+'</a></b><small>@'+esc(p.username||"pengguna")+' · '+ago(p.created_at)+'</small></div><span class="post-tag">'+kind+'</span></div><div class="post-body">'+esc(p.body)+'</div>'+renderPostMedia(p)+'<div class="post-meta">'+(p.city?'<span>📍 '+esc(p.city)+'</span>':"")+(p.wage_negotiable?'<span>💰 Upah bisa dibicarakan</span>':p.wage_amount_idr?'<span>💰 '+money(p.wage_amount_idr)+'</span>':"")+'<span>❤️ '+Number(p.like_count||0)+' suka</span><span>💬 '+Number(p.comment_count||0)+' komentar</span></div><div class="post-actions"><button class="post-like-button'+(liked?' is-liked':'')+'" data-like="'+p.id+'" aria-pressed="'+(liked?'true':'false')+'">'+(liked?'❤️ Disukai':'👍 Suka')+'</button><button data-comment="'+p.id+'">💬 Komentar</button><button data-share="'+p.id+'">🔗 Bagikan</button><button data-chat-post="'+p.id+'">✉️ Sapa</button></div></article>'}
 async function renderFeed(){const root=$("mainContent");const qs=new URLSearchParams({limit:"20"});if(state.filter)qs.set("post_type",state.filter);state.feed=await api("/api/feed?"+qs)||[];root.innerHTML=heading("RUANG KOMUNITAS","Halo, selamat datang!","Temukan cerita, kemampuan, dan kesempatan dari banyak orang.",'<button class="primary-button" id="newPostTop">📝 Bagikan cerita</button>')+'<section class="composer-card"><div class="composer-top">'+avatar(user()?.avatar_url,user()?.full_name||"K")+'<button class="composer-trigger" id="composerTrigger">Apa kabar? Ada peluang atau cerita yang ingin dibagikan?</button></div><div class="composer-shortcuts"><button data-compose="job">📢 Pasang lowongan</button><button data-compose="service">🛠️ Tawarkan jasa</button><button data-compose="skill">🌟 Kenalkan keahlian</button><button data-compose="info">💜 Cerita pengalaman</button></div></section><div class="filter-row" aria-label="Pilih cerita"><button class="filter-chip '+(!state.filter?"active":"")+'" data-filter="">Semua cerita</button><button class="filter-chip '+(state.filter==="job"?"active":"")+'" data-filter="job">Lowongan</button><button class="filter-chip '+(state.filter==="service"?"active":"")+'" data-filter="service">Jasa</button><button class="filter-chip '+(state.filter==="skill"?"active":"")+'" data-filter="skill">Keahlian</button><button class="filter-chip '+(state.filter==="info"?"active":"")+'" data-filter="info">Cerita kerja</button></div><div class="feed-stack" id="feedStack">'+(state.feed.length?state.feed.map(postCard).join(""):empty("💜","Belum ada cerita di sini","Jadilah orang pertama yang berbagi peluang, jasa, keahlian, atau pengalaman kerja."))+'</div>';
-$("newPostTop").onclick=()=>openComposer();$("composerTrigger").onclick=()=>openComposer();document.querySelectorAll("[data-compose]").forEach(b=>b.onclick=()=>openComposer(b.dataset.compose));document.querySelectorAll("[data-filter]").forEach(b=>b.onclick=()=>{state.filter=b.dataset.filter;renderFeed()});document.querySelectorAll("[data-like]").forEach(b=>b.onclick=()=>likePost(b.dataset.like));document.querySelectorAll("[data-comment]").forEach(b=>b.onclick=()=>commentPost(b.dataset.comment));document.querySelectorAll("[data-share]").forEach(b=>b.onclick=()=>sharePost(b.dataset.share));document.querySelectorAll("[data-chat-post]").forEach(b=>b.onclick=()=>chatFromPost(b.dataset.chatPost))}
+$("newPostTop").onclick=()=>openComposer();$("composerTrigger").onclick=()=>openComposer();document.querySelectorAll("[data-compose]").forEach(b=>b.onclick=()=>openComposer(b.dataset.compose));document.querySelectorAll("[data-filter]").forEach(b=>b.onclick=()=>{state.filter=b.dataset.filter;renderFeed()});document.querySelectorAll("[data-like]").forEach(b=>b.onclick=()=>likePost(b.dataset.like));document.querySelectorAll("[data-comment]").forEach(b=>b.onclick=()=>commentPost(b.dataset.comment));document.querySelectorAll("[data-share]").forEach(b=>b.onclick=()=>sharePost(b.dataset.share));document.querySelectorAll("[data-chat-post]").forEach(b=>b.onclick=()=>chatFromPost(b.dataset.chatPost));bindPostMedia()}
 function modal(title,body){$("modalRoot").innerHTML='<div class="modal-backdrop" id="modalBackdrop"><section class="modal-card" role="dialog" aria-modal="true"><div class="modal-head"><h2>'+title+'</h2><button class="modal-close" id="modalClose" aria-label="Tutup">×</button></div>'+body+'</section></div>';$("modalClose").onclick=closeModal;$("modalBackdrop").onclick=e=>{if(e.target.id==="modalBackdrop")closeModal()}}
 function closeModal(){$("modalRoot").innerHTML=""}
 function openComposer(type="info"){if(!requireLogin())return;modal("Bagikan sesuatu yang berarti",'<form id="postForm"><div class="field"><label for="postType">Apa yang ingin kamu bagikan?</label><select id="postType"><option value="info">Cerita atau informasi pekerjaan</option><option value="job">Mencari pekerja / pasang lowongan</option><option value="service">Menawarkan jasa</option><option value="skill">Memperkenalkan keahlian</option></select></div><div class="field"><label for="postBody">Ceritakan lebih lengkap</label><textarea id="postBody" maxlength="8000" required placeholder="Tulis dengan gaya bahasamu sendiri…"></textarea></div><div id="postExtra"></div><div class="modal-actions"><button type="button" class="ghost-button" id="cancelPost">Nanti saja</button><button class="primary-button" type="submit">Terbitkan cerita</button></div></form>');$("postType").value=type;const extra=()=>{const t=$("postType").value;$("postExtra").innerHTML=t==="job"||t==="service"?'<div class="field"><label for="postCity">Kota</label><input id="postCity" required placeholder="Contoh: Bandung"></div><div class="field"><label for="postCategory">Cara pengerjaan</label><select id="postCategory"><option value="offline">Bertemu langsung</option><option value="online">Dikerjakan online</option></select></div><div class="field"><label for="postWage">Upah / bayaran (rupiah)</label><input id="postWage" type="number" min="0" placeholder="Boleh dikosongkan jika dinegosiasikan"></div><label class="muted"><input id="postNegotiable" type="checkbox"> Bisa dibicarakan bersama</label>':t==="skill"?'<div class="field"><label for="postSkill">Keahlian yang ingin dikenal</label><input id="postSkill" required placeholder="Contoh: desain grafis"></div>':'<p class="field-hint">Cerita dan informasi tidak perlu mencantumkan kota atau upah.</p>'};$("postType").onchange=extra;extra();$("cancelPost").onclick=closeModal;$("postForm").onsubmit=async e=>{e.preventDefault();const t=$("postType").value,b={post_type:t,body:$("postBody").value.trim()};if(t==="job"||t==="service"){b.city=$("postCity").value.trim();b.category=$("postCategory").value;b.wage_negotiable=$("postNegotiable").checked;b.wage_amount_idr=$("postWage").value||null}else if(t==="skill")b.skill_name=$("postSkill").value.trim();try{await api("/api/feed/posts",{method:"POST",body:JSON.stringify(b)});closeModal();toast("Cerita kamu sudah dibagikan. Terima kasih!");state.filter="";await renderFeed()}catch(err){toast(err.message)}}}
