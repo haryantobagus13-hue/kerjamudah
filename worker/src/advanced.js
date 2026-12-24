@@ -114,6 +114,17 @@ export async function handleAdvancedRoutes({req,env,url,path,sql,auth,json,fail,
     const rows=await sql`SELECT p.id,p.body,p.created_at,(SELECT count(*)::int FROM feed_post_views v WHERE v.post_id=p.id) AS views,(SELECT count(*)::int FROM feed_post_likes l WHERE l.post_id=p.id) AS likes,(SELECT count(*)::int FROM feed_post_comments c WHERE c.post_id=p.id) AS comments FROM feed_posts p WHERE p.id=${id} AND p.owner_id=${user.sub} LIMIT 1`;
     return rows.length?json({ok:true,data:rows[0]}):fail("Postingan tidak ditemukan.",404);
   }
+  const share=path.match(/^\/api\/feed\/posts\/([0-9a-f-]{36})\/share$/i);
+  if(share&&req.method==="POST"){
+    const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    const id=share[1];if(!uuid.test(id))return fail("ID postingan tidak valid.");
+    const exists=await sql`SELECT id,owner_id FROM feed_posts WHERE id=${id} AND status='published' LIMIT 1`;
+    if(!exists.length)return fail("Postingan tidak ditemukan.",404);
+    if(exists[0].owner_id!==user.sub&&await isBlocked(user.sub,exists[0].owner_id))return fail("Postingan tidak tersedia.",404);
+    await sql`INSERT INTO feed_post_shares(post_id,user_id) VALUES(${id},${user.sub}) ON CONFLICT(post_id,user_id) DO NOTHING`;
+    const totals=await sql`SELECT COUNT(*)::int AS share_count FROM feed_post_shares WHERE post_id=${id}`;
+    return json({ok:true,data:{shared:true,share_count:totals[0].share_count}});
+  }
   const view=path.match(/^\/api\/posts\/([0-9a-f-]{36})\/view$/i);
   if(view&&req.method==="POST"){
     const user=await me();if(!user)return fail("Silakan masuk terlebih dahulu.",401);
