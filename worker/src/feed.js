@@ -54,7 +54,7 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     const type=String(b.media_type||"").toLowerCase(),size=Number(b.size||0);
     const image=["image/jpeg","image/png","image/webp"].includes(type),video=["video/mp4","video/webm","video/quicktime"].includes(type);
     if(!image&&!video)return fail("Format foto atau video tidak didukung.");
-    if(!Number.isSafeInteger(size)||size<1||size>(image?15:500)*1024*1024)return fail(image?"Foto maksimal 15 MB.":"Video maksimal 500 MB.");
+    if(!Number.isSafeInteger(size)||size<1||size>(image?15:100)*1024*1024)return fail(image?"Foto maksimal 15 MB.":"Video maksimal 100 MB.");
     const ext=({"image/jpeg":"jpg","image/png":"png","image/webp":"webp","video/mp4":"mp4","video/webm":"webm","video/quicktime":"mov"})[type];
     const parentKey=String(b.parent_key||"");
     if(parentKey&&(!parentKey.startsWith("feed-media/"+user.sub+"/")||parentKey.includes("..")||type!=="image/jpeg"||size>2*1024*1024))return fail("Thumbnail media tidak valid.",403);
