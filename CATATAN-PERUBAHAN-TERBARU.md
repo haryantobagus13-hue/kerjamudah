@@ -4,8 +4,19 @@ Dokumen ini adalah satu-satunya catatan progres berjalan. Setelah pekerjaan berm
 
 - Repository: https://github.com/haryantobagus13-hue/kerjamudah
 - Branch: `main`
-- Head MAIN sebelum pembaruan catatan ini: `b2611ad4ad604162a5a7f5735585f25394bb66f6`.
+- Head MAIN sebelum pembaruan catatan ini: `098735ce492e0a56c977665b2d4e46c1cd2dfae1`.
 - Tanggal: 25 Desember 2026.
+
+### Status terbaru — Perbaikan pemilihan login Google APK (25 Desember 2026)
+- Keluhan: saat login Google dari APK, proses berpindah ke browser dan pengguna kesulitan kembali ke APK. Website memang tetap menggunakan browser; perilaku website tidak boleh diubah.
+- Audit MAIN: `frontend/auth.js` sudah memiliki native Firebase Authentication bridge melalui `@capacitor-firebase/authentication`, dan workflow APK membundelnya saat build. Jalur web memakai `signInWithRedirect` pada browser Android.
+- Perbaikan MAIN: dibuat deteksi runtime Capacitor yang memeriksa `isNativePlatform()`, `getPlatform() === "android"`, dan fallback user-agent Android WebView saat objek Capacitor tersedia. Fungsi yang sama kini dipakai untuk memutuskan pemulihan hasil login native dan mencegah jalur redirect web dipakai di APK yang terdeteksi sebagai WebView native.
+- Cache script Login diperbarui ke `auth.js?v=20261225-native-google-bridge-3`. Website tetap menggunakan alur browser; login email/password, sesi, backend, database, Worker, dan konfigurasi OAuth tidak diubah.
+- OAuth Android tetap memakai package `id.kerjamudah.app`, Firebase project `kerjamudah`, client Android yang sudah terdaftar, dan sertifikat permanen yang SHA-1-nya sudah didaftarkan. Keystore permanen tidak boleh diganti.
+- Commit kode: `b7427ef8127d70e49f587ad1c6209edb466281e0` (deteksi native), `baabbd68c2890e26a7f564b758a3ebeecbddcae1` (cache script), `098735ce492e0a56c977665b2d4e46c1cd2dfae1` (koreksi pola deteksi WebView).
+- Workflow untuk commit kode `b7427ef...`: browser smoke test `51649930639`, Debug APK `51649930723`, API checks `51649930715`, Signed Release APK `51649930848` terdeteksi antre saat catatan ini diperbarui. Jangan nyatakan build atau uji login native selesai sebelum hasil workflow dan uji APK diperiksa.
+- Batas verifikasi: emulator smoke test yang ada hanya membuktikan APK dapat dipasang/dibuka; Google Sign-In native dan alur kembali ke APK pada HP fisik belum diverifikasi. Setelah APK baru siap, uji tombol Google di APK: pilih akun → kembali otomatis ke KerjaMudah → token backend diterima → masuk Beranda. Jika perangkat tetap membuka browser, kumpulkan status runtime Capacitor dan log plugin sebelum mengubah konfigurasi OAuth.
+- Langkah berikut: tunggu keempat workflow terbaru selesai, periksa artifact APK dan signature, lalu lakukan uji Google Sign-In di perangkat Android. Jangan ubah website browser login.
 
 ### Status terbaru — Pengamanan perubahan background Login/Daftar (25 Desember 2026)
 - Audit cascade menemukan potensi benturan nyata: `social-redesign.css` dimuat setelah `auth.css` dan memiliki aturan global `body{background:...!important}` serta aturan kartu generik `:where(...,.card,...)` yang dapat menimpa background dan panel halaman autentikasi.
