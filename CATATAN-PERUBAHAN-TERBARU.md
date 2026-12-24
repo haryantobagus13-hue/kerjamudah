@@ -7,7 +7,7 @@ Dokumen ini adalah **satu-satunya catatan progres berjalan**. Setiap selesai sat
 - Head kode aplikasi terakhir yang dicatat: `7c3349aac1704ab19c3b7904a6c5945fe227593c` (commit catatan progres menyusul).
 - Terakhir diperbarui: 24 Desember 2026
 - Fokus aktif: lengkapi composer unggah media Feed dan validasi seluruh fitur Feed di shell utama; setelah itu uji runtime Chat realtime dua akun.
-- Status rilis: Chat build sebelumnya lulus penuh (workflow #105/#106). Build dan API checks untuk perubahan Feed media terbaru masih berjalan; deployment Worker/Pages serta uji dua akun realtime pada runtime belum diverifikasi.
+- Status rilis: API checks dan sintaks JavaScript untuk head aplikasi `7c3349a` lulus. APK Debug dan Signed Release untuk head ini masih dibangun; Worker produksi dan TEST terbukti ter-deploy dengan binding Durable Object `CHAT_INBOX`. Uji handshake dan pesan realtime dua akun belum dilakukan.
 
 ## 1. Posisi pekerjaan sekarang
 
@@ -21,7 +21,7 @@ Dokumen ini adalah **satu-satunya catatan progres berjalan**. Setiap selesai sat
 - `worker/src/social.js` menyimpan pesan di database, memakai `client_message_id` untuk mencegah duplikasi retry, membuat notifikasi/push, dan broadcast event.
 - API daftar percakapan menyediakan `unread_count`; membuka percakapan menandai pesan masuk sebagai dibaca.
 - `worker/src/advanced.js` menangani pencarian pesan dan pin/unpin.
-- Konfigurasi TEST `worker/wrangler.toml` dan konfigurasi produksi `worker/wrangler.production.toml` sama-sama mendeklarasikan binding `CHAT_INBOX`. **Deklarasi file belum membuktikan konfigurasi sudah diterapkan pada Worker yang sedang berjalan.**
+- Konfigurasi TEST dan produksi mendeklarasikan binding `CHAT_INBOX`; pemeriksaan Cloudflare read-only pada 24 Desember 2026 mengonfirmasi kedua Worker yang berjalan benar-benar memiliki binding ke Durable Object class `ChatInbox`. Ini membuktikan binding tersedia, bukan bukti handshake WebSocket atau pengiriman pesan end-to-end.
 - Shell aplikasi utama `frontend/app-v2.js` kini memiliki koneksi WebSocket ke `/api/chat/realtime` dengan subprotokol `km-chat-v1` dan token sesi; WebSocket menjadi transport utama saat tersambung.
 - Shell utama memakai polling API setiap 30 detik sebagai fallback ketika WebSocket tidak terbuka, mencoba reconnect dengan jeda bertahap, dan menyinkronkan daftar percakapan/badge/ruang aktif saat koneksi pulih atau menerima event pesan.
 - Pengiriman pesan tetap melalui API yang sudah ada satu kali; event WebSocket hanya memicu sinkronisasi, bukan mengirim ulang pesan. Renderer Chat shell utama tetap dipertahankan.
@@ -33,9 +33,9 @@ Dokumen ini adalah **satu-satunya catatan progres berjalan**. Setiap selesai sat
 - Catatan perlindungan dan hasil audit sudah ditulis ke GitHub MAIN dan diverifikasi dengan fetch ulang.
 
 ### Belum selesai
-1. Verifikasi status deployment Worker TEST dan produksi secara read-only, termasuk binding Durable Object dan migrasinya. Jangan deploy atau mengubah produksi sebelum kesiapan dibuktikan.
+1. Periksa riwayat migrasi Durable Object yang terpasang jika diperlukan; binding `CHAT_INBOX` pada Worker TEST dan produksi sudah terkonfirmasi secara read-only. Tidak ada perubahan/deploy produksi yang dilakukan pada siklus ini.
 2. Tuntaskan audit route/API Chat: otorisasi percakapan, unggah dan akses lampiran, batas ukuran/jenis file, lokasi, status baca, presence, pin, pencarian, broadcast, serta retry/idempotensi.
-3. Rancang satu coordinator Chat yang dapat dipakai shell utama: WebSocket sebagai transport utama, polling/API sebagai fallback, satu sumber state, sinkronisasi saat reconnect, dan hanya satu renderer aktif pada satu waktu.
+3. Coordinator transport Chat dasar sudah ditambahkan ke shell utama: WebSocket utama, polling API fallback, reconnect bertahap, dan sinkronisasi percakapan. Tetap perlu diuji untuk race condition, reconnect, dan alur dua akun.
 4. Verifikasi integrasi WebSocket yang baru ditambahkan ke shell utama: validasi JavaScript, handshake pada Worker yang benar-benar berjalan, dan alur dua akun. Renderer Chat shell utama tetap menjadi UI; polling API adalah fallback transport.
 5. Uji end-to-end dengan dua akun nyata: kirim/terima pesan, pesan ganda, reconnect, unread badge, mark-as-read, foto, video, file, lokasi, pencarian, pin, dan kondisi offline.
 6. Integrasikan composer media ke shell utama: pilihan/pratinjau foto-video, upload multipart hanya saat posting diterbitkan, thumbnail, batas 15 MB foto/100 MB video, validasi durasi, dan pembersihan upload gagal. Pertahankan draft dan laporan posting bila dipindahkan.
@@ -47,8 +47,10 @@ Dokumen ini adalah **satu-satunya catatan progres berjalan**. Setiap selesai sat
 - Belum ada file atau kode yang dihapus.
 - Composer upload media Feed belum dipindahkan; media yang sudah ada di postingan hanya ditampilkan. Pembuatan postingan di shell utama belum dapat melampirkan file.
 - Belum ada perubahan database/migrasi atau data pengguna.
-- Belum ada deployment Worker atau website/APK.
-- Belum ada bukti validasi runtime/handshake dan pengiriman realtime lintas dua akun pada shell utama; belum ada bukti workflow build atau deployment baru.
+- Tidak ada deployment Worker/Pages baru yang dilakukan pada siklus ini; pemeriksaan Cloudflare hanya membaca status deployment yang sudah ada.
+- API checks dan pemeriksaan sintaks seluruh JavaScript frontend untuk head `7c3349a` lulus (workflow #51616582871).
+- Build APK Debug dan Signed Release untuk head `7c3349a` masih berjalan saat catatan diperbarui; build sebelumnya untuk integrasi Chat telah lulus.
+- Belum ada bukti handshake WebSocket dan pengiriman pesan realtime lintas dua akun pada aplikasi yang berjalan.
 
 ## 2. Keputusan produk dan arsitektur yang wajib dipertahankan
 
