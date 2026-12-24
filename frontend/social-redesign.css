@@ -267,7 +267,7 @@ body.profile-page .order-panel{padding:17px!important}
  .create-options button{font-size:11px!important;min-height:42px!important}
  .feed-filter{padding:13px!important}
  .filter-controls{display:grid!important;grid-template-columns:1fr 1fr!important}
- .filter-controls button{grid-column:1/-1}
+ 
  .post-card{padding:13px!important}
  .social-wrap{padding:0 10px!important;margin:12px auto 92px!important}
  .conversation-layout{display:grid!important;grid-template-columns:1fr!important}
