@@ -469,3 +469,13 @@ body.social-page:has(.messenger-layout){background:#f5f3f9!important}
 .post-card>.post-actions .post-view-stat{grid-column:1/-1;justify-self:end;min-height:22px;padding:2px 0}
 @media(max-width:620px){.post-card>.post-actions button[data-action="like"],.post-card>.post-actions button[data-action="comment"],.post-card>.post-actions button[data-action="share"]{gap:4px;padding:8px 2px}.post-card>.post-actions .post-action-label,.post-card>.post-actions .post-like-count,.post-card>.post-actions .post-comment-count,.post-card>.post-actions .post-share-count{font-size:11px}}
 @media(max-width:360px){.post-card>.post-actions .post-action-label,.post-card>.post-actions .post-like-count,.post-card>.post-actions .post-comment-count,.post-card>.post-actions .post-share-count{font-size:10px}}
+
+
+/* Feed category caption must remain visible in the compact social layout */
+.feed-filter-heading p{display:block!important;color:#827b90!important;font-size:11px!important;line-height:1.45!important;margin:0!important}
+.feed-filter-heading h2{margin:0 0 5px!important}
+.feed-social-filters button svg{width:15px;height:15px;flex:0 0 15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.upload-heading{display:flex;align-items:center;gap:9px}
+.upload-heading svg{width:23px;height:23px;fill:none;stroke:#6842c7;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.feed-header .icon-action{background:#fff!important;color:#17151d!important;border:1px solid #e8e5ed!important}
+.feed-header .icon-action svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
