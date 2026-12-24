@@ -244,7 +244,7 @@ async function handle(req,env){
    const bytes=crypto.getRandomValues(new Uint8Array(32));
    const nextRefreshToken=Array.from(bytes,byte=>byte.toString(16).padStart(2,"0")).join("");
    const nextHash=await hashRateLimitKey(nextRefreshToken);
-   const rotated=await sql`UPDATE user_sessions SET refresh_token_hash=${nextHash},last_used_at=now() WHERE refresh_token_hash=${oldHash} AND revoked_at IS NULL AND expires_at>now() RETURNING id,user_id`;
+   const rotated=await sql`UPDATE user_sessions SET refresh_token_hash=${nextHash},last_used_at=now(),expires_at=now()+interval '30 days' WHERE refresh_token_hash=${oldHash} AND revoked_at IS NULL AND expires_at>now() RETURNING id,user_id`;
    if(!rotated.length)return fail("Sesi masuk sudah dicabut. Silakan masuk kembali.",401);
    const sessionId=rotated[0].id;
    const users=await sql`SELECT id,email,full_name,role FROM users WHERE id=${rotated[0].user_id} AND is_active=true LIMIT 1`;
