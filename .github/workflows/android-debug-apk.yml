@@ -191,10 +191,19 @@ jobs:
           from pathlib import Path
           mirror = 'maven { url "https://maven-central.storage-download.googleapis.com/maven2" }'
           changed = 0
-          for path in Path("android").rglob("*.gradle"):
+          gradle_files = list(Path("android").rglob("*.gradle")) + list(Path("android").rglob("*.gradle.kts"))
+          for path in gradle_files:
               content = path.read_text()
-              if "mavenCentral()" in content:
-                  path.write_text(content.replace("mavenCentral()", mirror))
+              updated = content.replace("mavenCentral()", mirror)
+              if updated != content:
+                  path.write_text(updated)
+                  changed += 1
+          settings = Path("android/settings.gradle")
+          if settings.exists():
+              content = settings.read_text()
+              updated = content.replace("mavenCentral()", mirror)
+              if updated != content:
+                  settings.write_text(updated)
                   changed += 1
           if changed == 0:
               raise SystemExit("No Gradle mavenCentral() repository entries were found to mirror")
