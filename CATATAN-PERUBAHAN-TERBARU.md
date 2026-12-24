@@ -1,5 +1,14 @@
 # CATATAN PROGRES KERJAMUDAH
 
+### Status terbaru — Layar sambutan setelah login (25 Desember 2026)
+- Login dan Beranda tetap berupa halaman terpisah; halaman Login yang disetujui tidak diubah.
+- Setelah login berhasil dan diarahkan ke Beranda, tampil layar sambutan selama 5 detik dengan logo KerjaMudah, teks sambutan, ilustrasi sosial bertema kesuksesan/gedung kota dengan aksen emas, dan indikator progres ungu-putih.
+- Selama layar tampil, 20 postingan Feed diminta di latar belakang dan hasilnya digunakan saat Feed pertama kali dirender untuk mengurangi permintaan berulang. Jika prefetch gagal atau lambat, Beranda tetap memuat melalui alur normal.
+- Penanda layar sambutan hanya berlaku sekali setelah login berhasil (termasuk Google Login), bukan saat reload atau kunjungan biasa ke Beranda.
+- Cache PWA dinaikkan versinya agar browser/APK tidak terus memakai berkas app lama dari cache lama.
+- Belum dinyatakan teruji sampai workflow dan pengujian login nyata memastikan jeda, Feed, Back Android, serta pemulihan sesi berjalan benar.
+
+
 Dokumen ini adalah catatan progres berjalan. Perbarui setelah pekerjaan bermakna; pertahankan keputusan arsitektur dan perlindungan data yang masih berlaku.
 
 - Repository: https://github.com/haryantobagus13-hue/kerjamudah
