@@ -64,21 +64,38 @@ function showFeedGallery(items,index=0){
  dialog.querySelector(".gallery-viewer-next").hidden=galleryIndex===galleryItems.length-1;
  if(!dialog.open)dialog.showModal();
 }
+function releaseCachedPage(snapshot){
+ if(!snapshot?.imageUrls)return;
+ for(const url of snapshot.imageUrls){
+  const stillUsed=[...document.querySelectorAll("#mainContent img[data-full-src]")].some(image=>image.dataset.fullSrc===url);
+  if(stillUsed)continue;
+  const entry=feedImageCache.get(url);if(entry){URL.revokeObjectURL(entry.objectUrl);feedImageCacheBytes=Math.max(0,feedImageCacheBytes-entry.size);feedImageCache.delete(url)}
+ }
+}
 function pausePageDownloads(){
  for(const controller of feedImagePending.values())controller.abort();
  feedImagePending.clear();feedImageObserver?.disconnect();feedImageObserver=null;feedVideoObserver?.disconnect();feedVideoObserver=null;
  document.querySelectorAll(".post-gallery-item img[data-full-src]").forEach(image=>releasePostImage(image));
+ const root=$("mainContent");
+ root?.querySelectorAll("img[src]").forEach(image=>{image.dataset.kmPausedSrc=image.getAttribute("src");image.removeAttribute("src")});
  pauseFeedVideo();
 }
-function resumePageDownloads(){if(!document.hidden&&!$("modalBackdrop"))bindPostMedia()}
+function resumePageDownloads(){
+ if(document.hidden||$("modalBackdrop"))return;
+ document.querySelectorAll("#mainContent img[data-km-paused-src]").forEach(image=>{image.setAttribute("src",image.dataset.kmPausedSrc);delete image.dataset.kmPausedSrc});
+ bindPostMedia();
+}
 function snapshotCurrentPage(){
  const root=$("mainContent");if(!root||!root.childElementCount||root.querySelector(".loading-state"))return null;
- return {route:state.route,profileId:state.profileId,filter:state.filter,html:root.innerHTML,savedAt:Date.now()};
+ return {route:state.route,profileId:state.profileId,filter:state.filter,html:root.innerHTML,imageUrls:[...root.querySelectorAll("img[data-full-src]")].map(image=>image.dataset.fullSrc).filter(Boolean),savedAt:Date.now()};
 }
-function cachePreviousPage(snapshot){
- clearTimeout(previousPageTimer);previousPageCache=snapshot;
- if(!snapshot)return;
- previousPageTimer=setTimeout(()=>{if(previousPageCache===snapshot&&Date.now()-snapshot.savedAt>=60000)previousPageCache=null},60000);
+function cachePreviousPage(snapshot,preserveOld=false){
+ clearTimeout(previousPageTimer);
+ if(!preserveOld&&previousPageCache&&previousPageCache!==snapshot)releaseCachedPage(previousPageCache);
+ previousPageCache=snapshot;if(!snapshot)return;
+ previousPageTimer=setTimeout(()=>{
+  if(previousPageCache===snapshot&&Date.now()-snapshot.savedAt>=60000){releaseCachedPage(snapshot);previousPageCache=null}
+ },60000);
 }
 function bindPostMedia(){
  for(const controller of feedImagePending.values())controller.abort();feedImagePending.clear();
@@ -140,7 +157,7 @@ function setRoute(route,profileId=null){
  if(currentKey!==nextKey){
   const current=snapshotCurrentPage(),cached=previousPageCache;pausePageDownloads();
   if(cached&&cached.route+"|"+String(cached.profileId||"")===nextKey&&Date.now()-cached.savedAt<60000){
-   cachePreviousPage(current);state.route=cached.route;state.profileId=cached.profileId;state.filter=cached.filter;
+   cachePreviousPage(current,true);state.route=cached.route;state.profileId=cached.profileId;state.filter=cached.filter;
    $("mainContent").innerHTML=cached.html;resumePageDownloads();
   }else{cachePreviousPage(current);state.route=route;state.profileId=nextProfileId;renderRoute()}
  }else{state.route=route;state.profileId=nextProfileId;renderRoute()}
@@ -419,6 +436,6 @@ const adInfoButton=$("adInfoBtn");
 if(adInfoButton){adInfoButton.hidden=!isAndroidApp();adInfoButton.addEventListener("click",showAdInfo)}
 $("sideCompose").onclick=()=>openComposer();$("railExplore").onclick=()=>setRoute("jelajahi");
 $("globalSearch").onkeydown=e=>{if(e.key==="Enter"){setRoute("jelajahi");setTimeout(()=>{$("peopleQuery").value=e.target.value;searchPeople(e.target.value)},50)}};
-document.querySelectorAll("[data-route]").forEach(a=>a.addEventListener("click",e=>{e.preventDefault();state.profileId=null;setRoute(a.dataset.route)}));
+document.querySelectorAll("[data-route]").forEach(a=>a.addEventListener("click",e=>{e.preventDefault();setRoute(a.dataset.route)}));
 function navigateFromHash(){const parts=(location.hash||"#beranda").slice(1).split("/");const route=parts[0];setRoute(["beranda","jelajahi","pesan","profil"].includes(route)?route:"beranda",route==="profil"&&parts[1]?parts[1]:null)}window.addEventListener("hashchange",navigateFromHash);navigateFromHash();initAppChatRealtime();loadSuggested();loadNotifications();refreshChatBadge();setInterval(refreshChatBadge,30000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshChatBadge()});
 })();
