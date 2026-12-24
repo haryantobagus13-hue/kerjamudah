@@ -1,3 +1,10 @@
+### Status terbaru — Pemulihan pendaftaran email/Firebase (25 Desember 2026)
+- Menambahkan pemetaan UID Firebase unik pada akun KerjaMudah melalui migrasi aditif; akun dan sesi lama tidak dihapus atau diubah massal.
+- Endpoint pendaftaran idempotent: UID Firebase yang sama dapat mengulang permintaan setelah gangguan tanpa membuat profil ganda, lalu memperoleh sesi.
+- Akun lama tanpa UID hanya dapat ditautkan jika kata sandi KerjaMudah yang sudah tersimpan cocok; UID berbeda atau kata sandi yang tidak cocok ditolak.
+- Jika Firebase sudah membuat identitas tetapi provisioning KerjaMudah gagal, halaman Daftar mencoba masuk ke identitas Firebase yang sudah ada dengan kredensial yang sama, lalu melanjutkan provisioning.
+- Kode dan migrasi dibuat di branch perbaikan; belum diterapkan ke database TEST/production atau Worker. Tidak ada akun, data, atau konfigurasi produksi yang diubah.
+
 # CATATAN PROGRES KERJAMUDAH
 
 ### Status terbaru — Feed tanpa batas 5 postingan (25 Desember 2026)
