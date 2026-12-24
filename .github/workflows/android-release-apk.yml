@@ -155,7 +155,7 @@ jobs:
           for page in root.rglob("*.html"):
               original = page.read_text()
               updated = re.sub(
-                  r'<script\\b(?=[^>]*\\bsrc=["\\'][^"\\']*(?:quge5\\.com/88/tag\\.min\\.js|bicea\\.org/14/931ce05367ffb7b96c7b8ef76b8a6f2c|afders\\.org/1/f7d9435d7e259a807ef3dc145485981a)[^"\\']*["\\'])[^>]*>\\s*</script>',
+                  r'<script\b(?=[^>]*\bsrc=["\'][^"\']*(?:quge5\.com/88/tag\.min\.js|bicea\.org/14/931ce05367ffb7b96c7b8ef76b8a6f2c|afders\.org/1/f7d9435d7e259a807ef3dc145485981a)[^"\']*["\'])[^>]*>\s*</script>',
                   '', original, flags=re.IGNORECASE
               )
               if updated != original:
@@ -165,7 +165,7 @@ jobs:
           if worker.exists():
               original = worker.read_text()
               updated = re.sub(
-                  r'/\\* Monetag publisher service worker integration \\*/\\s*self\\.options\\s*=\\s*\\{.*?importScripts\\([\\'\"]https://5gvci\\.com/act/files/service-worker\\.min\\.js\\?r=sw[\\'\"]\\);\\s*',
+                  r'/\* Monetag publisher service worker integration \*/\s*self\.options\s*=\s*\{.*?importScripts\([\'\"]https://5gvci\.com/act/files/service-worker\.min\.js\?r=sw[\'\"]\);\s*',
                   '', original, count=1, flags=re.DOTALL
               )
               if updated != original:
