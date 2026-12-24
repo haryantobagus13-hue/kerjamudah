@@ -1,6 +1,5 @@
 import { hashPassword, verifyPassword, issueToken, verifyToken } from "./auth.js";
 import { verifyFirebaseIdToken } from "./firebase-auth.js";
-import { handleEmailOtpRoutes } from "./email-otp.js";
 import { neon } from "@neondatabase/serverless";
 import { AwsClient } from "aws4fetch";
 import { handleFeedRoutes } from "./feed.js";
@@ -148,8 +147,6 @@ async function handle(req,env){
  if(socialResponse)return socialResponse;
  const feedResponse=await handleFeedRoutes({req,env,url,path,sql,auth,json,fail,readJson,avatarReadUrl,storagePut,storageDelete,storageCreateMultipart,storageSignPart,storageListParts,storageCompleteMultipart,storageAbortMultipart,readLimitedBody,imageExtension});
  if(feedResponse)return feedResponse;
- const emailOtpResponse=await handleEmailOtpRoutes({req,path,sql,env,createSession:createPersistentSession,issueToken});
- if(emailOtpResponse)return emailOtpResponse;
  if(path==="/api/health"&&req.method==="GET"){await sql`SELECT 1 AS database_ok`;return json({ok:true,app:"KerjaMudah API",database:"connected",environment:env.APP_ENV||"unknown"});}
  if(path==="/api/auth/register"&&req.method==="POST"){
   let body;try{body=await readJson(req)}catch{return fail("Format data tidak valid.")}
@@ -206,7 +203,7 @@ async function handle(req,env){
   const pairBlocked=await consumeLoginAttempt(sql,pairKey,8);
   if(ipBlocked||pairBlocked)return new Response(JSON.stringify({ok:false,message:"Terlalu banyak percobaan masuk. Coba kembali dalam 15 menit."}),{status:429,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","retry-after":"900","x-content-type-options":"nosniff"}});
   const rows=await sql`SELECT id,email,full_name,role,password_hash,is_active FROM users WHERE email=${email} LIMIT 1`;
-  if(!rows.length||!rows[0].is_active||!(await verifyPassword(password,rows[0].password_hash)))return fail("Email atau kata sandi salah.",401);
+  if(!rows.length||!rows[0].is_active||!rows[0].password_hash||!(await verifyPassword(password,rows[0].password_hash)))return fail("Email atau kata sandi salah. Jika akun lama dibuat tanpa kata sandi, masuk dengan Google lalu buat kata sandi di Pengaturan Akun.",401);
   await sql`DELETE FROM login_rate_limits WHERE key_hash=${pairKey}`;
   const user={id:rows[0].id,email:rows[0].email,full_name:rows[0].full_name,role:rows[0].role};
   const session=await createPersistentSession(sql,user,req);
@@ -254,7 +251,12 @@ async function handle(req,env){
   const currentPassword=String(body.current_password||""),newPassword=String(body.new_password||"");
   if(newPassword.length<10||newPassword.length>128)return fail("Kata sandi baru harus 10 sampai 128 karakter.");
   const rows=await sql`SELECT password_hash FROM users WHERE id=${user.sub} LIMIT 1`;
-  if(!rows.length||!(await verifyPassword(currentPassword,rows[0].password_hash)))return fail("Kata sandi saat ini tidak cocok.",401);
+  if(!rows.length)return fail("Akun tidak ditemukan.",404);
+  if(rows[0].password_hash){
+   if(!currentPassword||!(await verifyPassword(currentPassword,rows[0].password_hash)))return fail("Kata sandi saat ini tidak cocok.",401);
+  }else if(currentPassword){
+   return fail("Akun ini belum memiliki kata sandi. Kosongkan kata sandi saat ini lalu simpan kata sandi baru.",400);
+  }
   const hash=await hashPassword(newPassword);
   await sql`UPDATE users SET password_hash=${hash},updated_at=now() WHERE id=${user.sub}`;
   if(user.sid)await sql`UPDATE user_sessions SET revoked_at=now() WHERE user_id=${user.sub} AND id<>${user.sid} AND revoked_at IS NULL`;
