@@ -1,12 +1,12 @@
 # CATATAN PROGRES KERJAMUDAH
 
-### Status terbaru — Penghematan data Feed awal (25 Desember 2026)
-- Jumlah postingan pada pemuatan awal Feed diubah dari 20 menjadi 5.
-- Prefetch saat layar sambutan login juga dibatasi menjadi 5 postingan, agar permintaan awal lebih ringan dan hasil prefetch tetap bisa dipakai saat Beranda dibuka.
-- Perubahan hanya mengatur jumlah postingan pada batch awal; tidak mengubah batas total postingan di server atau menghapus postingan lain.
-- Layar sambutan 5 detik, pemisahan halaman Login/Beranda, serta mekanisme sesi tetap dipertahankan.
-- Belum dinyatakan teruji sampai pemuatan Feed, filter kategori, dan perilaku saat prefetch gagal diperiksa.
-
+### Status terbaru — Feed tanpa batas 5 postingan (25 Desember 2026)
+- Batas pemuatan Feed yang sebelumnya diubah menjadi 5 postingan telah dihapus pada aplikasi sosial aktif (`frontend/app-v2.js`).
+- Feed sekarang mengambil postingan dalam halaman berukuran 20 dari API, lalu otomatis meminta halaman berikutnya saat pengguna mendekati bagian bawah Feed (infinite scroll). Angka 20 hanya ukuran satu permintaan, bukan batas total postingan.
+- Postingan yang sudah tampil dijaga agar tidak dimasukkan kembali; filter kategori tetap memulai pemuatan sesuai kategori yang dipilih.
+- Jeda sambutan login 5 detik tetap dipertahankan. Selama jeda, aplikasi mengambil data Feed awal dan mulai menyiapkan Beranda di balik layar; jika pengambilan data belum selesai dalam waktu persiapan, Beranda tetap mulai dimuat agar layar tidak tertahan.
+- Pemrosesan foto/video yang sudah ada, termasuk pemuatan media saat mendekati viewport dan kontrol pemutaran, dipertahankan. Tidak ada perubahan desain Feed, fitur postingan, API Worker, database, atau data akun.
+- Perubahan kode sudah dikirim ke branch `main`; belum dinyatakan lulus uji runtime/APK. Perlu verifikasi pemuatan awal, infinite scroll, filter, deduplikasi, prefetch login, dan pemuatan foto/video.
 
 Dokumen ini adalah catatan progres berjalan. Perbarui setelah pekerjaan bermakna; pertahankan keputusan arsitektur dan perlindungan data yang masih berlaku.
 
@@ -22,4 +22,3 @@ Dokumen ini adalah catatan progres berjalan. Perbarui setelah pekerjaan bermakna
 - Login Google web redirect dan Android native tetap dipertahankan; tidak ada perubahan kredensial Firebase/OAuth atau keystore.
 - Belum menyatakan masalah selesai sebelum pengujian lintas-tab, reload, jaringan terputus, logout manual, Google web, dan Google APK lulus.
 - Lindungi database, akun produksi, Worker produksi, konfigurasi OAuth, dan keystore Android permanen.
-
