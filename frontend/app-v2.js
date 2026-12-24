@@ -39,6 +39,59 @@ async function uploadGalleryFiles(fileList,conversationId){if(!requireLogin())re
 
 function resizeChatComposer(input){if(!input)return;input.style.height="auto";input.style.height=Math.min(input.scrollHeight,116)+"px"}
 async function openChat(id){const c=state.conversations.find(x=>x.id===id);const room=$("chatRoom");try{state.messages=await api("/api/conversations/"+encodeURIComponent(id)+"/messages")||[];await refreshChatBadge();state.conversations=await api("/api/conversations")||[];const chatListEl=$("chatItems");if(chatListEl){const q=$("chatSearch")?.value.toLowerCase()||"";chatListEl.innerHTML=chatItems(state.conversations.filter(x=>(x.other_user_name||"").toLowerCase().includes(q)));bindChatItems()}room.innerHTML='<div class="chat-room-head">'+avatar(c?.avatar_url,c?.other_user_name)+'<div><b>'+esc(c?.other_user_name||"Teman KerjaMudah")+'</b><div class="muted">Senang bisa terhubung denganmu</div></div></div><div class="chat-messages" id="messageList">'+state.messages.map(chatBubble).join("")+'</div><form class="chat-compose" id="sendMessage"><div class="chat-attach-actions"><button class="chat-tool-button" type="button" id="galleryButton" aria-label="Pilih foto atau video dari galeri">▧ <span>Galeri</span></button><input id="galleryPicker" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" multiple hidden></div><textarea id="messageText" rows="1" maxlength="4000" placeholder="Tulis pesan…" autocomplete="off" aria-label="Tulis pesan"></textarea><button class="primary-button" type="submit" aria-label="Kirim pesan">Kirim</button></form>';const list=$("messageList");list.scrollTop=list.scrollHeight;bindChatLazyMedia();const galleryButton=$("galleryButton"),galleryPicker=$("galleryPicker");galleryButton.onclick=()=>galleryPicker.click();galleryPicker.onchange=()=>uploadGalleryFiles(galleryPicker.files,id);const input=$("messageText");input.addEventListener("input",()=>resizeChatComposer(input));input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("sendMessage").requestSubmit()}});$("sendMessage").onsubmit=async e=>{e.preventDefault();const body=input.value.trim();if(!body)return;input.disabled=true;const submit=$("sendMessage").querySelector('button[type="submit"]');if(submit)submit.disabled=true;try{await api("/api/conversations/"+encodeURIComponent(id)+"/messages",{method:"POST",body:JSON.stringify({message_type:"text",body})});state.messages=await api("/api/conversations/"+encodeURIComponent(id)+"/messages")||[];const messageList=$("messageList");if(messageList){messageList.innerHTML=state.messages.map(chatBubble).join("");messageList.scrollTop=messageList.scrollHeight;bindChatLazyMedia()}input.value="";resizeChatComposer(input);state.conversations=await api("/api/conversations")||[];const chatItemsEl=$("chatItems");if(chatItemsEl){const q=$("chatSearch")?.value.toLowerCase()||"";chatItemsEl.innerHTML=chatItems(state.conversations.filter(x=>(x.other_user_name||"").toLowerCase().includes(q)));bindChatItems()}}catch(err){toast(err.message)}finally{if($("messageText"))$("messageText").disabled=false;if($("sendMessage")?.querySelector('button[type="submit"]'))$("sendMessage").querySelector('button[type="submit"]').disabled=false;input.focus()}}}catch(e){room.innerHTML=empty("☁","Pesan belum bisa dibuka",esc(e.message))}}
+
+let appChatSocket=null,appChatReconnectTimer=null,appChatPollTimer=null,appChatAttempts=0,appChatVisibilityBound=false;
+function appChatRealtimeUrl(){return API.replace(/^https:/i,"wss:").replace(/^http:/i,"ws:").replace(/\\/$/,"")+"/api/chat/realtime"}
+async function syncAppChatState(){
+ if(!token()||!navigator.onLine)return;
+ try{
+  state.conversations=await api("/api/conversations")||[];
+  await refreshChatBadge();
+  if(state.route==="pesan"&&state.activeChat){
+   const exists=state.conversations.some(c=>String(c.id)===String(state.activeChat));
+   if(exists)await openChat(state.activeChat);
+   else{state.activeChat=null;await renderChat()}
+  }else if(state.route==="pesan"){
+   const items=$("chatItems");
+   if(items){items.innerHTML=chatItems(state.conversations);bindChatItems()}
+  }
+ }catch{}
+}
+function startAppChatPolling(){
+ if(appChatPollTimer||document.hidden||!navigator.onLine||appChatSocket?.readyState===WebSocket.OPEN)return;
+ appChatPollTimer=setInterval(()=>{if(!document.hidden&&navigator.onLine&&appChatSocket?.readyState!==WebSocket.OPEN)syncAppChatState()},30000);
+}
+function scheduleAppChatReconnect(){
+ if(appChatReconnectTimer||document.hidden||!navigator.onLine||!token())return;
+ const delay=Math.min(30000,1000*(2**Math.min(appChatAttempts,5)));appChatAttempts++;
+ appChatReconnectTimer=setTimeout(()=>{appChatReconnectTimer=null;connectAppChatRealtime()},delay);
+}
+function connectAppChatRealtime(){
+ if(!token()||!navigator.onLine||appChatSocket&&[WebSocket.CONNECTING,WebSocket.OPEN].includes(appChatSocket.readyState))return;
+ if(appChatReconnectTimer){clearTimeout(appChatReconnectTimer);appChatReconnectTimer=null}
+ let socket;
+ try{socket=new WebSocket(appChatRealtimeUrl(),["km-chat-v1","bearer."+token()])}
+ catch{startAppChatPolling();scheduleAppChatReconnect();return}
+ appChatSocket=socket;
+ socket.addEventListener("open",()=>{appChatAttempts=0;if(appChatPollTimer){clearInterval(appChatPollTimer);appChatPollTimer=null}syncAppChatState()});
+ socket.addEventListener("message",event=>{
+  let payload;try{payload=JSON.parse(event.data)}catch{return}
+  if(payload?.type==="message")syncAppChatState();
+ });
+ socket.addEventListener("close",()=>{if(appChatSocket===socket)appChatSocket=null;startAppChatPolling();scheduleAppChatReconnect()});
+ socket.addEventListener("error",()=>{try{socket.close()}catch{}});
+}
+function stopAppChatPolling(){if(appChatPollTimer){clearInterval(appChatPollTimer);appChatPollTimer=null}}
+function initAppChatRealtime(){
+ if(appChatVisibilityBound)return;appChatVisibilityBound=true;
+ connectAppChatRealtime();startAppChatPolling();
+ window.addEventListener("online",()=>{connectAppChatRealtime();startAppChatPolling()});
+ window.addEventListener("offline",stopAppChatPolling);
+ document.addEventListener("visibilitychange",()=>{
+  if(document.hidden){stopAppChatPolling();if(appChatReconnectTimer){clearTimeout(appChatReconnectTimer);appChatReconnectTimer=null}}
+  else{connectAppChatRealtime();startAppChatPolling();syncAppChatState()}
+ });
+}
 async function renderPublicProfile(id){const root=$("mainContent");if(!requireLogin()){root.innerHTML=empty("☺","Kenali temanmu lebih dekat","Masuk untuk melihat profil komunitas KerjaMudah.",'<a class="primary-button" href="./login.html">Masuk</a>');return}const p=await api("/api/users/"+encodeURIComponent(id)+"/profile");root.innerHTML=heading("KENALI LEBIH DEKAT","Ruang "+esc(p.full_name||"teman baru"),"Kenali cerita, keahlian, dan hal baik yang dibagikan.")+'<section class="profile-hero"><div class="profile-cover"></div><div class="profile-identity">'+avatar(p.avatar_url,p.full_name)+'<div><h2>'+esc(p.full_name)+'</h2><p>@'+esc(p.username||"anggota")+'</p></div></div><div class="profile-stats"><div><b>'+Number(p.followers_count||0)+'</b><small>Pengikut</small></div><div><b>'+Number(p.following_count||0)+'</b><small>Mengikuti</small></div><div><b>'+Number(p.friend_count||0)+'</b><small>Teman</small></div></div></section><section class="surface-card" style="padding:17px"><b style="font:700 13px Plus Jakarta Sans">Tentang '+esc(p.full_name||"teman ini")+'</b><p class="muted">'+esc(p.bio||"Belum menambahkan cerita singkat.")+'</p><div class="person-skills">'+(p.skills||[]).map(x=>'<span class="skill-pill">'+esc(x)+'</span>').join("")+'</div></section><section class="surface-card" style="padding:17px;margin-top:14px"><b style="font:700 13px Plus Jakarta Sans">Cerita yang dibagikan</b><div class="feed-stack" style="margin-top:12px">'+(p.public_posts!==false&&p.posts?.length?p.posts.map(postCard).join(""):empty("✧","Belum ada cerita publik","Saat ada cerita yang dibagikan, kamu bisa melihatnya di sini."))+'</div></section><div class="person-actions" style="margin-top:14px"><button class="primary-button" id="publicFollow">'+(p.is_following?"Berhenti mengikuti":"Ikuti")+'</button><button class="ghost-button" id="publicChat">Mulai percakapan</button></div>';$("publicFollow").onclick=async()=>{try{await api("/api/users/"+id+"/follow",{method:p.is_following?"DELETE":"POST",body:p.is_following?undefined:"{}"});toast(p.is_following?"Kamu berhenti mengikuti akun ini.":"Kamu mulai mengikuti akun ini.");await renderPublicProfile(id)}catch(e){toast(e.message)}};$("publicChat").onclick=()=>startChat(id);if(p.friend_status==="friends")$("publicChat").textContent="Sudah Berteman · Kirim Pesan"}
 async function renderProfile(){const root=$("mainContent");if(!requireLogin()){root.innerHTML=empty("☺","Saatnya memperkenalkan dirimu","Masuk untuk melihat dan mempercantik profilmu.",'<a class="primary-button" href="./login.html">Masuk</a>');return}state.profile=await api("/api/profile");const p=state.profile;const posts=await api("/api/profile/posts")||[];root.innerHTML=heading("RUANG PRIBADIMU","Profil yang bercerita","Tunjukkan siapa dirimu dan hal baik yang bisa kamu bagikan.",'<a class="soft-button" href="./account-settings.html">Atur akun</a>')+'<section class="profile-hero"><div class="profile-cover"></div><div class="profile-identity">'+avatar(p.avatar_url,p.full_name)+'<div><h2>'+esc(p.full_name)+'</h2><p>@'+esc(p.username||"anggota-kerjamudah")+' · '+esc(p.city||"Lokasi belum diisi")+'</p></div></div><div class="profile-stats"><div><b>'+Number(p.followers_count||0)+'</b><small>Pengikut</small></div><div><b>'+Number(p.following_count||0)+'</b><small>Mengikuti</small></div><div><b>'+Number(p.friend_count||0)+'</b><small>Teman</small></div></div></section><section class="surface-card" style="padding:17px;margin-bottom:14px"><b style="font:700 13px Plus Jakarta Sans">Tentang dirimu</b><p class="muted">'+esc(p.bio||"Belum ada cerita singkat. Tambahkan sedikit tentang dirimu di pengaturan akun.")+'</p><div class="person-skills">'+(p.skills||[]).map(x=>'<span class="skill-pill">'+esc(x)+'</span>').join("")+'</div></section><h2 style="font:700 15px Plus Jakarta Sans;margin:20px 0 12px">Cerita yang pernah kamu bagikan</h2><div class="feed-stack">'+(posts.length?posts.map(postCard).join(""):empty("✧","Profilmu masih menunggu cerita","Bagikan postingan pertamamu dan biarkan orang lain mengenalmu.",'<button class="primary-button" id="profileCompose">Bagikan cerita</button>'))+'</div>';$("profileCompose")?.addEventListener("click",()=>openComposer())}
 async function loadSuggested(){if(!token())return;try{const rows=await api("/api/recommendations");if(!Array.isArray(rows)||!rows.length)return;$("suggestedPeople").innerHTML=rows.slice(0,4).map(p=>'<div class="suggested-person">'+avatar(p.avatar_url,p.full_name)+'<div><b>'+esc(p.full_name)+'</b><small>'+esc((p.skills||[]).slice(0,1).join("")||"Anggota komunitas")+'</small></div><button data-suggest-follow="'+p.id+'">Ikuti</button></div>').join("");$("suggestedPeople").querySelectorAll("[data-suggest-follow]").forEach(b=>b.onclick=()=>toggleFollow(b.dataset.suggestFollow,false))}catch{}}
@@ -47,5 +100,5 @@ $("notificationsBtn").onclick=async()=>{if(!requireLogin())return;try{const rows
 $("sideCompose").onclick=()=>openComposer();$("railExplore").onclick=()=>setRoute("jelajahi");
 $("globalSearch").onkeydown=e=>{if(e.key==="Enter"){setRoute("jelajahi");setTimeout(()=>{$("peopleQuery").value=e.target.value;searchPeople(e.target.value)},50)}};
 document.querySelectorAll("[data-route]").forEach(a=>a.addEventListener("click",e=>{e.preventDefault();state.profileId=null;setRoute(a.dataset.route)}));
-function navigateFromHash(){const parts=(location.hash||"#beranda").slice(1).split("/");const route=parts[0];state.profileId=route==="profil"&&parts[1]?parts[1]:null;setRoute(["beranda","jelajahi","pesan","profil"].includes(route)?route:"beranda")}window.addEventListener("hashchange",navigateFromHash);navigateFromHash();loadSuggested();loadNotifications();refreshChatBadge();setInterval(refreshChatBadge,30000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshChatBadge()});
+function navigateFromHash(){const parts=(location.hash||"#beranda").slice(1).split("/");const route=parts[0];state.profileId=route==="profil"&&parts[1]?parts[1]:null;setRoute(["beranda","jelajahi","pesan","profil"].includes(route)?route:"beranda")}window.addEventListener("hashchange",navigateFromHash);navigateFromHash();initAppChatRealtime();loadSuggested();loadNotifications();refreshChatBadge();setInterval(refreshChatBadge,30000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshChatBadge()});
 })();
