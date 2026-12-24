@@ -490,3 +490,12 @@ body.social-page:has(.messenger-layout){background:#f5f3f9!important}
 .messenger-layout .room-presence{display:block!important;font-size:11px!important;line-height:1.2;color:#8b8795!important;margin-top:2px}
 .messenger-layout .room-presence.online{color:#16834a!important}
 .messenger-layout .room-presence.online::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#20b66a;margin-right:5px;vertical-align:1px}
+
+/* Post action counters: eye-only views and share count beneath its label. */
+.post-actions button[data-action="like"]{color:#e53955!important}
+.post-actions button[data-action="like"]:has(+ *){color:#e53955!important}
+.post-actions button[data-action="like"]{font-weight:800!important}
+.post-actions button[data-action="share"]{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:2px!important}
+.post-share-count{display:block!important;font-size:10px!important;line-height:1.1!important;color:#817b90!important;font-weight:800!important}
+.post-view-stat{display:flex!important;align-items:center!important;justify-content:center!important;gap:5px!important;color:#817b90!important}
+.post-view-count{font-size:11px!important;font-weight:800!important;color:#817b90!important}
