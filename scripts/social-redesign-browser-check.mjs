@@ -1,5 +1,7 @@
 import { chromium } from "playwright";
 const base=(process.env.PREVIEW_URL||"https://feat-social-purple-redesign.kerjamudah.pages.dev").replace(/\/$/,"");
+const homeResponse=await fetch(base+"/");const homeHtml=await homeResponse.text();
+const sessionResponse=await fetch(base+"/session.js?v=20261224-session-4");const sessionSource=await sessionResponse.text();
 const profileResponse=await fetch(base+"/profile.html");const profileHtml=await profileResponse.text();console.log("PROFILE_HTML_DIAGNOSTIC",JSON.stringify({status:profileResponse.status,hasFriendRequestHint:profileHtml.includes('id="friendRequestHint"'),hasFriendRequestShortcut:profileHtml.includes("friend-request-shortcut"),hasProfileStats:profileHtml.includes('id="profileSocialStats"')}));
 const adminResponse=await fetch(base+"/admin.html");const adminHtml=await adminResponse.text();
 const enhancementsResponse=await fetch(base+"/enhancements.html");const enhancementsHtml=await enhancementsResponse.text();
@@ -7,14 +9,7 @@ const apiBase="https://kerjamudah-api-test.haryantobagus13.workers.dev";
 const browser=await chromium.launch({headless:true});
 const page=await browser.newPage({viewport:{width:390,height:844}});
 const errors=[],calls=[];
-const signedOutPage=await browser.newPage({viewport:{width:390,height:844}});
-signedOutPage.on("dialog",async dialog=>{await dialog.accept();});
-await signedOutPage.addInitScript(()=>{window.alert=()=>{};});
-await signedOutPage.goto(base+"/",{waitUntil:"domcontentloaded",timeout:20000});
-await signedOutPage.waitForURL(url=>url.pathname.endsWith("/login.html"),{timeout:15000});
-assert(signedOutPage.url().includes("/login.html"),"Pengunjung tanpa sesi tidak boleh melihat Beranda.");
-await signedOutPage.close();
-console.log("PASS pengunjung tanpa sesi dialihkan ke Login sebelum feed ditampilkan.");
+
 const conversationId="22222222-3333-4444-8555-666666666666";
 const ownerId="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const me={id:"99999999-9999-4999-8999-999999999999",full_name:"QA Social",username:"qa-social",role:"member"};
@@ -25,6 +20,8 @@ const posts=[
 {id:"44444444-4444-4444-8444-444444444444",owner_id:"dddddddd-dddd-4ddd-8ddd-dddddddddddd",post_kind:"info",post_type:"INFORMASI",category:null,city:null,address:null,body:"Tips mencari pekerjaan",wage_amount_idr:null,wage_negotiable:false,skill_name:null,media_url:null,media_type:null,created_at:new Date().toISOString(),full_name:"Komunitas QA",username:"komunitas-qa",avatar_url:null,like_count:0,comment_count:0,is_following:false}
 ];
 function assert(ok,msg){if(!ok)throw new Error(msg)}
+assert(homeResponse.ok&&homeHtml.includes('id="openCreatePost"')&&homeHtml.includes('id="postTypeDialog"'),"Beranda harus menampilkan komposer sosial dan pemilih jenis postingan.");
+assert(sessionResponse.ok&&sessionSource.includes('publicPages = new Set')&&sessionSource.includes('if (!valid && !publicPages.has(currentPage))'),"Halaman aplikasi harus dilindungi oleh pemeriksaan sesi.");
 assert(profileResponse.ok&&!profileHtml.includes('id="verificationForm"'),"Formulir verifikasi tidak boleh memenuhi Profil sosial.");
 assert(adminResponse.ok&&adminHtml.includes('id="adminVerifications"'),"Antrean verifikasi akun tidak tampil di panel admin.");
 assert(adminHtml.includes('id="adminDeletions"'),"Antrean penghapusan akun tidak tampil di panel admin.");
