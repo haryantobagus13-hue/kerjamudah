@@ -4,10 +4,10 @@ Dokumen ini adalah **satu-satunya catatan progres berjalan**. Setiap selesai sat
 
 - Repository: https://github.com/haryantobagus13-hue/kerjamudah
 - Branch kerja: `main`
-- Head kode aplikasi terakhir yang dicatat: `7c3349aac1704ab19c3b7904a6c5945fe227593c`; commit dokumentasi/perbaikan PWA terbaru: `0b2664126a526cf8934103f627481f904cb38898`.
+- Head kode aplikasi terakhir yang dicatat: `7c3349aac1704ab19c3b7904a6c5945fe227593c`; commit dokumentasi terbaru: `042448801ef825d0fe374db7e98ee96a0640c508` (catatan ini diperbarui pada commit tersebut).
 - Terakhir diperbarui: 24 Desember 2026
 - Fokus aktif: integrasikan composer unggah media Feed ke shell utama; konsolidasikan implementasi lama setelah pengganti lulus uji; lanjutkan uji runtime Chat dua akun.
-- Status rilis: API checks, APK Debug, dan Signed Release untuk head aplikasi `7c3349a` lulus; kedua APK dipasang dan dijalankan di emulator. Artifact Signed Release tersedia. Perbaikan precache PWA terbaru sudah masuk MAIN; build ulang untuk perubahan Service Worker ini belum dijalankan.
+- Status rilis: API checks, APK Debug, dan Signed Release untuk head aplikasi `7c3349a` lulus; kedua APK dipasang dan dijalankan di emulator. Artifact Signed Release tersedia. Perbaikan precache PWA terbaru sudah masuk MAIN; build Debug/Release dan API checks yang dipicu oleh perubahan ini sedang berjalan.
 
 ## 1. Posisi pekerjaan sekarang
 
@@ -53,7 +53,7 @@ Dokumen ini adalah **satu-satunya catatan progres berjalan**. Setiap selesai sat
 - Tidak ada deployment Worker/Pages baru yang dilakukan pada siklus ini; pemeriksaan Cloudflare hanya membaca status deployment yang sudah ada.
 - API checks dan pemeriksaan sintaks seluruh JavaScript frontend untuk head `7c3349a` lulus (workflow #51616582871).
 - Build APK Debug (workflow run `51616582824`) dan Signed Release (workflow run `51616582788`) untuk head `7c3349a` selesai dengan status success. Keduanya dipasang dan dijalankan di emulator; artifact release berukuran 5,112,689 byte tersedia.
-- Perubahan Service Worker v42 hanya menambah precache aset `app-v2.js` dan `app-v2.css` serta mengganti cache version; belum ada build APK atau uji PWA setelah perubahan ini.
+- Perubahan Service Worker v42 hanya menambah precache aset `app-v2.js` dan `app-v2.css` serta mengganti cache version. Workflow build Debug/Release dan API checks untuk commit ini masih berjalan; validasi PWA offline belum dilakukan.
 - Belum ada bukti handshake WebSocket dan pengiriman pesan realtime lintas dua akun pada aplikasi yang berjalan.
 
 ## 2. Keputusan produk dan arsitektur yang wajib dipertahankan
