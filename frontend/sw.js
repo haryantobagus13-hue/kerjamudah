@@ -1,4 +1,4 @@
-const CACHE = "kerjamudah-preview-v44";
+const CACHE = "kerjamudah-preview-v45";
 const CORE_FILES = [
   "./index.html",
   "./app-v2.css",
@@ -16,6 +16,7 @@ const CORE_FILES = [
   "./auth.css",
   "./auth.js",
   "./session.js",
+  "./network-status.js",
   "./profile.html",
   "./profile.css",
   "./profile-page.css",
