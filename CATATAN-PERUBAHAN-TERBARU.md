@@ -180,3 +180,13 @@ Dokumen ini adalah satu-satunya catatan progres berjalan. Setelah pekerjaan berm
 10. Verifikasi hasil commit dengan fetch ulang. Klaim build, tes, dan deployment hanya jika ada bukti workflow/hasil uji.
 
 **Aturan utama: satu catatan progres terbaru, tidak menumpuk status lama, tidak menghapus keputusan penting, dan tidak menghapus kode sebelum penggantinya terbukti berfungsi.**
+
+
+## Pembaruan 25 Desember 2026 — Background autentikasi sosial
+- Login dan Daftar tetap menjadi dua halaman terpisah; tidak digabung menjadi dua form pada satu layar.
+- Halaman Daftar: panel/form berada di tengah viewport dengan background ilustrasi komunitas profesi KerjaMudah, termasuk pekerja konstruksi berhelm, dan gaya ungu-putih transparan.
+- Halaman Login: background ilustrasi komunitas tersendiri dengan palet biru-ungu yang tetap serasi; struktur dan alur login yang telah disetujui dipertahankan, hanya lapisan background dan permukaan kartu yang diberi sentuhan visual.
+- Aset ilustrasi disimpan sebagai SVG lokal agar ringan dan bisa ikut terpaket di website/PWA/APK tanpa layanan gambar eksternal.
+- Tidak ada perubahan pada API autentikasi, Firebase, sesi, database, atau konfigurasi CAPTCHA. CAPTCHA/Turnstile tetap dibatalkan sesuai keputusan pengguna.
+- Perubahan kode MAIN: `frontend/register.html`, `frontend/auth.css`, `frontend/auth-register-bg.svg`, dan `frontend/auth-login-bg.svg`.
+- Status verifikasi: file sudah dikomit dan di-fetch ulang. Pemeriksaan tampilan nyata di browser dan APK serta hasil workflow build masih harus dilakukan; jangan menyatakan deployment atau APK terbaru selesai sebelum workflow terkait sukses.
