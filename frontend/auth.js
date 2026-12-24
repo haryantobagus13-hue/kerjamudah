@@ -97,16 +97,34 @@ form?.addEventListener("submit",async event=>{
    saveSession(await backend("login",{email,password}));
   }else{
    if(statusEl)statusEl.textContent="Membuat akun...";
-   const identity=await firebase("accounts:signUp",{email,password,returnSecureToken:true});
-   const result=await backend("register",{firebase_id_token:identity.idToken,email,full_name:String(values.get("full_name")||"").trim(),phone:String(values.get("phone")||"").trim(),password});
-   saveSession(result);
+   let identity;
+   try{identity=await firebase("accounts:signUp",{email,password,returnSecureToken:true});}
+   catch(error){
+    if(error.message!=="EMAIL_EXISTS")throw error;
+    identity=await firebase("accounts:signInWithPassword",{email,password,returnSecureToken:true});
+    if(statusEl)statusEl.textContent="Memeriksa akun lama...";
+    saveSession(await backend("claim-password",{firebase_id_token:identity.idToken,password}));
+    return;
+   }
+   try{
+    const result=await backend("register",{firebase_id_token:identity.idToken,email,full_name:String(values.get("full_name")||"").trim(),phone:String(values.get("phone")||"").trim(),password});
+    saveSession(result);
+   }catch(error){
+    if(error.status===409){
+     await firebase("accounts:sendOobCode",{requestType:"VERIFY_EMAIL",idToken:identity.idToken});
+     throw new Error("Email KerjaMudah sudah terdaftar. Tautan verifikasi telah dikirim. Klik tautan itu, lalu kirim formulir ini lagi untuk mengaktifkan kata sandi akun lama.");
+    }
+    throw error;
+   }
   }
  }catch(error){
   const code=String(error.message||"");
   let message=error.message||"Terjadi kendala. Silakan coba lagi.";
   if(code==="EMAIL_EXISTS")message="Email sudah memiliki akun autentikasi. Gunakan Masuk atau reset kata sandi.";
   else if(code==="EMAIL_NOT_FOUND"||code==="INVALID_PASSWORD"||code==="INVALID_LOGIN_CREDENTIALS"||error.status===401)message="Email atau kata sandi salah.";
-  else if(error.status===409)message="Email KerjaMudah sudah terdaftar. Jika ini akun lama, coba Lanjutkan dengan Google lalu atur kata sandi di Pengaturan Akun.";
+  else if(error.status===409)message="Akun sudah memiliki kata sandi. Silakan masuk melalui halaman Masuk.";
+  else if(error.status===403&&kind==="register")message="Email belum diverifikasi. Buka tautan verifikasi yang dikirim ke email, lalu ulangi proses ini.";
+
   else if(error.status===403)message="Verifikasi autentikasi gagal. Periksa email dan coba kembali.";
   if(statusEl)statusEl.textContent=message;
  }finally{if(submitButton)submitButton.disabled=false;}
