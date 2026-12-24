@@ -80,7 +80,7 @@ document.getElementById("forgotPassword")?.addEventListener("click",async()=>{
  const email=String(loginForm?.elements.namedItem("email")?.value||"").trim().toLowerCase();
  if(!email){if(statusEl)statusEl.textContent="Masukkan email terlebih dahulu.";loginForm?.elements.namedItem("email")?.focus();return;}
  const button=document.getElementById("forgotPassword");button.disabled=true;if(statusEl)statusEl.textContent="Meminta tautan reset kata sandi...";
- try{await firebase("accounts:sendOobCode",{requestType:"PASSWORD_RESET",email});if(statusEl)statusEl.textContent="Jika email terdaftar di layanan autentikasi, tautan reset telah dikirim. Periksa Inbox dan Spam.";}
+ try{await firebase("accounts:sendOobCode",{requestType:"PASSWORD_RESET",email});if(statusEl)statusEl.textContent="Jika email terdaftar, tautan reset telah dikirim. Setelah mengganti kata sandi melalui tautan, buka Daftar dan kirim email serta kata sandi baru untuk menyinkronkannya ke KerjaMudah.";}
  catch(error){if(statusEl)statusEl.textContent=error.message==="EMAIL_NOT_FOUND"?"Akun lama tanpa kata sandi perlu masuk dengan Google atau menghubungi bantuan untuk pemulihan aman.":(error.message||"Tautan reset belum dapat dikirim.");}
  finally{button.disabled=false;}
 });
@@ -103,7 +103,19 @@ form?.addEventListener("submit",async event=>{
     if(error.message!=="EMAIL_EXISTS")throw error;
     identity=await firebase("accounts:signInWithPassword",{email,password,returnSecureToken:true});
     if(statusEl)statusEl.textContent="Memeriksa akun lama...";
-    saveSession(await backend("claim-password",{firebase_id_token:identity.idToken,password}));
+    try{
+     saveSession(await backend("claim-password",{firebase_id_token:identity.idToken,password}));
+    }catch(linkError){
+     if(linkError.status===403){
+      await firebase("accounts:sendOobCode",{requestType:"VERIFY_EMAIL",idToken:identity.idToken});
+      throw new Error("Buka tautan verifikasi yang dikirim ke email, lalu ulangi proses pendaftaran untuk mengaktifkan kata sandi.");
+     }
+     if(linkError.status===404){
+      saveSession(await backend("register",{firebase_id_token:identity.idToken,email,full_name:String(values.get("full_name")||"").trim(),phone:String(values.get("phone")||"").trim(),password}));
+      return;
+     }
+     throw linkError;
+    }
     return;
    }
    try{
