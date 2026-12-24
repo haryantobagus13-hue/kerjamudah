@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const useTestApi = location.hostname.includes("feat-social-purple-redesign") ||
+  const useTestApi = (location.hostname !== "kerjamudah.pages.dev" && location.hostname.endsWith(".kerjamudah.pages.dev")) ||
     location.hostname === "localhost" || location.protocol === "capacitor:";
   const API_BASE = window.KERJAMUDAH_API_BASE || (useTestApi
     ? "https://kerjamudah-api-test.haryantobagus13.workers.dev"
