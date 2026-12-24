@@ -138,19 +138,21 @@ async function api(path,options={}){
  const headers={...(options.body?{"content-type":"application/json"}:{}),...(options.headers||{})};if(token())headers.authorization="Bearer "+token();
  const method=String(options.method||"GET").toUpperCase(),safeRead=method==="GET"||method==="HEAD";let lastError;
  for(let attempt=0;attempt<(safeRead?3:1);attempt++){
+  let controller,timeout;
   try{
-   const res=await fetch(API+path,{...options,headers});
+   controller=new AbortController();timeout=setTimeout(()=>controller.abort(),safeRead?15000:30000);
+   const res=await fetch(API+path,{...options,headers,signal:controller.signal});
    if(safeRead&&[502,503,504].includes(res.status)&&attempt<2){await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)));continue}
    const data=await res.json().catch(()=>({}));
    if(!res.ok||data.ok===false){const error=new Error(data.message||("Layanan mengembalikan HTTP "+res.status+"."));error.status=res.status;throw error}
    return data.data;
   }catch(error){
    lastError=error;
-   if(!safeRead||attempt>=2||error.status||error.name==="AbortError")break;
+   if(!safeRead||attempt>=2||error.status)break;
    await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)));
-  }
+  }finally{clearTimeout(timeout)}
  }
- if(lastError?.name==="TypeError")throw new Error(navigator.onLine?"Server KerjaMudah belum merespons. Periksa jaringan lalu coba lagi.":"Tidak ada koneksi internet. Periksa Wi-Fi atau data seluler.");
+ if(lastError?.name==="TypeError"||lastError?.name==="AbortError")throw new Error(navigator.onLine?"Server KerjaMudah belum merespons setelah beberapa percobaan. Coba lagi sebentar.":"Tidak ada koneksi internet. Periksa Wi-Fi atau data seluler.");
  throw lastError||new Error("Permintaan belum berhasil. Silakan coba lagi.");
 }
 function toast(msg){const el=$("toast");el.textContent=msg;el.classList.add("show");clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove("show"),2600)}
