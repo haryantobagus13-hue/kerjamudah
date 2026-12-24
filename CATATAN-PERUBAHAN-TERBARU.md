@@ -4,9 +4,9 @@ Dokumen ini adalah satu-satunya catatan progres berjalan. Setelah pekerjaan berm
 
 - Repository: https://github.com/haryantobagus13-hue/kerjamudah
 - Branch: `main`
-- Commit fitur Feed terbaru: `7abfc73b3f79f50c0c15ecaed54d12b1292d2e51` (komentar, simpan, laporkan).
-- Commit gaya Feed terbaru: `ba242d78ca87c1ac22adf70746697393b741d3fc`.
-- Head MAIN saat pembaruan catatan ini: `ba242d78ca87c1ac22adf70746697393b741d3fc`.
+- Commit API Feed terbaru: `8198411b2b1241d86d44384ee459b5149f12985d` (ambil komentar terbaru).
+- Commit frontend Feed terbaru: `653ef297bcb7e75d4a3dfb960d2c3ace45e29140`.
+- Head MAIN saat pembaruan catatan ini: `653ef297bcb7e75d4a3dfb960d2c3ace45e29140`.
 - Tanggal: 24 Desember 2026.
 - Fokus aktif: validasi sintaks/build perubahan Feed, lalu uji runtime upload media, Chat dua akun, dan PWA offline.
 
@@ -30,6 +30,7 @@ Dokumen ini adalah satu-satunya catatan progres berjalan. Setelah pekerjaan berm
 - JavaScript frontend lolos pemeriksaan sintaks setelah perbaikan callback progres unggah. Kesalahan sintaks sementara pada commit `5d59c29` sudah diperbaiki di `b64ec8a`.
 - **APK Debug untuk `b64ec8a` berhasil dibangun, dipasang, dan diluncurkan di emulator.** Artifact `kerjamudah-android-debug` tersedia, ukuran 6,515,233 byte. Workflow run: https://github.com/haryantobagus13-hue/kerjamudah/actions/runs/51619048782
 - **Signed Release APK untuk `b64ec8a` berhasil dibangun, tanda tangan/package/izin diverifikasi, dipasang, dan diluncurkan di emulator.** Artifact `kerjamudah-android-release` tersedia, ukuran 5,116,189 byte. Workflow run: https://github.com/haryantobagus13-hue/kerjamudah/actions/runs/51619048917
+- Endpoint GET komentar kini mengambil 100 komentar terbaru (DESC); frontend membalik urutannya untuk tampilan kronologis dan menampilkan 7 yang paling baru. Ini menghindari pratinjau 7 komentar lama ketika sebuah postingan sudah memiliki lebih dari 100 komentar.
 - Shell Feed utama kini menampilkan tombol Simpan/Tersimpan dan Laporkan pada setiap kartu. Simpan memakai endpoint `POST/DELETE /api/feed/posts/:id/save`; status awal menggunakan `is_saved` dari API feed. Laporan memakai endpoint `POST /api/feed/posts/:id/report` yang sudah ada, dengan pilihan alasan dan keterangan melalui dialog tersendiri. Tidak ada route backend atau skema database baru.
 - Komentar tidak lagi memakai `prompt()`: tombol Komentar membuka panel inline, memuat komentar dari endpoint GET yang ada, menampilkan 7 komentar terbaru secara default, menyediakan Lihat semua/Sembunyikan, dan mengirim komentar melalui satu submit handler POST. Penghitung komentar diperbarui di kartu setelah berhasil.
 - Perubahan Feed dibuat hanya pada `frontend/app-v2.js` dan `frontend/app-v2.css`; tidak menghapus renderer legacy, mengubah database, atau mengubah konfigurasi/deployment Worker/Pages. Perlu uji runtime pada akun nyata untuk memastikan interaksi simpan/laporan/komentar bekerja pada data dan otorisasi sebenarnya.
