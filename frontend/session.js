@@ -73,7 +73,20 @@
           body: refreshToken ? JSON.stringify({ refresh_token: refreshToken }) : undefined
         });
         const result = await response.json().catch(() => null);
-        if (response.status === 401) { clearSession(); return false; }
+        if (response.status === 401) {
+          const latestRefresh = getRefreshToken();
+          if (latestRefresh && latestRefresh !== refreshToken && !logoutStarted) {
+            const retry = await fetch(API_BASE + "/api/auth/refresh", {method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({refresh_token:latestRefresh})});
+            const retryResult = await retry.json().catch(() => null);
+            if (retry.ok && retryResult?.ok && retryResult.data?.token && retryResult.data?.refresh_token && !logoutStarted) {
+              setToken(retryResult.data.token); setRefreshToken(retryResult.data.refresh_token); setUser(retryResult.data.user);
+              renderActions(); window.dispatchEvent(new CustomEvent("km:session-updated",{detail:retryResult.data.user||null})); return true;
+            }
+            if (getRefreshToken() !== latestRefresh) return refreshSession(true);
+          }
+          if (getRefreshToken() === refreshToken) clearSession();
+          return Boolean(getToken());
+        }
         if (logoutStarted) return false;
         if (!response.ok || !result?.ok || !result.data?.token || !result.data?.refresh_token) return true;
         if (logoutStarted) return false;
@@ -110,7 +123,7 @@
         if (replacement) { renderActions(); return true; }
         return false;
       }
-      if (response.status === 401 || response.status === 404) { clearSession(); return false; }
+      if (response.status === 401 || response.status === 404) { if (getToken() === current) { clearSession(); return false; } return validateSession(); }
       if (response.ok && result?.ok && result.data) {
         setUser(result.data);
         renderActions();
