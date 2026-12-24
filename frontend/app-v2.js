@@ -416,7 +416,7 @@ async function uploadProfileImage(kind,input){
    image.src=url;
   }else{
    state.profile.avatar_url=url;$("profileAvatarPreview").innerHTML=avatar(url,state.profile.full_name);
-   if(user()){$("topAvatar").innerHTML=avatar(url,state.profile.full_name,"top-avatar");}
+   if(user()&&$("topAvatar")){$("topAvatar").innerHTML=avatar(url,state.profile.full_name,"top-avatar");}
   }
   if(status)status.textContent=(kind==="cover"?"Foto sampul":"Foto profil")+" berhasil disimpan permanen.";
   toast((kind==="cover"?"Foto sampul":"Foto profil")+" berhasil disimpan.");
