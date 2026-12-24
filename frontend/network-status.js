@@ -10,7 +10,7 @@ window.KM_UPLOAD=async function(url,options={}){
  throw lastError||new Error("Unggahan gagal. Periksa koneksi lalu coba lagi.");
 };
 (function(){
- const host=location.hostname,testing=host.includes("feat-")||host==="localhost"||location.protocol==="capacitor:";
+ const host=location.hostname,testing=(host!=="kerjamudah.pages.dev"&&host.endsWith(".kerjamudah.pages.dev"))||host==="localhost"||location.protocol==="capacitor:";
  const apiBase=window.KERJAMUDAH_API_BASE||(testing?"https://kerjamudah-api-test.haryantobagus13.workers.dev":"https://kerjamudah-api.haryantobagus13.workers.dev");
  const style=document.createElement("style");style.textContent=".km-network-status{display:none;position:sticky;top:0;z-index:1000;padding:8px 14px;text-align:center;font:600 13px/1.4 system-ui,sans-serif;background:#fff3d6;color:#7a4b00;border-bottom:1px solid #efd69a}.km-network-status.is-offline{display:block;background:#ffe7e7;color:#9b1c1c;border-color:#f3b8b8}.km-network-status.is-degraded{display:block;background:#fff3d6;color:#7a4b00;border-color:#efd69a}.km-network-status.is-online{display:none}";document.head.appendChild(style);
  const bar=document.createElement("div");bar.id="kmNetworkStatus";bar.className="km-network-status";bar.setAttribute("role","status");bar.setAttribute("aria-live","polite");
