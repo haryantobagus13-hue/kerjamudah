@@ -6,10 +6,12 @@ Dokumen ini adalah catatan progres berjalan. Perbarui setelah pekerjaan bermakna
 - Branch: main
 - Tanggal: 25 Desember 2026.
 
-### Status terbaru — Pendaftaran dan stabilitas sesi
-- Formulir Daftar dirapikan menjadi Nama Lengkap, Email, Kata Sandi, dan Konfirmasi Kata Sandi; nomor HP serta panduan lama dihapus. Validasi nama, email, panjang sandi, dan kecocokan konfirmasi tetap berjalan.
-- Email yang sudah terdaftar ditolak dengan arahan ke halaman Masuk, bukan otomatis diproses sebagai login.
-- Tampilan Daftar memakai panel ungu-putih transparan yang terpusat dan responsif. Halaman Login tidak diubah.
-- Refresh token lintas-tab diperkuat untuk mencegah respons 401 dari token lama menghapus sesi yang baru saja diperbarui.
-- Alur Google web redirect dan Google native Android dipertahankan terpisah. Uji Google native pada perangkat fisik dan deploy produksi belum dinyatakan lulus.
-- Lindungi data akun, database, Worker produksi, konfigurasi OAuth, dan keystore Android permanen. Jangan mengganti kredensial atau menghapus sesi kecuali pengguna logout atau server memastikan sesi dicabut.
+### Status terbaru — Pembersihan dan perlindungan sesi login (25 Desember 2026)
+- Audit menemukan penyebab risiko logout palsu: refresh token hanya berlaku sekali dan diputar di server; dua tab yang memperbarui token bersamaan dapat membuat satu tab menerima 401 sebelum tab pemenang selesai menyimpan token baru.
+- Penanganan 401 diberi jeda pemeriksaan ulang dan membandingkan token terbaru sebelum sesi lokal dihapus. Sesi hanya dibersihkan bila token benar-benar tidak berubah setelah pemeriksaan ulang.
+- Menghapus kondisi SQL duplikat pada validasi refresh token; tidak mengubah aturan pencabutan sesi maupun data akun.
+- Kode refresh berkala, pemulihan saat tab aktif kembali, validasi sesi, dan logout manual dipertahankan karena masing-masing menangani kondisi berbeda. Tidak menghapus mekanisme autentikasi yang masih dibutuhkan.
+- Login Google web redirect dan Android native tetap dipertahankan; tidak ada perubahan kredensial Firebase/OAuth atau keystore.
+- Belum menyatakan masalah selesai sebelum pengujian lintas-tab, reload, jaringan terputus, logout manual, Google web, dan Google APK lulus.
+- Lindungi database, akun produksi, Worker produksi, konfigurasi OAuth, dan keystore Android permanen.
+
