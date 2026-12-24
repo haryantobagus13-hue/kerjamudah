@@ -65,6 +65,7 @@ function showFeedGallery(items,index=0){
  if(!dialog.open)dialog.showModal();
 }
 function bindPostMedia(){
+ for(const controller of feedImagePending.values())controller.abort();feedImagePending.clear();
  feedImageObserver?.disconnect();feedVideoObserver?.disconnect();feedImageObserver=null;feedVideoObserver=null;
  document.querySelectorAll(".post-gallery-item img[data-full-src]").forEach(image=>{
   image.dataset.thumbnailSrc=image.dataset.thumbnailSrc||image.currentSrc||image.src;
