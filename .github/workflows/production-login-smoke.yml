@@ -9,6 +9,7 @@ on:
       - "frontend/session.js"
       - "frontend/login.html"
       - "frontend/auth.css"
+      - "frontend/explore.js"
       - ".github/workflows/production-login-smoke.yml"
 
 permissions:
