@@ -77,3 +77,19 @@ Temuan ini adalah petunjuk pemeriksaan, bukan izin untuk langsung menghapus file
 7. Perbarui dokumen ini setiap kali ada perubahan penting berikutnya.
 
 **Aturan utama: lindungi perubahan terbaru; jangan menghapus berdasarkan dugaan.**
+
+## 5. Keputusan arsitektur Chat yang dikonfirmasi pengguna (24 Desember 2026)
+
+Pengguna mengonfirmasi bahwa renderer Chat yang sudah ada **harus dipertahankan sebagai renderer cadangan**. Jangan menghapus renderer tersebut saat refactor.
+
+Rancangan yang wajib diikuti:
+- WebSocket/Durable Objects menjadi jalur realtime utama.
+- Renderer/API fallback tetap tersedia untuk kondisi WebSocket terputus atau bermasalah.
+- Renderer cadangan tidak boleh berjalan bersamaan dengan renderer utama atau memasang event listener ganda.
+- Keduanya menggunakan satu sumber state percakapan dan API/database yang sama; jangan membuat database kedua.
+- Saat koneksi pulih, sinkronkan pesan yang terlewat dari API dan rekonsiliasi status pesan terkirim.
+- Jika renderer realtime gagal dirender, tampilkan renderer cadangan berbasis API tanpa mengirim pesan ganda.
+- Pertahankan badge pesan belum dibaca dan perilaku: percakapan dibuka = pesan masuk ditandai dibaca.
+- Sebelum implementasi, verifikasi autentikasi WebSocket, rute broadcast, endpoint presence/pinned/search/attachment/location, mekanisme idempotensi, serta semantik penandaan sudah dibaca. Jangan menganggap endpoint tersedia hanya karena dipanggil oleh frontend.
+
+Status: keputusan arsitektur disetujui; implementasi dan pengujian masih harus dilakukan. Renderer cadangan belum boleh dinyatakan berfungsi sampai diuji.
