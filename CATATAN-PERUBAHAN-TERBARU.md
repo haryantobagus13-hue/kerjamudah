@@ -6,11 +6,18 @@ Dokumen ini adalah satu-satunya catatan progres berjalan. Setelah pekerjaan berm
 - Branch: `main`
 - Commit kode aplikasi terakhir: `e423e8454f881c2ea2e5c22117b629cd278bf972` (cleanup multipart).
 - Commit pembersihan duplikasi CSS terbaru: `637e90ab19f9d7f2c68bcef6d1fd9599e1365687`.
-- Head MAIN saat pembaruan catatan ini: `637e90ab19f9d7f2c68bcef6d1fd9599e1365687`.
+- Commit catatan audit terbaru: `a553d4428169e4e0ecbda0a880fdbcedad4b3f6a`.
+- Head MAIN saat pembaruan catatan ini: `a553d4428169e4e0ecbda0a880fdbcedad4b3f6a`.
 - Tanggal: 24 Desember 2026.
 - Fokus aktif: tunggu workflow APK/API untuk commit pembersihan CSS, lalu lanjutkan uji runtime composer foto/video, port aksi Feed, Chat dua akun, dan PWA offline.
 
 ## 1. Status terkini
+
+### Verifikasi duplikasi lanjutan
+- Pemeriksaan seluruh halaman HTML menunjukkan pemisahan modul: shell sosial `index.html` memakai `app-v2.js`; `chat.html` memakai `chat.js`; marketplace `services.html` memakai `app.js`; halaman profil, pencarian orang, lowongan, admin, dan pengaturan memakai modul masing-masing. Tidak ada halaman yang memuat dua renderer Feed/Chat sekaligus.
+- Pemeriksaan source upload menemukan `uploadComposerMultipart` sebagai jalur multipart Feed utama. `uploadPostMedia` pada `feed.js` adalah jalur lama yang tidak dimuat oleh halaman aktif; dipertahankan sampai fitur Feed legacy dibuktikan sudah dipindahkan.
+- `app-v2.js` Chat utama: pengiriman teks melalui satu handler form dan satu API POST; WebSocket hanya memicu sinkronisasi. Polling dihentikan ketika socket OPEN dan berjalan sebagai fallback. `chat.js` halaman terpisah memiliki satu handler form teks dan satu handler per input lampiran (file/kamera). Tidak ditemukan proses pengiriman pesan atau unggah lampiran yang dipasang ganda pada satu halaman.
+- Audit statis bukan pengganti uji runtime dua akun dan uji upload dengan jaringan terputus; keduanya masih pending.
 
 ### Sudah selesai
 - Integrasi Chat di shell utama `frontend/app-v2.js`: WebSocket/Cloudflare Durable Objects sebagai transport realtime utama, polling API sebagai fallback, reconnect bertahap, sinkronisasi percakapan/badge/ruang aktif setelah reconnect atau event. Pengiriman pesan tetap lewat API satu kali; event WebSocket memicu sinkronisasi agar tidak menggandakan pesan. Renderer Chat utama tetap dipertahankan.
@@ -43,7 +50,6 @@ Dokumen ini adalah satu-satunya catatan progres berjalan. Setelah pekerjaan berm
 2. Audit kontrak upload multipart end-to-end: bentuk respons `list-parts`, penandatanganan part, complete/abort, jenis MIME yang diterima Worker, serta struktur `media_items`.
 3. Port dan uji sisa aksi Feed ke shell utama: komentar (7 terbaru + lihat semua/sembunyikan), follow pemilik, simpan/laporkan posting, analitik pemilik, filter/paginasi, dan draft. Pastikan seluruh tombol memiliki handler.
 4. Uji Chat runtime dua akun: handshake WebSocket, kirim/terima, tidak ada pesan ganda, reconnect/offline, unread badge/mark-as-read, foto/video/file/lokasi, pencarian, pin, dan fallback polling.
-5. Uji Chat runtime dua akun: handshake WebSocket, kirim/terima, tidak ada pesan ganda, reconnect/offline, unread badge/mark-as-read, foto/video/file/lokasi, pencarian, pin, dan fallback polling.
 6. Validasi Service Worker v42 di browser/PWA: instalasi, precache aset shell, pembaruan cache, dan mode offline.
 7. Uji seluruh Feed dan Chat pada web/APK. Hapus kode lama seperti `feed.js` hanya setelah seluruh fitur pengganti terbukti lengkap, semua referensi diperiksa, dan runtime test lulus.
 8. Setelah uji selesai, lakukan audit keamanan/otorisasi route Chat, akses lampiran, batas file, lokasi, presence, broadcast, retry, dan idempotensi.
