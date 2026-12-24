@@ -111,7 +111,8 @@ function renderPostMedia(p){
  if(!items.length)return "";
  if(items[0].media_type==="video")return '<video class="post-media" controls playsinline preload="none" poster="'+esc(items[0].media_thumbnail_url||"")+'" data-video-src="'+esc(items[0].media_url)+'" aria-label="Video postingan"></video>';
  const visible=items.slice(0,4),galleryClass=items.length===1?"post-gallery post-gallery-single":"post-gallery";
- return '<div class="'+galleryClass+'" data-gallery-count="'+items.length+'">'+visible.map((item,index)=>'<button type="button" class="post-gallery-item" data-gallery-index="'+index+'" data-full="'+esc(item.media_url)+'" aria-label="Lihat foto '+(index+1)+' dari '+items.length+'"><img src="'+esc(item.media_thumbnail_url||item.media_url)+'" alt="Foto postingan '+(index+1)+'" loading="lazy" decoding="async">'+(index===3&&items.length>4?'<span class="post-gallery-more">+'+(items.length-4)+'</span>':"")+'</button>').join("")+'</div>';
+ const allItems=esc(JSON.stringify(items.map(item=>({media_url:item.media_url,media_thumbnail_url:item.media_thumbnail_url||item.media_url}))));
+ return '<div class="'+galleryClass+'" data-gallery-count="'+items.length+'" data-gallery-items="'+allItems+'">'+visible.map((item,index)=>'<button type="button" class="post-gallery-item" data-gallery-index="'+index+'" data-full="'+esc(item.media_url)+'" aria-label="Lihat foto '+(index+1)+' dari '+items.length+'"><img src="'+esc(item.media_thumbnail_url||item.media_url)+'" alt="Foto postingan '+(index+1)+'" loading="lazy" decoding="async">'+(index===3&&items.length>4?'<span class="post-gallery-more">+'+(items.length-4)+'</span>':"")+'</button>').join("")+'</div>';
 }
 function showPostGallery(items,index=0){
  if(!items.length)return;
@@ -191,7 +192,7 @@ function bindFeedActions(){
  });
  document.querySelectorAll(".post-card").forEach(card=>{
   const gallery=card.querySelector(".post-gallery");
-  if(gallery&&!gallery.dataset.viewerBound){gallery.dataset.viewerBound="true";gallery.querySelectorAll(".post-gallery-item").forEach(button=>button.addEventListener("click",()=>{const items=Array.from(gallery.querySelectorAll(".post-gallery-item")).map(item=>({media_url:item.dataset.full,media_type:"image"}));showPostGallery(items,Number(button.dataset.galleryIndex||0));}));}
+  if(gallery&&!gallery.dataset.viewerBound){gallery.dataset.viewerBound="true";gallery.querySelectorAll(".post-gallery-item").forEach(button=>button.addEventListener("click",()=>{const items=JSON.parse(gallery.dataset.galleryItems||"[]").map(item=>({...item,media_type:"image"}));showPostGallery(items,Number(button.dataset.galleryIndex||0));}));}
   const link=card.querySelector(".post-owner-info a");if(!link)return;
   const ownerId=new URL(link.href).searchParams.get("id");if(!ownerId)return;
   const button=document.createElement("button");button.type="button";button.dataset.followOwner=ownerId;
@@ -227,8 +228,8 @@ $("createForm").addEventListener("submit",async e=>{
  try{
   if(selectedPostFiles.length){
    if(selectedPostFiles.length>1&&selectedPostFiles.some(file=>file.type.startsWith("video/")))throw new Error("Video harus diunggah sendiri, tidak digabung dengan foto.");
-   for(let i=0;i<selectedPostFiles.length;i++){ $("createStatus").textContent="Mengunggah media "+(i+1)+" dari "+selectedPostFiles.length+"...";uploadedMedia.push(await uploadPostMedia(selectedPostFiles[i])); }
    uploadedThisAttempt=true;
+   for(let i=0;i<selectedPostFiles.length;i++){ $("createStatus").textContent="Mengunggah media "+(i+1)+" dari "+selectedPostFiles.length+"...";uploadedMedia.push(await uploadPostMedia(selectedPostFiles[i])); }
    if(uploadedMedia.length>1)data.media_items=uploadedMedia.map(item=>({media_key:item.media_key,media_type:item.media_type}));
    else if(uploadedMedia[0]){data.media_key=uploadedMedia[0].media_key;data.media_type=uploadedMedia[0].media_type;}
   }else if(activeDraftMedia){data.media_key=activeDraftMedia.media_key;data.media_type=activeDraftMedia.media_type;}
@@ -276,6 +277,7 @@ async function loadSelectedDraft(){
 async function saveCurrentDraft(){
  if(!requireAuth())return;
  const type=$("postType").value;if(!["job","service","skill","info"].includes(type))return toast("Pilih jenis postingan terlebih dahulu.");
+ if(selectedPostFiles.length>1){$("createStatus").textContent="Draf saat ini mendukung satu lampiran. Untuk menyimpan beberapa foto, terbitkan postingan langsung.";return;}
  const button=$("saveDraftButton");button.disabled=true;$("createStatus").textContent="Menyimpan draf...";
  let media=activeDraftMedia;
  try{
