@@ -4,9 +4,9 @@ Dokumen ini adalah **satu-satunya catatan progres berjalan**. Setiap selesai sat
 
 - Repository: https://github.com/haryantobagus13-hue/kerjamudah
 - Branch kerja: `main`
-- Head MAIN saat catatan ini diperbarui: `c8751b3af80393b3e66500079ab7ce2d82dc8988`
+- Head MAIN saat catatan ini diperbarui: `650d2e84c55925255f9fdea2b03ea57b9aa91124`
 - Terakhir diperbarui: 24 Desember 2026
-- Fokus aktif: audit dan integrasi Chat realtime ke shell aplikasi utama.
+- Fokus aktif: verifikasi integrasi Chat realtime di shell utama, lalu integrasi Feed/media.
 - Status rilis: belum dinyatakan siap; build/deploy terbaru belum diverifikasi dalam pekerjaan ini.
 
 ## 1. Posisi pekerjaan sekarang
@@ -22,24 +22,28 @@ Dokumen ini adalah **satu-satunya catatan progres berjalan**. Setiap selesai sat
 - API daftar percakapan menyediakan `unread_count`; membuka percakapan menandai pesan masuk sebagai dibaca.
 - `worker/src/advanced.js` menangani pencarian pesan dan pin/unpin.
 - Konfigurasi TEST `worker/wrangler.toml` dan konfigurasi produksi `worker/wrangler.production.toml` sama-sama mendeklarasikan binding `CHAT_INBOX`. **Deklarasi file belum membuktikan konfigurasi sudah diterapkan pada Worker yang sedang berjalan.**
+- Shell aplikasi utama `frontend/app-v2.js` kini memiliki koneksi WebSocket ke `/api/chat/realtime` dengan subprotokol `km-chat-v1` dan token sesi; WebSocket menjadi transport utama saat tersambung.
+- Shell utama memakai polling API setiap 30 detik sebagai fallback ketika WebSocket tidak terbuka, mencoba reconnect dengan jeda bertahap, dan menyinkronkan daftar percakapan/badge/ruang aktif saat koneksi pulih atau menerima event pesan.
+- Pengiriman pesan tetap melalui API yang sudah ada satu kali; event WebSocket hanya memicu sinkronisasi, bukan mengirim ulang pesan. Renderer Chat shell utama tetap dipertahankan.
+- Perubahan integrasi Chat dibuat di MAIN pada commit `95d972cb6042cf0498c4a9f96537f10c42275a27`; koreksi pembentukan URL WebSocket dibuat pada commit `650d2e84c55925255f9fdea2b03ea57b9aa91124`.
 - Catatan perlindungan dan hasil audit sudah ditulis ke GitHub MAIN dan diverifikasi dengan fetch ulang.
 
 ### Belum selesai
 1. Verifikasi status deployment Worker TEST dan produksi secara read-only, termasuk binding Durable Object dan migrasinya. Jangan deploy atau mengubah produksi sebelum kesiapan dibuktikan.
 2. Tuntaskan audit route/API Chat: otorisasi percakapan, unggah dan akses lampiran, batas ukuran/jenis file, lokasi, status baca, presence, pin, pencarian, broadcast, serta retry/idempotensi.
 3. Rancang satu coordinator Chat yang dapat dipakai shell utama: WebSocket sebagai transport utama, polling/API sebagai fallback, satu sumber state, sinkronisasi saat reconnect, dan hanya satu renderer aktif pada satu waktu.
-4. Integrasikan Chat realtime ke shell utama tanpa menghilangkan renderer cadangan.
+4. Verifikasi integrasi WebSocket yang baru ditambahkan ke shell utama: validasi JavaScript, handshake pada Worker yang benar-benar berjalan, dan alur dua akun. Renderer Chat shell utama tetap menjadi UI; polling API adalah fallback transport.
 5. Uji end-to-end dengan dua akun nyata: kirim/terima pesan, pesan ganda, reconnect, unread badge, mark-as-read, foto, video, file, lokasi, pencarian, pin, dan kondisi offline.
-6. Setelah pengganti terbukti berfungsi, bersihkan implementasi lama yang benar-benar duplikat beserta referensinya. Jangan hapus fallback yang disepakati.
-7. Lanjutkan audit menu Beranda, Temukan Orang, Profil, dan Notifikasi.
-8. Jalankan pemeriksaan regresi, verifikasi workflow build web/APK, dan pastikan status deploy. Jangan menyatakan berhasil tanpa hasil yang dapat diperiksa.
+6. Integrasikan fitur Feed/media lanjutan ke shell utama dengan memetakan dependensi terlebih dahulu; jangan mengganti renderer feed sebelum seluruh fitur dan perilaku media teruji.
+7. Setelah integrasi dan pengujian pengganti lulus, bersihkan implementasi lama yang benar-benar duplikat beserta referensinya. Jangan hapus renderer/API fallback Chat.
+8. Lanjutkan audit menu Temukan Orang, Profil, dan Notifikasi; jalankan regresi serta verifikasi workflow build web/APK dan status deploy.
 
 ### Belum dilakukan pada siklus audit Chat ini
-- Belum ada kode aplikasi yang diubah.
+- Kode aplikasi berubah: integrasi transport realtime WebSocket + polling fallback ditambahkan ke shell utama di `frontend/app-v2.js`.
 - Belum ada file atau kode yang dihapus.
 - Belum ada perubahan database/migrasi atau data pengguna.
 - Belum ada deployment Worker atau website/APK.
-- Belum ada bukti uji pengiriman realtime lintas dua akun pada shell utama.
+- Belum ada bukti validasi runtime/handshake dan pengiriman realtime lintas dua akun pada shell utama; belum ada bukti workflow build atau deployment baru.
 
 ## 2. Keputusan produk dan arsitektur yang wajib dipertahankan
 
