@@ -491,3 +491,5 @@ body.social-page:has(.messenger-layout){background:#f5f3f9!important}
 .notification-item:not([data-read="true"]):before{content:"";position:absolute;left:7px;top:19px;width:6px;height:6px;border-radius:50%;background:#6842c7}
 .notification-item b{display:block;color:#302744;font-size:13px}
 .notification-item small{display:block;margin-top:4px;color:#81798e;font-size:11px;line-height:1.4}
+
+.social-history{display:flex;gap:10px;overflow-x:auto;padding:2px 0 12px;margin:0 0 12px}.explore-history-profile{display:flex;flex:0 0 72px;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:#30254a;font-size:11px;font-weight:750;text-align:center}.explore-history-profile .user-avatar{width:52px!important;height:52px!important;flex:none;border-radius:50%!important;object-fit:cover;border:2px solid #eee8fb}.explore-history-profile span{display:block;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.social-history:empty{display:none}
