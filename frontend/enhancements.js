@@ -1,4 +1,4 @@
-const API_BASE=window.KERJAMUDAH_API_BASE||(location.hostname.includes("feat-social-purple-redesign")||location.hostname==="localhost"||location.protocol==="capacitor:"?"https://kerjamudah-api-test.haryantobagus13.workers.dev":"https://kerjamudah-api.haryantobagus13.workers.dev");
+const API_BASE=window.KERJAMUDAH_API_BASE||((location.hostname!=="kerjamudah.pages.dev"&&location.hostname.endsWith(".kerjamudah.pages.dev"))||location.hostname==="localhost"||location.protocol==="capacitor:"?"https://kerjamudah-api-test.haryantobagus13.workers.dev":"https://kerjamudah-api.haryantobagus13.workers.dev");
 const $=id=>document.getElementById(id),token=()=>localStorage.getItem("km_token")||localStorage.getItem("kerjamudah_token")||"";
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function api(path,options={}){const r=await fetch(API_BASE+path,{...options,headers:{...(options.body?{"content-type":"application/json"}:{}),authorization:"Bearer "+token()}});const j=await r.json().catch(()=>null);if(!r.ok||!j?.ok)throw new Error(j?.message||"Permintaan gagal.");return j.data}
