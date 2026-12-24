@@ -143,6 +143,11 @@
   });
 
   renderActions();
+  if (new URLSearchParams(location.search).get("loggedOut") === "1") {
+    window.setTimeout(() => alert("Kamu sudah keluar dari akun KerjaMudah. Pilih Masuk untuk menggunakan akun lama atau Daftar untuk membuat akun baru."), 150);
+  }
+  const currentPage = location.pathname.replace(/\/+$/, "").split("/").pop().toLowerCase() || "index.html";
+  const publicPages = new Set(["index.html", "welcome.html", "download.html", "services.html", "jobs.html", "explore.html", "public-profile.html", "login.html", "register.html", "terms.html", "privacy.html"]);
   if (currentPage === "login.html" || currentPage === "login") {
     try {
       sessionStorage.removeItem("km_login_redirecting");
@@ -154,11 +159,6 @@
       }
     } catch {}
   }
-  if (new URLSearchParams(location.search).get("loggedOut") === "1") {
-    window.setTimeout(() => alert("Kamu sudah keluar dari akun KerjaMudah. Pilih Masuk untuk menggunakan akun lama atau Daftar untuk membuat akun baru."), 150);
-  }
-  const currentPage = location.pathname.replace(/\/+$/, "").split("/").pop().toLowerCase() || "index.html";
-  const publicPages = new Set(["index.html", "welcome.html", "download.html", "services.html", "jobs.html", "explore.html", "public-profile.html", "login.html", "register.html", "terms.html", "privacy.html"]);
   const sessionReady = refreshSession().then(validateSession).then(valid => {
     renderActions();
     if (!valid && !publicPages.has(currentPage)) {
