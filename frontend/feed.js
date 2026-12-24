@@ -186,7 +186,7 @@ async function loadPostComments(postId,showAll=false){
  section.dataset.loading="true";
  try{
   const rows=await api("/api/feed/posts/"+encodeURIComponent(postId)+"/comments");
-  const visible=showAll?rows:rows.slice(-5);
+  const visible=showAll?rows:rows.slice(-7);
   const hiddenCount=Math.max(0,rows.length-visible.length);
   const comments=visible.map(renderPostComment).join("");
   const localUser=(()=>{try{return JSON.parse(localStorage.getItem("km_user")||"{}")}catch{return {}}})();
@@ -197,7 +197,7 @@ async function loadPostComments(postId,showAll=false){
   section.innerHTML='<div class="comments-summary">'+(rows.length?'<span>'+rows.length+' komentar</span>':'<span>Belum ada komentar. Jadilah yang pertama berkomentar.</span>')+'</div>'+
    (hiddenCount?'<button class="comments-expand" type="button" data-show-all-comments="'+esc(postId)+'">Lihat semua komentar ('+rows.length+')</button>':"")+
    '<div class="comments-list">'+(comments||"")+'</div>'+
-   (showAll&&rows.length>5?'<button class="comments-collapse" type="button" data-hide-comments="'+esc(postId)+'">Sembunyikan komentar</button>':"")+
+   (showAll&&rows.length>7?'<button class="comments-collapse" type="button" data-hide-comments="'+esc(postId)+'">Sembunyikan komentar</button>':"")+
    '<form class="comment-compose" data-comment-form="'+esc(postId)+'"><span class="comment-compose-avatar-wrap"><img class="comment-compose-avatar" src="'+esc(ownAvatar)+'" alt="" onerror="this.hidden=true;this.nextElementSibling.hidden=false"'+(ownAvatar?'':' hidden')+'><span class="comment-compose-avatar-fallback"'+(ownAvatar?' hidden':'')+'>'+ownInitial+'</span></span><textarea name="body" rows="1" maxlength="2000" required placeholder="Tulis komentar..."></textarea><button type="submit" aria-label="Kirim komentar">Kirim</button></form>';
   section.querySelector("[data-show-all-comments]")?.addEventListener("click",()=>loadPostComments(postId,true));
   section.querySelector("[data-hide-comments]")?.addEventListener("click",()=>loadPostComments(postId,false));
