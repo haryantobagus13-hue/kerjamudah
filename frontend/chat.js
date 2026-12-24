@@ -520,4 +520,4 @@ document.addEventListener("visibilitychange", () => {
 });
 const initialConversation = new URLSearchParams(location.search).get("conversation");
 if (initialConversation) openConversation(initialConversation);
-if (!token()) window.KM_SESSION?.requireLogin("Masuk untuk menggunakan Pesan KerjaMudah.");
+// Login enforcement is centralized in session.js to prevent duplicate prompts.
