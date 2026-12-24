@@ -48,6 +48,9 @@ export async function handleEmailOtpRoutes({req,path,sql,env,createSession,issue
  }
  const otp=String(body.otp||"").trim();
  if(!/^\d{6}$/.test(otp))return response({ok:false,message:"Masukkan kode OTP enam digit."},400);
+ const intent=body.intent==="register"?"register":"login";
+ const requestedName=String(body.full_name||"").trim().slice(0,100);
+ if(intent==="register"&&requestedName.length<2)return response({ok:false,message:"Nama lengkap minimal 2 karakter."},400);
  const rows=await sql`SELECT code_hash,expires_at,attempts FROM email_login_otps WHERE email=${email} LIMIT 1`;
  if(!rows.length||!rows[0].code_hash||new Date(rows[0].expires_at).getTime()<=Date.now())return response({ok:false,message:"Kode OTP kedaluwarsa atau tidak tersedia. Minta kode baru."},400);
  if(Number(rows[0].attempts)>=5)return response({ok:false,message:"Batas percobaan kode tercapai. Minta OTP baru."},429);
@@ -56,17 +59,19 @@ export async function handleEmailOtpRoutes({req,path,sql,env,createSession,issue
   await sql`UPDATE email_login_otps SET attempts=attempts+1,updated_at=now() WHERE email=${email}`;
   return response({ok:false,message:"Kode OTP salah. Periksa kembali kode yang kamu terima."},400);
  }
+ const found=await sql`SELECT id,email,full_name,role,is_active FROM users WHERE lower(email)=${email} LIMIT 1`;
+ if(intent==="register"&&found.length)return response({ok:false,message:"Email sudah terdaftar. Silakan masuk menggunakan email tersebut."},409);
  const claimed=await sql`UPDATE email_login_otps SET code_hash=NULL,consumed_at=now(),updated_at=now() WHERE email=${email} AND code_hash=${candidate} AND consumed_at IS NULL AND expires_at>now() RETURNING email`;
  if(!claimed.length)return response({ok:false,message:"Kode OTP sudah digunakan. Minta kode baru jika perlu."},400);
- const found=await sql`SELECT id,email,full_name,role,is_active FROM users WHERE lower(email)=${email} LIMIT 1`;
  let user;
  if(found.length){
   if(!found[0].is_active)return response({ok:false,message:"Akun ini tidak aktif. Hubungi bantuan KerjaMudah."},403);
   user={id:found[0].id,email:found[0].email,full_name:found[0].full_name,role:found[0].role};
  }else{
-  const displayName=email.split("@")[0].replace(/[._-]+/g," ").trim().slice(0,100)||"Pengguna KerjaMudah";
+  const displayName=intent==="register"?requestedName:(email.split("@")[0].replace(/[._-]+/g," ").trim().slice(0,100)||"Pengguna KerjaMudah");
+  const phone=String(body.phone||"").trim().slice(0,24)||null;
   const rows=await sql`WITH new_user AS (
-   INSERT INTO users(email,password_hash,full_name,role) VALUES(${email},NULL,${displayName},'member')
+   INSERT INTO users(email,password_hash,full_name,phone,role) VALUES(${email},NULL,${displayName},${phone},'member')
    RETURNING id,email,full_name,role
   ), new_profile AS (INSERT INTO user_profiles(user_id) SELECT id FROM new_user RETURNING user_id)
   SELECT id,email,full_name,role FROM new_user`;
