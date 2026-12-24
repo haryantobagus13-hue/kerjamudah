@@ -190,7 +190,7 @@ function bindFeedActions(){
   if(token()&&!card.dataset.viewObserved&&"IntersectionObserver" in window){card.dataset.viewObserved="true";const observer=new IntersectionObserver(entries=>{for(const entry of entries){if(entry.isIntersecting){observer.unobserve(card);api("/api/posts/"+encodeURIComponent(card.dataset.postId)+"/view",{method:"POST",body:"{}"}).catch(()=>{});}}},{threshold:0.5});observer.observe(card)}
   const owner=card.querySelector(".post-owner-info a"),postId=card.dataset.postId;
   if(owner&&new URL(owner.href).searchParams.get("id")===currentUserId()){
-   const stats=document.createElement("button");stats.type="button";stats.className="post-view-stat";stats.title="Jumlah penayangan";stats.setAttribute("aria-label","Jumlah penayangan");stats.innerHTML='<span aria-hidden="true">👁</span><span class="post-view-count">0</span>';
+   const stats=document.createElement("button");stats.type="button";stats.className="post-view-stat";stats.title="Jumlah penayangan";stats.setAttribute("aria-label","Jumlah penayangan");stats.innerHTML='<span class="post-view-count">0</span>';
    card.querySelector(".post-actions")?.append(stats);loadPostAnalytics(postId);
   }
  });
