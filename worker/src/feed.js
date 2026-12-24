@@ -39,7 +39,7 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
       ORDER BY p.created_at DESC,p.id DESC
       LIMIT ${limit} OFFSET ${beforeDate?0:offset}`;
     const data = await Promise.all(rows.map(async r => {
-      const gallery=Array.isArray(r.media_items)?r.media_items:[];
+      let gallery=r.media_items;if(typeof gallery==="string"){try{gallery=JSON.parse(gallery)}catch{gallery=[]}}if(!Array.isArray(gallery))gallery=[];
       const media_items=await Promise.all(gallery.map(async item=>({...item,media_url:await avatarReadUrl(env,item.media_url),media_thumbnail_url:await avatarReadUrl(env,item.media_url+".thumb.jpg")})));
       if(!media_items.length&&r.media_url)media_items.push({media_url:await avatarReadUrl(env,r.media_url),media_type:r.media_type,media_thumbnail_url:await avatarReadUrl(env,r.media_url+".thumb.jpg"),sort_order:0});
       return {...r,avatar_url:await avatarReadUrl(env,r.avatar_url),media_url:r.media_url?await avatarReadUrl(env,r.media_url):null,media_thumbnail_url:r.media_url?await avatarReadUrl(env,r.media_url+".thumb.jpg"):null,media_items,post_kind:r.post_type,post_type:({job:"LOWONGAN",service:"JASA",skill:"KEAHLIAN",info:"INFORMASI"})[r.post_type]||String(r.category||"").toUpperCase()};
