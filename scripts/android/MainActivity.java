@@ -29,9 +29,10 @@ public class MainActivity extends BridgeActivity {
         Uri currentUri = Uri.parse(webView.getUrl() == null ? "" : webView.getUrl());
         String path = currentUri.getPath();
         boolean isHome = path == null || path.isEmpty() || "/".equals(path) || path.endsWith("/index.html");
+        boolean isLogin = path != null && path.endsWith("/login.html");
         boolean hasHash = currentUri.getFragment() != null && !currentUri.getFragment().isEmpty();
 
-        if (isHome && !hasHash) {
+        if ((isHome || isLogin) && !hasHash) {
             new AlertDialog.Builder(this)
                 .setTitle("Ingin keluar dari KerjaMudah?")
                 .setMessage("Apakah kamu yakin ingin keluar dari aplikasi? Kamu bisa kembali kapan saja.")
