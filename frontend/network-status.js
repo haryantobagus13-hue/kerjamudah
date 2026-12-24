@@ -33,3 +33,24 @@ window.KM_UPLOAD=async function(url,options={}){
  window.addEventListener("focus",()=>check());
  check(true);setInterval(()=>{if(!document.hidden)check()},90000);
 })();
+/* Stop background media fetches when leaving a standalone page; restore on BFCache return. */
+(function(){
+ let pausedAt=0;
+ function pausePageMedia(){
+  pausedAt=Date.now();
+  document.querySelectorAll("video,audio").forEach(media=>{try{media.pause()}catch{}});
+  document.querySelectorAll("img[src]").forEach(image=>{image.dataset.kmPagePausedSrc=image.getAttribute("src");image.removeAttribute("src")});
+ }
+ function resumePageMedia(){
+  if(!pausedAt)return;
+  const elapsed=Date.now()-pausedAt;
+  document.querySelectorAll("img[data-km-page-paused-src]").forEach(image=>{
+   const src=image.dataset.kmPagePausedSrc;delete image.dataset.kmPagePausedSrc;
+   if(src){image.loading="lazy";image.setAttribute("src",src)}
+  });
+  pausedAt=0;
+ }
+ window.addEventListener("pagehide",pausePageMedia);
+ window.addEventListener("pageshow",event=>{if(event.persisted)resumePageMedia()});
+ document.addEventListener("visibilitychange",()=>{if(document.hidden)pausePageMedia();else resumePageMedia()});
+})();
