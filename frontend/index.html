@@ -17,17 +17,17 @@
 <div class="app-frame">
 <header class="topbar">
  <a class="brand" href="#beranda" aria-label="KerjaMudah Beranda"><span class="brand-mark">k<span>m</span></span><span>kerja<span class="brand-accent">mudah</span></span></a>
- <label class="global-search"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="globalSearch" placeholder="Cari teman, keahlian, atau inspirasi..." autocomplete="off"></label>
- <div class="top-actions"><button class="round-btn" id="notificationsBtn" aria-label="Lihat kabar terbaru"><svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><i id="notificationDot" hidden></i></button><a class="top-avatar" id="topAvatar" href="#profil">K</a></div>
+ <label class="global-search"><span aria-hidden="true">🔍</span><input id="globalSearch" placeholder="Cari teman, keahlian, atau inspirasi..." autocomplete="off"></label>
+ <div class="top-actions"><button class="round-btn" id="notificationsBtn" aria-label="Lihat kabar terbaru"><span aria-hidden="true">🔔</span><i id="notificationDot" hidden></i></button><a class="top-avatar" id="topAvatar" href="#profil">K</a></div>
 </header>
 <div class="layout">
 <aside class="side-nav">
  <div class="welcome-note"><span class="welcome-spark">✦</span><b>Ruang untuk bertumbuh</b><small>Temukan peluang baik, mulai dari sini.</small></div>
  <nav aria-label="Navigasi utama">
-  <a href="#beranda" data-route="beranda" class="nav-link active"><span class="nav-icon">⌂</span><span>Beranda</span></a>
-  <a href="#jelajahi" data-route="jelajahi" class="nav-link"><span class="nav-icon">⌕</span><span>Temukan Orang</span></a>
-  <a href="#pesan" data-route="pesan" class="nav-link"><span class="nav-icon">♡</span><span>Ruang Cerita</span><i id="chatBadge" hidden></i></a>
-  <a href="#profil" data-route="profil" class="nav-link"><span class="nav-icon">☺</span><span>Profil Saya</span></a>
+  <a href="#beranda" data-route="beranda" class="nav-link active"><span class="nav-icon" aria-hidden="true">🏠</span><span>Beranda</span></a>
+  <a href="#jelajahi" data-route="jelajahi" class="nav-link"><span class="nav-icon" aria-hidden="true">🔍</span><span>Temukan Orang</span></a>
+  <a href="#pesan" data-route="pesan" class="nav-link"><span class="nav-icon" aria-hidden="true">💬</span><span>Ruang Cerita</span><i id="chatBadge" hidden></i></a>
+  <a href="#profil" data-route="profil" class="nav-link"><span class="nav-icon" aria-hidden="true">👤</span><span>Profil Saya</span></a>
  </nav>
  <div class="side-bottom"><div class="side-prompt"><b>Punya cerita hari ini?</b><p>Bagikan pengalamanmu. Bisa jadi jalan untuk orang lain.</p><button id="sideCompose">Bagikan cerita <span>↗</span></button></div><a href="./account-settings.html" class="settings-link">Pengaturan akun</a></div>
 </aside>
@@ -35,7 +35,7 @@
 <aside class="right-rail" id="rightRail"><section class="rail-card rail-highlight"><span class="rail-eyebrow">KERJAMUDAH HARI INI</span><h3>Satu koneksi bisa membuka banyak kesempatan.</h3><p>Kenalan, berbagi kemampuan, dan temukan langkah berikutnya.</p><button id="railExplore">Jelajahi komunitas <span>→</span></button></section><section class="rail-card"><div class="rail-heading"><b>Teman untuk dikenal</b><a href="#jelajahi">Lihat semua</a></div><div id="suggestedPeople" class="suggested-list"><p class="muted">Sedang mencari orang-orang menarik…</p></div></section><div class="km-ad-slot" aria-label="Iklan" style="margin:18px auto;padding:12px;background:#fff;border:1px solid #e9e3f2;border-radius:16px;text-align:center;overflow:hidden"><span style="display:block;font-size:10px;color:#938aa1;margin-bottom:8px">IKLAN</span><div id="container-fcf41c4e632c29fd664dcf4a1c5cb901"></div><script>atOptions={key:"fcf41c4e632c29fd664dcf4a1c5cb901",format:"iframe",height:250,width:300,params:{}};</script><script data-cfasync="false" src="https://bicea.org/22/fcf41c4e632c29fd664dcf4a1c5cb901"></script></div><p class="rail-footer">KerjaMudah · Tumbuh bersama, melangkah lebih jauh.</p></aside>
 </div>
 <nav class="mobile-nav" aria-label="Navigasi bawah">
-<a href="#beranda" data-route="beranda" class="active"><span>⌂</span>Beranda</a><a href="#jelajahi" data-route="jelajahi"><span>⌕</span>Temukan Orang</a><a href="#pesan" data-route="pesan"><span>♡</span>Ruang Cerita</a><a href="#profil" data-route="profil"><span>☺</span>Profil Saya</a>
+<a href="#beranda" data-route="beranda" class="active"><span aria-hidden="true">🏠</span>Beranda</a><a href="#jelajahi" data-route="jelajahi"><span aria-hidden="true">🔍</span>Temukan Orang</a><a href="#pesan" data-route="pesan"><span aria-hidden="true">💬</span>Ruang Cerita</a><a href="#profil" data-route="profil"><span aria-hidden="true">👤</span>Profil Saya</a>
 </nav>
 </div>
 <div id="modalRoot"></div><div id="toast" class="toast" role="status" aria-live="polite"></div>
