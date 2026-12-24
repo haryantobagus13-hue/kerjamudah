@@ -87,7 +87,9 @@ function resumePageDownloads(){
 }
 function snapshotCurrentPage(){
  const root=$("mainContent");if(!root||!root.childElementCount||root.querySelector(".loading-state"))return null;
- return {route:state.route,profileId:state.profileId,filter:state.filter,html:root.innerHTML,imageUrls:[...root.querySelectorAll("img[data-full-src]")].map(image=>image.dataset.fullSrc).filter(Boolean),savedAt:Date.now()};
+ pausePageDownloads();
+ const fragment=document.createDocumentFragment();while(root.firstChild)fragment.appendChild(root.firstChild);
+ return {route:state.route,profileId:state.profileId,filter:state.filter,fragment,imageUrls:[...fragment.querySelectorAll("img[data-full-src]")].map(image=>image.dataset.fullSrc).filter(Boolean),savedAt:Date.now()};
 }
 function cachePreviousPage(snapshot,preserveOld=false){
  clearTimeout(previousPageTimer);
@@ -158,7 +160,7 @@ function setRoute(route,profileId=null){
   const current=snapshotCurrentPage(),cached=previousPageCache;pausePageDownloads();
   if(cached&&cached.route+"|"+String(cached.profileId||"")===nextKey&&Date.now()-cached.savedAt<60000){
    cachePreviousPage(current,true);state.route=cached.route;state.profileId=cached.profileId;state.filter=cached.filter;
-   $("mainContent").innerHTML=cached.html;resumePageDownloads();
+   $("mainContent").replaceChildren(cached.fragment);resumePageDownloads();
   }else{cachePreviousPage(current);state.route=route;state.profileId=nextProfileId;renderRoute()}
  }else{state.route=route;state.profileId=nextProfileId;renderRoute()}
  history.replaceState(null,"","#"+route+(state.profileId?"/"+state.profileId:""));
