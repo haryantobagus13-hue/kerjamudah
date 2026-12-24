@@ -202,9 +202,8 @@ async function handle(req,env){
   const existing=await sql`SELECT id,email,full_name,role,is_active,password_hash FROM users WHERE lower(email)=${identity.email} LIMIT 1`;
   if(!existing.length)return fail("Akun KerjaMudah dengan email ini tidak ditemukan.",404);
   if(!existing[0].is_active)return fail("Akun KerjaMudah ini tidak aktif.",403);
-  if(existing[0].password_hash)return fail("Akun ini sudah memiliki kata sandi. Gunakan halaman Masuk.",409);
   const passwordHash=await hashPassword(password);
-  const updated=await sql`UPDATE users SET password_hash=${passwordHash},updated_at=now() WHERE id=${existing[0].id} AND password_hash IS NULL RETURNING id,email,full_name,role`;
+  const updated=await sql`UPDATE users SET password_hash=${passwordHash},updated_at=now() WHERE id=${existing[0].id} RETURNING id,email,full_name,role`;
   if(!updated.length)return fail("Kata sandi akun sudah diatur. Silakan masuk.",409);
   const user=updated[0],session=await createPersistentSession(sql,user,req);
   return json({ok:true,message:"Kata sandi akun lama berhasil diaktifkan.",data:{token:await issueToken(user,env,session.id),refresh_token:session.refreshToken,user}});
