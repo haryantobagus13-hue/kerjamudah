@@ -372,7 +372,7 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
     const legacyOffice=["application/msword","application/vnd.ms-excel","application/vnd.ms-powerpoint"];
     const file=["application/pdf","text/plain","text/csv","application/rtf","text/rtf",...officeTypes,...legacyOffice].includes(mime);
     if(!image&&!video&&!file)return fail("Format file tidak didukung.");
-    const max=image?20*1024*1024:video?100*1024*1024:10*1024*1024;
+    const max=image?20*1024*1024:video?100*1000*1000:10*1024*1024;
     let bytes;try{bytes=await readLimitedBody(req,max)}catch{return fail("Ukuran file terlalu besar atau file tidak dapat dibaca.",413)}
     if(!bytes.length)return fail("File kosong.");
     const zip=bytes[0]===0x50&&bytes[1]===0x4b&&bytes[2]===0x03&&bytes[3]===0x04;
