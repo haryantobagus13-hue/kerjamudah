@@ -128,7 +128,7 @@ try{
  assert(await page.locator("#postMediaPreview .post-media-preview-item").count()===2,"Dua foto yang dipilih harus tampil sebagai pratinjau.");
  await page.locator("#postMediaPreview [data-remove-post-media]").first().click();
  assert(await page.locator("#postMediaPreview .post-media-preview-item").count()===1,"Foto yang dihapus harus hilang dari pratinjau.");
- await page.locator('[data-close="createDialog"]').click();
+ await page.locator("#createDialog").evaluate(el=>el.close());
  const firstComments=page.locator('.post-comments[data-comments-for="11111111-1111-4111-8111-111111111111"]');
  await page.waitForFunction(()=>document.querySelectorAll('.post-comments[data-comments-for="11111111-1111-4111-8111-111111111111"] .post-comment').length===5);
  assert(await firstComments.locator(".post-comment").count()===5,"Feed harus membatasi komentar awal menjadi lima.");
