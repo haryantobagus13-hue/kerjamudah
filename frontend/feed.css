@@ -77,7 +77,7 @@
 @media(max-width:480px){.post-gallery-count-2 .post-gallery-item{max-height:260px}.post-gallery-count-3{grid-template-rows:repeat(2,minmax(90px,1fr));max-height:320px}.post-gallery-count-4{grid-template-rows:repeat(2,minmax(100px,1fr));max-height:300px}.post-gallery-viewer{padding:54px 42px}.post-media-preview{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
 /* Canonical post-action presentation: counters stay separate from view totals. */
-.post-card>.post-actions{display:flex;align-items:stretch;gap:4px;flex-wrap:nowrap}
+.post-card>.post-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;gap:4px;flex-wrap:nowrap}
 .post-card>.post-actions button{display:flex;flex:1 1 0;min-width:0;min-height:40px;align-items:center;justify-content:center;gap:4px;padding:8px 5px;border:0;border-radius:9px;background:transparent;color:#696477;font-size:12px;font-weight:700;white-space:nowrap}
 .post-card>.post-actions button[data-action="like"],
 .post-card>.post-actions button[data-action="like"]:hover,
