@@ -13,14 +13,14 @@
 <main class="card">
   <a class="brand" href="./index.html"><img src="./icon.svg?v=2" alt="" style="width:38px;height:38px;border-radius:12px;object-fit:cover;vertical-align:middle;margin-right:9px">Kerja<span>Mudah</span></a>
   <h1 style="font-size:27px;margin:18px 0 5px">Buat akun baru</h1>
-  <p class="muted">Isi nama dan email aktif. Kami akan mengirim kode OTP ke email untuk memverifikasi dan membuat akun tanpa kata sandi.</p>
+  <p class="muted">Isi data akun dan buat kata sandi. Kamu juga bisa masuk menggunakan Google.</p>
   <div class="guide">
     <strong>Cara daftar</strong>
     <ol>
       <li>Masukkan nama lengkap dan email aktif.</li>
       <li>Nomor HP/WhatsApp boleh dikosongkan.</li>
       
-      <li>Tekan Kirim OTP dan masukkan kode enam digit yang dikirim ke email.</li>
+      <li>Buat kata sandi minimal 10 karakter.</li>
     </ol>
   </div>
   <form id="registerForm" class="form" autocomplete="on">
@@ -33,15 +33,20 @@
     <label>Nomor HP / WhatsApp <span class="hint">Opsional, boleh dilewati</span>
       <input name="phone" maxlength="24" inputmode="tel" autocomplete="tel" placeholder="08xxxxxxxxxx">
     </label>
-    <div id="otpStep" hidden>
-      <label>Kode OTP Email<input id="emailOtp" name="otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="Masukkan 6 digit kode"></label>
-      <button id="resendOtp" type="button" disabled>Kirim ulang dalam 60 detik</button>
-    </div>
-    <button class="primary" type="submit">Kirim OTP</button>
+    <label>Kata sandi
+      <input id="password" name="password" type="password" required minlength="10" maxlength="128" autocomplete="new-password" placeholder="Minimal 10 karakter">
+      <button type="button" data-toggle="password">Lihat</button>
+    </label>
+    <label>Ulangi kata sandi
+      <input id="confirm_password" name="confirm_password" type="password" required minlength="10" maxlength="128" autocomplete="new-password" placeholder="Ketik ulang kata sandi">
+      <button type="button" data-toggle="confirm_password">Lihat</button>
+      <small id="passwordMatch" class="hint">Gunakan minimal 10 karakter.</small>
+    </label>
+    <button class="primary" type="submit">Buat Akun</button>
   </form>
   <p class="status" id="status" role="status" aria-live="polite"></p>
   <p class="switch">Sudah punya akun? <a href="./login.html">Masuk di sini</a></p>
 </main>
-<script src="./session.js?v=20261224-session-4"></script><script src="./auth.js?v=20261224-email-otp-4"></script>
+<script src="./session.js?v=20261224-session-4"></script><script src="./auth.js?v=20261224-password-google-1"></script>
 <script src="./network-status.js"></script></body>
 </html>
