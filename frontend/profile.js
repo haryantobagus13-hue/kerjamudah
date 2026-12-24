@@ -6,7 +6,7 @@ const avatar = $("#avatarPreview");
 const fileInput = $("#avatarFile");
 const removeButton = $("#removeAvatar");
 const photoStatus = $("#photoStatus");
-const useTestApi=(location.hostname!=="kerjamudah.pages.dev"&&location.hostname.endsWith(".kerjamudah.pages.dev"))||location.hostname==="localhost"||location.protocol==="capacitor:";
+const useTestApi=(location.hostname!=="kerjamudah.pages.dev"&&location.hostname.endsWith(".kerjamudah.pages.dev"))||(location.hostname==="localhost"&&location.protocol!=="capacitor:");
 const API_BASE=window.KERJAMUDAH_API_BASE||(useTestApi?"https://kerjamudah-api-test.haryantobagus13.workers.dev":"https://kerjamudah-api.haryantobagus13.workers.dev");
 
 let token = localStorage.getItem("km_token") || localStorage.getItem("kerjamudah_token") || "";
