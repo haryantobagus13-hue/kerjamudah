@@ -64,10 +64,10 @@ function showFeedGallery(items,index=0){
  dialog.querySelector(".gallery-viewer-next").hidden=galleryIndex===galleryItems.length-1;
  if(!dialog.open)dialog.showModal();
 }
-function releaseCachedPage(snapshot){
- if(!snapshot?.imageUrls)return;
+function releaseCachedPage(snapshot,keepUrls=[]){
+ if(!snapshot?.imageUrls)return;const keep=new Set(keepUrls);
  for(const url of snapshot.imageUrls){
-  const stillUsed=[...document.querySelectorAll("#mainContent img[data-full-src]")].some(image=>image.dataset.fullSrc===url);
+  const stillUsed=keep.has(url)||[...document.querySelectorAll("#mainContent img[data-full-src]")].some(image=>image.dataset.fullSrc===url);
   if(stillUsed)continue;
   const entry=feedImageCache.get(url);if(entry){URL.revokeObjectURL(entry.objectUrl);feedImageCacheBytes=Math.max(0,feedImageCacheBytes-entry.size);feedImageCache.delete(url)}
  }
@@ -93,7 +93,7 @@ function snapshotCurrentPage(){
 }
 function cachePreviousPage(snapshot,preserveOld=false){
  clearTimeout(previousPageTimer);
- if(!preserveOld&&previousPageCache&&previousPageCache!==snapshot)releaseCachedPage(previousPageCache);
+ if(!preserveOld&&previousPageCache&&previousPageCache!==snapshot)releaseCachedPage(previousPageCache,snapshot?.imageUrls||[]);
  previousPageCache=snapshot;if(!snapshot)return;
  previousPageTimer=setTimeout(()=>{
   if(previousPageCache===snapshot&&Date.now()-snapshot.savedAt>=60000){releaseCachedPage(snapshot);previousPageCache=null}
