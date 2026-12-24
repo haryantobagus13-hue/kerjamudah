@@ -137,7 +137,7 @@ function startOtpCooldown(seconds=60){
 async function requestEmailOtp(email){
  const response=await fetch(API_BASE+"/api/auth/email-otp/request",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email})});
  const data=await response.json().catch(()=>null);
- if(!response.ok||!data?.ok){const error=new Error(data?.message||"Kode OTP belum berhasil dikirim.");error.retryAfter=data?.retry_after;throw error;}
+ if(!response.ok||!data?.ok){const error=new Error(data?.message||"Kode OTP belum berhasil dikirim.");error.retryAfter=data?.retry_after;error.code=data?.code;throw error;}
  otpRequested=true;if(otpStep)otpStep.hidden=false;if(otpInput)otpInput.required=true;
  if(submitButton)submitButton.textContent=kind==="register"?"Verifikasi & buat akun":"Verifikasi & masuk";
  if(statusEl)statusEl.textContent="Kode OTP telah dikirim. Periksa Inbox dan folder Spam.";
@@ -154,7 +154,15 @@ async function verifyEmailOtp(email,values){
 resendButton?.addEventListener("click",async()=>{
  const email=String(form?.elements.namedItem("email")?.value||"").trim().toLowerCase();if(!email)return;
  resendButton.disabled=true;
- try{await requestEmailOtp(email);}catch(error){if(statusEl)statusEl.textContent=error.message;startOtpCooldown(error.retryAfter||60);}
+ try{await requestEmailOtp(email);}catch(error){if(statusEl)statusEl.textContent=error.message||"Coba lagi.";const wait=Number(error.retryAfter||0);if(wait>0)startOtpCooldown(wait);else{resendButton.disabled=false;resendButton.textContent="Coba lagi";}}
+});
+form?.elements.namedItem("email")?.addEventListener("input",()=>{
+ if(!otpRequested)return;
+ otpRequested=false;clearInterval(otpCooldownTimer);
+ if(otpStep)otpStep.hidden=true;if(otpInput){otpInput.required=false;otpInput.value="";}
+ if(resendButton){resendButton.disabled=true;resendButton.textContent="Kirim ulang dalam 60 detik";}
+ if(submitButton)submitButton.textContent="Kirim OTP";
+ if(statusEl)statusEl.textContent="Email berubah. Minta kode OTP baru untuk alamat email ini.";
 });
 form?.addEventListener("submit",async event=>{
  event.preventDefault();if(!form.reportValidity())return;
