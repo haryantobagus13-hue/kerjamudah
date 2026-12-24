@@ -21,12 +21,19 @@ window.KM_UPLOAD=async function(url,options={}){
   if(checking||(!force&&Date.now()-lastCheck<20000))return;checking=true;lastCheck=Date.now();
   if(!navigator.onLine){show("is-offline","Tidak ada koneksi internet. Periksa Wi-Fi atau data seluler.");checking=false;return;}
   try{
-   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),7000);let response;try{response=await fetch(apiBase+"/api/health",{cache:"no-store",signal:controller.signal})}finally{clearTimeout(timeout)}
-   const payload=await response.json().catch(()=>null);
-   if(response.ok&&payload?.ok){show("is-online","");}
-   else show("is-degraded","Internet tersedia, tetapi layanan KerjaMudah sedang sulit dijangkau.");
-  }catch{show("is-degraded","Internet tersedia, tetapi server KerjaMudah belum dapat dijangkau. Coba lagi sebentar.");}
-  finally{checking=false;}
+   let healthy=false;
+   for(let attempt=0;attempt<3;attempt++){
+    try{
+     const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),5000);let response;
+     try{response=await fetch(apiBase+"/api/health",{cache:"no-store",signal:controller.signal})}finally{clearTimeout(timeout)}
+     const payload=await response.json().catch(()=>null);
+     if(response.ok&&payload?.ok){healthy=true;break}
+    }catch{}
+    if(attempt<2)await new Promise(resolve=>setTimeout(resolve,450*(attempt+1)));
+   }
+   if(healthy)show("is-online","");
+   else show("is-degraded","Internet tersedia, tetapi server KerjaMudah belum dapat dijangkau setelah beberapa percobaan. Coba lagi sebentar.");
+  }finally{checking=false;}
  }
  window.addEventListener("online",()=>check(true));window.addEventListener("offline",()=>show("is-offline","Tidak ada koneksi internet. Periksa Wi-Fi atau data seluler."));
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)check()});
