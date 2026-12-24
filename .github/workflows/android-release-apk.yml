@@ -249,7 +249,7 @@ jobs:
           path = Path("android/app/build.gradle")
           content = path.read_text()
           if "signingConfigs" not in content:
-              marker = re.search(r"(?m)^android\\s*\\{", content)
+              marker = re.search(r"(?m)^android\s*\{", content)
               if not marker:
                   raise SystemExit("Android Gradle block not found")
               signing = '''
@@ -263,11 +263,11 @@ jobs:
               }
               '''
               content = content[:marker.end()] + signing + content[marker.end():]
-          match = re.search(r"(?s)buildTypes\\s*\\{\\s*release\\s*\\{", content)
+          match = re.search(r"(?s)buildTypes\s*\{\s*release\s*\{", content)
           if not match:
               raise SystemExit("Gradle buildTypes.release block not found")
           if "signingConfig signingConfigs.release" not in content[match.end():].split("}", 1)[0]:
-              content = content[:match.end()] + "\\n            signingConfig signingConfigs.release" + content[match.end():]
+              content = content[:match.end()] + "\n            signingConfig signingConfigs.release" + content[match.end():]
           path.write_text(content)
           PY
 
