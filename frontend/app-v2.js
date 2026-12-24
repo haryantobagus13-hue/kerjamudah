@@ -96,8 +96,8 @@ function cachePreviousPage(snapshot,preserveOld=false){
  if(!preserveOld&&previousPageCache&&previousPageCache!==snapshot)releaseCachedPage(previousPageCache,snapshot?.imageUrls||[]);
  previousPageCache=snapshot;if(!snapshot)return;
  previousPageTimer=setTimeout(()=>{
-  if(previousPageCache===snapshot&&Date.now()-snapshot.savedAt>=60000){releaseCachedPage(snapshot);previousPageCache=null}
- },60000);
+  if(previousPageCache===snapshot&&Date.now()-snapshot.savedAt>=30000){releaseCachedPage(snapshot);previousPageCache=null}
+ },30000);
 }
 function bindPostMedia(){
  for(const controller of feedImagePending.values())controller.abort();feedImagePending.clear();
@@ -164,7 +164,7 @@ function setRoute(route,profileId=null){
  const currentKey=state.route+"|"+String(state.profileId||""),nextKey=route+"|"+String(nextProfileId||"");
  if(currentKey!==nextKey){
   const current=snapshotCurrentPage(),cached=previousPageCache;pausePageDownloads();
-  if(cached&&cached.route+"|"+String(cached.profileId||"")===nextKey&&Date.now()-cached.savedAt<60000){
+  if(cached&&cached.route+"|"+String(cached.profileId||"")===nextKey&&Date.now()-cached.savedAt<30000){
    cachePreviousPage(current,true);state.route=cached.route;state.profileId=cached.profileId;state.filter=cached.filter;
    $("mainContent").replaceChildren(cached.fragment);resumePageDownloads();
   }else{cachePreviousPage(current);state.route=route;state.profileId=nextProfileId;renderRoute()}
