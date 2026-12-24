@@ -26,21 +26,27 @@ Pastikan endpoint, database, dan kredensial Storage berasal dari lingkungan yang
 
 ## Database migrations
 
-File SQL pada branch ini memiliki urutan nama yang unik:
-1. `0001_job_marketplace.sql`
-2. `0002_order_messaging_notifications.sql`
-3. `0003_service_location.sql`
-4. `0004_private_cv_uploads.sql`
-5. `20261223_friend_requests.sql`
-6. `20261223_post_reports.sql`
-7. `20261223_release_readiness.sql`
-8. `20261223_social_network.sql`
-9. `20261223_trust_safety.sql`
-10. `20261223_user_verification.sql`
-11. `20261223_enhancement_suite.sql`
-12. `20261223_security_events.sql`
-13. `20261223_follow_notifications.sql`
-14. `20261223_security_alerts.sql`
+File SQL di folder ini adalah **riwayat perubahan skema**, bukan kode yang dijalankan Worker saat request. Daftar lengkap saat ini:
+
+- `0001_job_marketplace.sql`
+- `0002_order_messaging_notifications.sql`
+- `0003_service_location.sql`
+- `0004_private_cv_uploads.sql`
+- `0005_login_rate_limits.sql`
+- `0006_persistent_user_sessions.sql`
+- `0007_email_otp.sql` (skema OTP lama; tidak ada pemanggil OTP aktif di source saat ini)
+- `0007_home_feed_and_direct_chat.sql`
+- `0008_feed_post_media.sql`
+- `0008_feed_social_actions.sql`
+- `0009_feed_post_address.sql`
+- `0010_post_notification_reads.sql`
+- `0011_public_profiles_and_private_cv.sql`
+- `0012_social_discovery_and_rich_chat.sql`
+- `0013_private_public_profile_defaults.sql`
+- `0014_private_city_visibility.sql`
+- Semua migrasi bertanggal `20261223_*.sql` dan `20261224_*.sql`.
+
+**Catatan audit:** prefix `0007` dan `0008` masing-masing dipakai oleh dua file. Ini benturan penamaan historis, bukan dua salinan kode yang boleh dihapus. Jangan menghapus atau mengganti nama migrasi yang mungkin sudah diterapkan; gunakan file migrasi baru dengan nama unik untuk perubahan berikutnya. Tabel OTP lama masih memiliki beberapa baris pada database TEST, jadi jangan menghapus tabel atau datanya tanpa pemeriksaan dan persetujuan khusus.
 
 Deployment Worker tidak menjalankan file SQL secara otomatis. Perubahan skema TEST yang sudah diterapkan tidak boleh dijalankan ulang secara manual tanpa memeriksa skema dan tujuan branch terlebih dahulu. Jangan menerapkan migrasi branch TEST ke database produksi.
 
