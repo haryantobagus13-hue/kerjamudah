@@ -129,17 +129,36 @@
     location.replace("./login.html?next=" + encodeURIComponent(next));
   }
 
+  let logoutStarted = false;
   function logout() {
-    if (!confirm("Keluar dari akun KerjaMudah?\n\nKamu perlu Masuk kembali untuk menggunakan fitur akun.")) return;
+    if (logoutStarted) return;
+    if (!confirm("Keluar dari akun KerjaMudah?\\n\\nKamu perlu Masuk kembali untuk menggunakan fitur akun.")) return;
+    logoutStarted = true;
     const refreshToken = getRefreshToken(), token = getToken();
-    try { fetch(API_BASE + "/api/auth/logout", { method: "POST", headers: { "content-type": "application/json", ...(token ? { authorization: "Bearer " + token } : {}) }, body: JSON.stringify({ refresh_token: refreshToken }), keepalive: true }).catch(() => {}); } catch {}
+    // Clear local credentials immediately so the app cannot silently restore this account.
     clearSession();
-    try { localStorage.removeItem("km_after_login"); } catch {}
-    location.href = "./login.html?loggedOut=1";
+    try {
+      localStorage.removeItem("km_after_login");
+      localStorage.removeItem("km_login_notice");
+      sessionStorage.removeItem("km_login_redirecting");
+    } catch {}
+    try {
+      fetch(API_BASE + "/api/auth/logout", {
+        method: "POST",
+        headers: { "content-type": "application/json", ...(token ? { authorization: "Bearer " + token } : {}) },
+        body: JSON.stringify({ refresh_token: refreshToken }),
+        keepalive: true
+      }).catch(() => {});
+    } catch {}
+    location.replace("./login.html?loggedOut=1");
   }
 
-  document.querySelectorAll("[data-session-logout]").forEach(button => {
-    button.addEventListener("click", logout);
+  // Delegated handling also covers logout controls added by page navigation/rendering.
+  document.addEventListener("click", event => {
+    const button = event.target.closest("[data-session-logout]");
+    if (!button) return;
+    event.preventDefault();
+    logout();
   });
 
   renderActions();
