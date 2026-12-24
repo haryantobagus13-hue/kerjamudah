@@ -7,7 +7,7 @@ Dokumen ini adalah **satu-satunya catatan progres berjalan**. Setiap selesai sat
 - Head kode aplikasi terakhir yang dicatat: `650d2e84c55925255f9fdea2b03ea57b9aa91124` (commit catatan progres menyusul).
 - Terakhir diperbarui: 24 Desember 2026
 - Fokus aktif: verifikasi integrasi Chat realtime di shell utama, lalu integrasi Feed/media.
-- Status rilis: belum dinyatakan siap; API checks untuk integrasi realtime lulus, sedangkan build APK Debug dan Signed Release masih berjalan saat pemeriksaan terakhir. Deployment belum diverifikasi.
+- Status rilis: pemeriksaan API dan JavaScript lulus; APK Debug dan Signed Release berhasil dibangun, diuji launch di emulator, dan artefak Signed Release berhasil diunggah (workflow #106). Deployment Worker/Pages serta uji dua akun realtime pada runtime masih belum diverifikasi.
 
 ## 1. Posisi pekerjaan sekarang
 
