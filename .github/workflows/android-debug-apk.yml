@@ -48,7 +48,7 @@ jobs:
       - name: Bundle native Firebase Authentication bridge for the static frontend
         run: |
           rm -rf frontend/vendor/native-auth
-          npx esbuild frontend/native-auth-entry.js --bundle --format=esm --splitting --outdir=frontend/vendor/native-auth --entry-names=native-auth --chunk-names=chunks/[name]-[hash] --platform=browser --target=es2020 --external:firebase --external:firebase/*
+          npx esbuild frontend/native-auth-entry.js --bundle --format=esm --splitting --outdir=frontend/vendor/native-auth --entry-names=native-auth --chunk-names=chunks/[name]-[hash] --platform=browser --target=es2020 --external:firebase/app --external:firebase/auth
 
       - name: Add Android platform
         run: npx cap add android
