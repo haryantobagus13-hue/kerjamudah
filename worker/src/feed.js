@@ -146,18 +146,19 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     if(normalizedMedia.some(item=>!item.media_key.startsWith("feed-media/"+user.sub+"/")||item.media_key.includes("..")||item.media_type!=="image"))return fail("Setiap lampiran galeri harus berupa foto milik akunmu.");
     if(normalizedMedia.length&&(mediaKey||mediaType))return fail("Pilih satu video atau maksimal 10 foto, jangan dicampur.");
     const firstMediaKey=normalizedMedia[0]?.media_key||mediaKey,firstMediaType=normalizedMedia[0]?.media_type||mediaType;
-    const rows = await sql`WITH new_post AS (
+    const rows = await sql`
       INSERT INTO feed_posts(owner_id,post_type,category,city,address,body,wage_amount_idr,wage_negotiable,skill_name,media_url,media_type)
       VALUES(${user.sub},${postType},${["skill","info"].includes(postType)?null:category},${["skill","info"].includes(postType)?null:city},${["skill","info"].includes(postType)?null:address},${body},
       ${["skill","info"].includes(postType)||negotiable?null:wage},${["skill","info"].includes(postType)?false:negotiable},${postType==="skill"?skill:null},${firstMediaKey||null},${firstMediaKey?firstMediaType:null})
       RETURNING id,post_type,category,city,address,body,wage_amount_idr,wage_negotiable,skill_name,media_url,media_type,created_at
-    ), inserted_media AS (
-      INSERT INTO feed_post_media(post_id,media_key,media_type,sort_order)
-      SELECT p.id,m.media_key,m.media_type,m.sort_order FROM new_post p
-      CROSS JOIN jsonb_to_recordset(${JSON.stringify(normalizedMedia)}::jsonb) AS m(media_key text,media_type text,sort_order integer)
-      RETURNING post_id
-    )
-    SELECT * FROM new_post`;
+    `;
+    if(normalizedMedia.length){
+      await sql`
+        INSERT INTO feed_post_media(post_id,media_key,media_type,sort_order)
+        SELECT ${rows[0].id},m.media_key,m.media_type,m.sort_order
+        FROM jsonb_to_recordset(${JSON.stringify(normalizedMedia)}::jsonb) AS m(media_key text,media_type text,sort_order integer)
+      `;
+    }
     return json({ok:true,data:{...rows[0],media_items:normalizedMedia.map(({media_key,media_type,sort_order})=>({media_url:media_key,media_type,sort_order}))}},201);
   }
   const ownPostMatch=path.match(/^\/api\/feed\/posts\/([0-9a-f-]{36})$/i);
