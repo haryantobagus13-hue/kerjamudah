@@ -519,3 +519,15 @@ body.social-page:has(.messenger-layout){background:#f5f3f9!important}
 .public-profile-cover{position:relative;width:100%;height:clamp(150px,24vw,230px);margin:0 0 16px;border-radius:16px;overflow:hidden;background:linear-gradient(125deg,#4e2ba5,#7855ce 55%,#c2b2ec)}
 .public-profile-cover img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
 .public-profile-cover span{position:absolute;left:20px;bottom:18px;color:#ffffffd9;font-weight:800;letter-spacing:.8px;text-shadow:0 2px 9px #28154b80}
+
+
+/* Shared purple-lilac treatment for search history and help copy across pages. */
+#searchHistory{display:flex;flex-wrap:wrap;gap:9px;margin-top:10px}
+.explore-history-profile{display:inline-flex;align-items:center;gap:9px;max-width:100%;padding:8px 12px;border:1px solid #e2d7f5;border-radius:16px;background:linear-gradient(135deg,#f3edff 0%,#fff 85%);color:#5e3bab;text-decoration:none;box-shadow:0 4px 13px rgba(88,57,158,.08);transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+.explore-history-profile:hover{transform:translateY(-1px);border-color:#cbb8ed;box-shadow:0 7px 17px rgba(88,57,158,.13)}
+.explore-history-profile .user-avatar{width:30px;height:30px;flex:none;border-radius:50%;object-fit:cover;background:#e9e0fa;color:#6944bb}
+.explore-history-profile span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:800}
+:where(.field-hint,.helper-text,.help-text,.hint-text,.form-hint,.form-help,.input-hint,.search-hint){color:#78659f!important;line-height:1.55}
+:where(.muted,.optional,.form-note,.profile-hint){color:#76688e}
+:where(button.select-all,button.select-all-button,.select-all,[data-select-all],button[id*="selectAll"],button[name*="selectAll"]){border:1px solid #d9cbf0;border-radius:18px;background:linear-gradient(135deg,#eee7ff,#faf7ff);color:#6240b6;font-weight:800;padding:8px 14px}
+:where(button.select-all,button.select-all-button,.select-all,[data-select-all],button[id*="selectAll"],button[name*="selectAll"]):hover{background:linear-gradient(135deg,#e4d9fb,#f5efff);box-shadow:0 5px 14px rgba(104,65,200,.13)}
