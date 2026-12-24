@@ -4,10 +4,11 @@ Dokumen ini adalah satu-satunya catatan progres berjalan. Setelah pekerjaan berm
 
 - Repository: https://github.com/haryantobagus13-hue/kerjamudah
 - Branch: `main`
-- Commit kode aplikasi terakhir: `e423e8454f881c2ea2e5c22117b629cd278bf972`
-- Head MAIN sebelum pembaruan catatan ini: `e423e8454f881c2ea2e5c22117b629cd278bf972`.
+- Commit kode aplikasi terakhir: `e423e8454f881c2ea2e5c22117b629cd278bf972` (cleanup multipart).
+- Commit pembersihan duplikasi CSS terbaru: `637e90ab19f9d7f2c68bcef6d1fd9599e1365687`.
+- Head MAIN sebelum pembaruan catatan ini: `637e90ab19f9d7f2c68bcef6d1fd9599e1365687`.
 - Tanggal: 24 Desember 2026.
-- Fokus aktif: uji runtime composer foto/video, lanjutkan port aksi Feed, uji Chat realtime dua akun, dan validasi PWA offline.
+- Fokus aktif: tunggu workflow APK/API untuk commit pembersihan CSS, lalu lanjutkan uji runtime composer foto/video, port aksi Feed, Chat dua akun, dan PWA offline.
 
 ## 1. Status terkini
 
@@ -24,11 +25,18 @@ Dokumen ini adalah satu-satunya catatan progres berjalan. Setelah pekerjaan berm
 - **APK Debug untuk `b64ec8a` berhasil dibangun, dipasang, dan diluncurkan di emulator.** Artifact `kerjamudah-android-debug` tersedia, ukuran 6,515,233 byte. Workflow run: https://github.com/haryantobagus13-hue/kerjamudah/actions/runs/51619048782
 - **Signed Release APK untuk `b64ec8a` berhasil dibangun, tanda tangan/package/izin diverifikasi, dipasang, dan diluncurkan di emulator.** Artifact `kerjamudah-android-release` tersedia, ukuran 5,116,189 byte. Workflow run: https://github.com/haryantobagus13-hue/kerjamudah/actions/runs/51619048917
 - Composer kini mencegah perubahan lampiran/penutupan modal saat proses terbit berlangsung. Jika unggahan thumbnail gagal, sesi multipart thumbnail dicoba di-abort; jika pengguna menutup composer atau menghapus file setelah kegagalan, sesi multipart yang tertinggal untuk file tersebut juga dicoba dibatalkan. Mekanisme resume tetap aktif selama composer dipertahankan untuk percobaan ulang.
-- Perbaikan cleanup sesi multipart dibuat pada commit `e423e8454f881c2ea2e5c22117b629cd278bf972`. Signed Release build untuk commit ini sedang berjalan (workflow run `51621016869`); belum ada hasil build baru untuk perubahan cleanup.
+- Perbaikan cleanup sesi multipart dibuat pada commit `e423e8454f881c2ea2e5c22117b629cd278bf972`. Signed Release build run `51621016869` selesai sukses: APK Release ditandatangani, identitas package/izin diverifikasi, dipasang dan diluncurkan di emulator, artifact diunggah.
+- Audit duplikasi MAIN pada 24 Desember 2026: pohon repo berisi 126 file dan tidak ditemukan file dengan blob identik. Pemeriksaan deklarasi fungsi tidak menemukan nama fungsi ganda di file utama shell, modul Chat/Feed yang diperiksa, maupun Worker `index.js`, `feed.js`, `social.js`, `advanced.js`, `auth.js`, `firebase-auth.js`, `chat-inbox.js`, dan `fcm.js`.
+- Audit CSS menemukan empat blok aturan yang benar-benar identik dan aman dihapus: salinan kedua `.nav-link{position:relative}` dan `.post-video-play-overlay[hidden]{display:none}` di `app-v2.css`, `.topbar>div{gap:5px!important}` di `styles.css`, serta `.filter-controls button{grid-column:1/-1}` di `social-redesign.css`. Keempat salinan kedua dihapus pada commit `8e4b1a8`, `747feaef`, dan `637e90a`.
+- Banyak selector CSS lain memang muncul berulang dengan isi berbeda pada breakpoint/override gaya. Dipertahankan karena bukan duplikasi identik dan penghapusan dapat mengubah tampilan/responsif.
+- Pemeriksaan jalur aktif: `index.html` memuat satu shell `app-v2.js` yang menangani feed, chat, dan composer utama. `chat.html` adalah halaman terpisah dan memuat `chat.js`; keduanya tidak dimuat bersamaan pada satu halaman. `feed.js` memiliki composer/upload dan fitur Feed legacy yang terpisah, tetapi tidak direferensikan oleh HTML aktif; ia masih tercantum di Service Worker dan pemeriksaan sintaks. Tidak dihapus karena beberapa fitur legacy belum terbukti seluruhnya dipindahkan.
+- Pengiriman pesan pada shell utama tetap dilakukan satu kali melalui API; WebSocket hanya memberi sinyal/sinkronisasi. Polling adalah fallback, bukan jalur pengiriman kedua. Upload composer utama menggunakan satu implementasi `uploadComposerMedia`/multipart; implementasi `uploadPostMedia` pada `feed.js` berada di modul legacy yang tidak dimuat halaman utama.
+- Workflow API checks, Debug APK, dan Signed Release APK untuk commit `637e90ab19f9d7f2c68bcef6d1fd9599e1365687` sedang berjalan (runs `51622124684`, `51622124729`, `51622124853`); hasilnya belum dinyatakan lulus.
+- Tidak ada perubahan database/migrasi, data akun, deployment Worker/Pages, atau perubahan produksi dalam audit ini.
 - Tidak ada perubahan database/migrasi, data akun, deployment Worker/Pages, atau perubahan produksi dalam siklus ini.
 
 ### Belum selesai
-1. Tunggu Signed Release build untuk commit `e423e84` selesai; periksa hasil build, verifikasi APK, instalasi/emulator, dan artifact. Setelah itu jalankan pemeriksaan sintaks/API yang sesuai untuk commit tersebut.
+1. Tunggu workflow API checks, Debug APK, dan Signed Release APK untuk commit `637e90a` selesai; periksa hasil, verifikasi APK, instalasi/emulator, dan artifact.
 2. Uji composer media sungguhan di browser dan APK: foto tunggal, banyak foto, video, batas ukuran/durasi, pembatalan, jaringan terputus/resume, thumbnail gagal, publikasi gagal, dan pastikan cleanup media yatim berjalan.
 3. Audit kontrak upload multipart end-to-end: bentuk respons `list-parts`, penandatanganan part, complete/abort, jenis MIME yang diterima Worker, serta struktur `media_items`.
 4. Port dan uji sisa aksi Feed ke shell utama: komentar (7 terbaru + lihat semua/sembunyikan), follow pemilik, simpan/laporkan posting, analitik pemilik, filter/paginasi, dan draft. Pastikan seluruh tombol memiliki handler.
@@ -36,7 +44,7 @@ Dokumen ini adalah satu-satunya catatan progres berjalan. Setelah pekerjaan berm
 6. Validasi Service Worker v42 di browser/PWA: instalasi, precache aset shell, pembaruan cache, dan mode offline.
 7. Uji seluruh Feed dan Chat pada web/APK. Hapus kode lama seperti `feed.js` hanya setelah seluruh fitur pengganti terbukti lengkap, semua referensi diperiksa, dan runtime test lulus.
 8. Setelah uji selesai, lakukan audit keamanan/otorisasi route Chat, akses lampiran, batas file, lokasi, presence, broadcast, retry, dan idempotensi.
-8. Periksa apakah ada kebutuhan migrasi Durable Object tambahan sebelum deployment; jangan melakukan deployment hanya berdasarkan keberadaan binding.
+9. Periksa apakah ada kebutuhan migrasi Durable Object tambahan sebelum deployment; jangan melakukan deployment hanya berdasarkan keberadaan binding.
 
 ## 2. Keputusan produk dan arsitektur yang wajib dipertahankan
 
