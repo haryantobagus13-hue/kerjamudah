@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - feat/social-purple-redesign
+      - main
     paths:
       - "frontend/**"
       - "scripts/android/**"
@@ -24,10 +24,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Checkout development branch
+      - name: Checkout current main branch
         uses: actions/checkout@v4
         with:
-          ref: feat/social-purple-redesign
+          ref: main
 
       - name: Set up Java
         uses: actions/setup-java@v4
