@@ -79,8 +79,8 @@ async function createMediaThumbnail(file){
    const metadata=waitFor("loadedmetadata");video.src=url;video.load();await metadata;
    if(!Number.isFinite(video.duration)||video.duration<=0)throw new Error("Invalid video duration");
    if(video.readyState<2)await waitFor("loadeddata");
-   const target=Math.min(0.12,Math.max(0.01,video.duration*0.01));
-   const seeked=waitFor("seeked");video.currentTime=target;await seeked;
+   // Capture the first decoded frame at the start of the video.
+   if(video.currentTime!==0)video.currentTime=0;
    if(video.readyState<2)await waitFor("loadeddata");
    if(typeof video.requestVideoFrameCallback==="function"){
     await new Promise(resolve=>{let settled=false;const finish=()=>{if(!settled){settled=true;clearTimeout(timer);resolve();}};const timer=setTimeout(finish,1500);video.requestVideoFrameCallback(finish);});
