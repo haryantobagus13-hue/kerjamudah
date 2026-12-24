@@ -1,0 +1,44 @@
+name: KerjaMudah production API deployment
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "worker/**"
+      - ".github/workflows/deploy-kerjamudah-production.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: kerjamudah-production-api
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: worker
+    steps:
+      - name: Checkout MAIN
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Worker dependencies
+        run: npm install
+      - name: Validate API and frontend JavaScript
+        run: npm run check
+      - name: Validate production Wrangler configuration
+        run: npx wrangler deploy --dry-run --config wrangler.production.toml
+      - name: Deploy KerjaMudah production API
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "90b97e282478c2a4bd10b9824a185175"
+        run: npx wrangler deploy --config wrangler.production.toml
