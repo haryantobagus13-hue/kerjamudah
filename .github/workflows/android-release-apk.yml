@@ -152,19 +152,19 @@ jobs:
           if not root.is_dir():
               raise SystemExit("Capacitor Android public assets directory was not found")
           targets = (
-              r"quge5\\.com/88/tag\\.min\\.js",
-              r"bicea\\.org/14/931ce05367ffb7b96c7b8ef76b8a6f2c",
-              r"afders\\.org/1/f7d9435d7e259a807ef3dc145485981a",
+              r"quge5\.com/88/tag\.min\.js",
+              r"bicea\.org/14/931ce05367ffb7b96c7b8ef76b8a6f2c",
+              r"afders\.org/1/f7d9435d7e259a807ef3dc145485981a",
           )
           bad = []
           for page in root.rglob("*.html"):
               html = page.read_text()
-              for tag in re.findall(r"<script\\b[^>]*>", html, flags=re.IGNORECASE):
-                  if re.search(r"\\bsrc=[\\\"']\\s*[^\\\"']*(?:" + "|".join(targets) + r")[^\\\"']*[\\\"']", tag, flags=re.IGNORECASE):
+              for tag in re.findall(r"<script\b[^>]*>", html, flags=re.IGNORECASE):
+                  if re.search(r"\bsrc=[\"']\s*[^\"']*(?:" + "|".join(targets) + r")[^\"']*[\"']", tag, flags=re.IGNORECASE):
                       bad.append(str(page.relative_to(root)))
                       break
           worker = root / "sw.js"
-          if worker.exists() and re.search(r"importScripts\\(\\s*[\\\"']https://5gvci\\.com/act/files/service-worker\\.min\\.js\\?r=sw", worker.read_text(), flags=re.IGNORECASE):
+          if worker.exists() and re.search(r"importScripts\(\s*[\"']https://5gvci\.com/act/files/service-worker\.min\.js\?r=sw", worker.read_text(), flags=re.IGNORECASE):
               bad.append("sw.js (Monetag publisher service worker)")
           if bad:
               raise SystemExit("Intrusive ad integrations remain in Android assets: " + ", ".join(bad))
