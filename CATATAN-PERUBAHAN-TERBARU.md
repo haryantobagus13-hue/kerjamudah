@@ -6,7 +6,7 @@ Dokumen ini adalah satu-satunya catatan progres berjalan. Setelah pekerjaan berm
 - Branch: `main`
 - Commit kode aplikasi terakhir: `e423e8454f881c2ea2e5c22117b629cd278bf972` (cleanup multipart).
 - Commit pembersihan duplikasi CSS terbaru: `637e90ab19f9d7f2c68bcef6d1fd9599e1365687`.
-- Head MAIN sebelum pembaruan catatan ini: `637e90ab19f9d7f2c68bcef6d1fd9599e1365687`.
+- Head MAIN saat pembaruan catatan ini: `637e90ab19f9d7f2c68bcef6d1fd9599e1365687`.
 - Tanggal: 24 Desember 2026.
 - Fokus aktif: tunggu workflow APK/API untuk commit pembersihan CSS, lalu lanjutkan uji runtime composer foto/video, port aksi Feed, Chat dua akun, dan PWA offline.
 
