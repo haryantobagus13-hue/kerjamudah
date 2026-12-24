@@ -107,7 +107,7 @@ function saveSession(data){
  try{sessionStorage.removeItem("km_register_draft")}catch{}
  const requested=new URLSearchParams(location.search).get("next")||localStorage.getItem("km_after_login")||"./index.html";
  const destination=window.KM_SESSION?.safeNext(requested)||"./index.html";localStorage.removeItem("km_after_login");
- if(statusEl)statusEl.textContent="Berhasil. Membuka KerjaMudah...";location.replace(destination);
+ if(kind==="login"&&(destination==="./index.html"||destination==="/index.html"||destination.endsWith("/index.html"))){try{sessionStorage.setItem("km_show_login_welcome","1")}catch{}}if(statusEl)statusEl.textContent="Berhasil. Membuka KerjaMudah...";location.replace(destination);
 }
 document.querySelectorAll("[data-toggle]").forEach(button=>button.addEventListener("click",()=>{
  const input=document.getElementById(button.dataset.toggle);if(!input)return;input.type=input.type==="password"?"text":"password";button.textContent=input.type==="text"?"Sembunyi":"Lihat";
