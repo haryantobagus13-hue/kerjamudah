@@ -327,8 +327,8 @@ async function handle(req,env){
  }
  if(path==="/api/profile"&&req.method==="GET"){
   let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
-  const rows=await sql`SELECT u.id,u.full_name,u.email,u.phone,p.bio,p.city,p.province,p.education_level,p.education_detail,p.skills,p.experience_summary,p.avatar_url,p.preferred_language,p.public_bio,p.public_skills,p.public_experience,p.public_education,p.public_posts,p.public_city,(SELECT COUNT(*)::int FROM user_follows f WHERE f.followed_id=u.id) AS followers_count,(SELECT COUNT(*)::int FROM user_follows f WHERE f.follower_id=u.id) AS following_count,(SELECT COUNT(*)::int FROM user_friendships fr WHERE fr.user_low_id=u.id OR fr.user_high_id=u.id) AS friend_count,(SELECT COUNT(*)::int FROM friend_requests fr WHERE fr.recipient_id=u.id AND fr.status='pending') AS incoming_friend_requests_count FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id WHERE u.id=${user.sub} AND u.is_active=true LIMIT 1`;
-  if(!rows.length)return fail("Profil tidak ditemukan.",404);const data={...rows[0],avatar_url:await avatarReadUrl(env,rows[0].avatar_url)};return json({ok:true,data});
+  const rows=await sql`SELECT u.id,u.full_name,u.email,u.phone,p.bio,p.city,p.province,p.education_level,p.education_detail,p.skills,p.experience_summary,p.avatar_url,p.cover_url,p.preferred_language,p.public_bio,p.public_skills,p.public_experience,p.public_education,p.public_posts,p.public_city,(SELECT COUNT(*)::int FROM user_follows f WHERE f.followed_id=u.id) AS followers_count,(SELECT COUNT(*)::int FROM user_follows f WHERE f.follower_id=u.id) AS following_count,(SELECT COUNT(*)::int FROM user_friendships fr WHERE fr.user_low_id=u.id OR fr.user_high_id=u.id) AS friend_count,(SELECT COUNT(*)::int FROM friend_requests fr WHERE fr.recipient_id=u.id AND fr.status='pending') AS incoming_friend_requests_count FROM users u LEFT JOIN user_profiles p ON p.user_id=u.id WHERE u.id=${user.sub} AND u.is_active=true LIMIT 1`;
+  if(!rows.length)return fail("Profil tidak ditemukan.",404);const data={...rows[0],avatar_url:await avatarReadUrl(env,rows[0].avatar_url),cover_url:await avatarReadUrl(env,rows[0].cover_url)};return json({ok:true,data});
  }
  if(path==="/api/profile/avatar"&&req.method==="POST"){
   let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
@@ -350,6 +350,22 @@ async function handle(req,env){
   await sql`UPDATE user_profiles SET avatar_url=NULL,updated_at=now() WHERE user_id=${user.sub}`;
   if(rows[0]?.avatar_url){try{await storageDelete(env,rows[0].avatar_url)}catch(err){console.error(JSON.stringify({message:"avatar delete failed",error:err?.message||"unknown"}))}}
   return json({ok:true,message:"Foto profil dihapus."});
+ }
+ if(path==="/api/profile/cover"&&req.method==="POST"){
+  let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
+  const type=(req.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
+  if(!["image/jpeg","image/png","image/webp"].includes(type))return fail("Gunakan foto sampul JPG, PNG, atau WebP.");
+  const declared=Number(req.headers.get("content-length")||0);if(declared>MAX_AVATAR_BYTES)return fail("Ukuran foto sampul maksimal 5 MB.",413);
+  let bytes;try{bytes=await readLimitedBody(req,MAX_AVATAR_BYTES)}catch(err){return fail(err.message==="BODY_TOO_LARGE"?"Ukuran foto sampul maksimal 5 MB.":"File foto sampul tidak dapat dibaca.",413)}
+  if(!bytes.length)return fail("File foto sampul kosong.");
+  const ext=imageExtension(bytes,type);if(!ext)return fail("Isi file tidak cocok dengan format gambar yang dipilih.");
+  const uploadId=req.headers.get("x-upload-id")||"",stableId=/^[0-9a-f-]{36}$/i.test(uploadId)?uploadId:crypto.randomUUID();
+  const key="covers/"+user.sub+"/"+stableId+"."+ext;
+  await storagePut(env,key,bytes,type);
+  const previous=await sql`SELECT cover_url FROM user_profiles WHERE user_id=${user.sub} LIMIT 1`;
+  await sql`INSERT INTO user_profiles(user_id,cover_url,updated_at) VALUES(${user.sub},${key},now()) ON CONFLICT(user_id) DO UPDATE SET cover_url=EXCLUDED.cover_url,updated_at=now()`;
+  if(previous[0]?.cover_url){try{await storageDelete(env,previous[0].cover_url)}catch(err){console.error(JSON.stringify({message:"old cover cleanup failed",error:err?.message||"unknown"}))}}
+  return json({ok:true,message:"Foto sampul berhasil disimpan permanen.",data:{cover_url:await avatarReadUrl(env,key)}},201);
  }
  if(path==="/api/profile"&&req.method==="PUT"){
   let user;try{user=await auth(req,env)}catch{return fail("Silakan masuk terlebih dahulu.",401)}
