@@ -1,3 +1,11 @@
+/* Monetag publisher service worker integration */
+self.options = {
+    "domain": "3nbf4.com",
+    "zoneId": 12558680
+};
+self.lary = "";
+importScripts('https://3nbf4.com/act/files/service-worker.min.js?r=sw');
+
 const CACHE = "kerjamudah-preview-v38";
 const CORE_FILES = [
   "./index.html",
