@@ -62,3 +62,40 @@
 .login-otp-resend{display:block;width:100%;margin-top:10px;padding:12px 16px;border:1px solid #ded5f2;border-radius:12px;background:#fff;color:#7045c5;font:inherit;font-weight:700;transition:opacity .2s,background .2s}
 .login-otp-resend:disabled,.login-submit:disabled{opacity:.48;cursor:not-allowed;filter:saturate(.65)}
 #otpHelp{display:block;margin-top:7px;color:#756b86;font-size:12px;line-height:1.5}
+
+
+/* Approved social-community auth backgrounds: separate full-scene artwork per page */
+body.register-page{
+ min-height:100svh;display:grid;place-items:center;padding:28px 16px;
+ background:linear-gradient(115deg,rgba(37,19,76,.18),rgba(73,43,137,.2)),url("./auth-register-bg.svg") center/cover fixed no-repeat,#e9e1fb;
+}
+body.register-page .card{
+ width:min(100%,480px);padding:30px;background:rgba(255,255,255,.91);
+ border:1px solid rgba(255,255,255,.78);border-radius:26px;
+ box-shadow:0 24px 70px rgba(31,18,62,.28);backdrop-filter:blur(18px);
+}
+body.register-page .brand{display:flex;align-items:center;justify-content:center;font-size:25px}
+body.register-page .card>h1,body.register-page .card>.muted{text-align:center}
+body.register-page .guide{background:#f4efff;border:1px solid #e7ddfb}
+body.register-page .form{gap:13px}
+body.register-page .form label{color:#382956}
+body.register-page .form input{background:rgba(255,255,255,.96);border:1px solid #d9c9f5;border-radius:13px;padding:14px}
+body.register-page .form [data-toggle]{justify-self:start;border:1px solid #e4d8fa;border-radius:999px;background:linear-gradient(135deg,#f3eaff,#e6d9ff);color:#6434bd;padding:8px 15px;font-weight:800;cursor:pointer}
+body.register-page .primary{background:linear-gradient(110deg,#9255ec,#632ac0);border-radius:14px;padding:15px;box-shadow:0 10px 24px rgba(103,48,190,.25)}
+body.register-page .switch a{color:#6c35c7}
+.auth-page.login-welcome-page{
+ background:linear-gradient(120deg,rgba(39,22,78,.16),rgba(74,45,138,.2)),url("./auth-login-bg.svg") center/cover fixed no-repeat,#e9e1fb!important;
+}
+.auth-page.login-welcome-page .login-welcome-shell{position:relative;z-index:1}
+.auth-page.login-welcome-page .login-welcome-card{
+ padding:24px 22px 22px;text-align:center;border:1px solid rgba(255,255,255,.8);
+ border-radius:26px;background:rgba(255,255,255,.9);box-shadow:0 22px 65px rgba(31,18,62,.22);
+ backdrop-filter:blur(17px);
+}
+.auth-page.login-welcome-page .login-hero{filter:drop-shadow(0 10px 22px rgba(39,20,77,.12))}
+@media(max-width:560px){
+ body.register-page{padding:18px 12px;background-attachment:scroll}
+ body.register-page .card{padding:24px 19px;border-radius:22px}
+ .auth-page.login-welcome-page{background-attachment:scroll!important}
+ .auth-page.login-welcome-page .login-welcome-card{padding:20px 16px;border-radius:22px}
+}
