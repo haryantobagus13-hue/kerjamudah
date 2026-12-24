@@ -172,8 +172,8 @@ async function makeComposerThumbnail(file){
   if(!width||!height)return null;const scale=Math.min(1,640/Math.max(width,height)),canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(width*scale));canvas.height=Math.max(1,Math.round(height*scale));const ctx=canvas.getContext("2d",{alpha:false});if(!ctx)return null;ctx.drawImage(source,0,0,canvas.width,canvas.height);const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",0.82));return blob&&blob.size>0&&blob.size<=2*1024*1024?new File([blob],"thumbnail.jpg",{type:"image/jpeg"}):null;
  }catch{return null;}finally{cleanup();}
 }
-async function uploadComposerMedia(file,status){
- const uploaded=await uploadComposerMultipart(file,"",percent=>{if(status)status.textContent="Mengunggah "+file.name+" · "+percent+"%";});
+async function uploadComposerMedia(file,status,uploadedKeys){
+ const uploaded=await uploadComposerMultipart(file,"",percent=>{if(status)status.textContent="Mengunggah "+file.name+" · "+percent+"%";});uploadedKeys.push(uploaded.media_key);
  const thumbnail=await makeComposerThumbnail(file);
  if(thumbnail)await uploadComposerMultipart(thumbnail,uploaded.media_key,percent=>{if(status)status.textContent="Menyimpan thumbnail · "+percent+"%";});
  return {media_key:uploaded.media_key,media_type:uploaded.media_type};
@@ -197,7 +197,7 @@ function openComposer(type="info"){
   try{
    if(selectedComposerFiles.length){
     const media=[];
-    for(let i=0;i<selectedComposerFiles.length;i++){status.textContent="Mengunggah lampiran "+(i+1)+" dari "+selectedComposerFiles.length+"…";const item=await uploadComposerMedia(selectedComposerFiles[i],status);media.push(item);uploaded.push(item.media_key);}
+    for(let i=0;i<selectedComposerFiles.length;i++){status.textContent="Mengunggah lampiran "+(i+1)+" dari "+selectedComposerFiles.length+"…";const item=await uploadComposerMedia(selectedComposerFiles[i],status,uploaded);media.push(item);}
     if(media[0].media_type==="video"){b.media_key=media[0].media_key;b.media_type="video";}
     else b.media_items=media;
    }
