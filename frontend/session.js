@@ -84,6 +84,15 @@
             }
             if (getRefreshToken() !== latestRefresh) return refreshSession(true);
           }
+          // A second tab may have won the one-time refresh-token rotation but not
+          // written the replacement token yet. Never log out on the first 401.
+          await new Promise(resolve => setTimeout(resolve, 1200));
+          const afterWaitRefresh = getRefreshToken();
+          const afterWaitToken = getToken();
+          if (afterWaitRefresh !== refreshToken || afterWaitToken !== current) {
+            if (afterWaitRefresh && afterWaitRefresh !== refreshToken) return refreshSession(true);
+            return Boolean(afterWaitToken);
+          }
           if (getRefreshToken() === refreshToken) clearSession();
           return Boolean(getToken());
         }
