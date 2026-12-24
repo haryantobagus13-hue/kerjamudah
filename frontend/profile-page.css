@@ -43,3 +43,13 @@
 .profile-logout-button{border:1px solid #e5dcef;background:#fff;color:#6542b9;border-radius:10px;padding:9px 13px;font:700 12px/1.2 inherit;cursor:pointer}
 .profile-logout-button:active{transform:scale(.98)}
 @media(max-width:420px){.profile-logout-button{padding:8px 10px;font-size:11px}}
+
+.my-cover{height:clamp(180px,28vw,260px)!important;min-height:180px;position:relative;overflow:hidden;background:linear-gradient(120deg,#4e2ba5,#7855ce 55%,#c2b2ec)}
+.my-cover-image{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;display:block}
+.my-cover-edit{position:absolute;z-index:3;right:14px;bottom:13px;padding:9px 13px;border:1px solid #ffffff80;border-radius:18px;background:#24133c9c;color:#fff;font-size:11px;font-weight:800;backdrop-filter:blur(10px);cursor:pointer}
+.my-avatar-wrap{width:116px;height:116px;position:relative;flex:none;margin-top:-52px;z-index:3}
+.my-avatar-wrap .my-avatar{margin:0;width:116px;height:116px}
+.my-avatar-edit{position:absolute;right:0;bottom:2px;width:32px;height:32px;border:2px solid #fff;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#9577e6,#6039bb);color:#fff;font-size:17px;font-weight:900;cursor:pointer;box-shadow:0 4px 12px #28154b35}
+.my-identity{flex-wrap:wrap;align-items:flex-end;min-height:110px}
+.my-profile-photo-status{margin:0 24px 10px;color:#715b9a;font-size:11px;line-height:1.5;min-height:0}
+@media(max-width:620px){.my-cover{height:165px!important}.my-identity{padding:0 14px 14px;gap:10px}.my-avatar-wrap,.my-avatar-wrap .my-avatar{width:86px;height:86px}.my-avatar-wrap{margin-top:-38px}.my-identity-copy{flex:1;min-width:0}.my-identity-copy h1{font-size:20px}.edit-profile-button{margin:6px 0 0 auto}.my-profile-photo-status{margin:0 14px 10px}}
