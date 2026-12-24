@@ -130,7 +130,7 @@
     try { fetch(API_BASE + "/api/auth/logout", { method: "POST", headers: { "content-type": "application/json", ...(token ? { authorization: "Bearer " + token } : {}) }, body: JSON.stringify({ refresh_token: refreshToken }), keepalive: true }).catch(() => {}); } catch {}
     clearSession();
     try { localStorage.removeItem("km_after_login"); } catch {}
-    location.href = "./index.html?loggedOut=1";
+    location.href = "./login.html?loggedOut=1";
   }
 
   document.querySelectorAll("[data-session-logout]").forEach(button => {
@@ -141,7 +141,15 @@
   if (new URLSearchParams(location.search).get("loggedOut") === "1") {
     window.setTimeout(() => alert("Kamu sudah keluar dari akun KerjaMudah. Pilih Masuk untuk menggunakan akun lama atau Daftar untuk membuat akun baru."), 150);
   }
-  refreshSession().then(validateSession).then(renderActions);
+  const currentPage = location.pathname.replace(/\/+$/, "").split("/").pop().toLowerCase();
+  const publicPages = new Set(["login.html", "register.html", "terms.html", "privacy.html"]);
+  const sessionReady = refreshSession().then(validateSession).then(valid => {
+    renderActions();
+    if (!valid && !publicPages.has(currentPage)) {
+      requireLogin("Masuk untuk melihat konten KerjaMudah.");
+    }
+    return valid;
+  });
   window.addEventListener("km:session-updated", renderActions);
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) refreshSession();
@@ -172,6 +180,7 @@
   document.addEventListener("backbutton", handleBackButton, false);
 
   window.KM_SESSION = {
+    ready: sessionReady,
     getToken,
     getUser,
     getRefreshToken,
