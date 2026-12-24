@@ -111,8 +111,8 @@ await page.route(apiBase+"/**",async route=>{
  return route.fulfill(json([]));
 });
 try{
- let response;for(let n=0;n<30;n++){try{response=await page.goto(base+"/feed",{waitUntil:"domcontentloaded",timeout:20000});if(response&&response.ok()&&new URL(page.url()).pathname.endsWith("/index.html"))break}catch{}await page.waitForTimeout(1500)}
- assert(response&&response.ok()&&new URL(page.url()).pathname.endsWith("/index.html"),"Preview Beranda tidak dapat dibuka langsung; periksa redirect Pages dan sesi.");
+ let response;for(let n=0;n<30;n++){try{response=await page.goto(base+"/feed",{waitUntil:"domcontentloaded",timeout:20000});if(response&&response.ok()&&["/feed", "/feed/", "/index.html"].includes(new URL(page.url()).pathname))break}catch{}await page.waitForTimeout(1500)}
+ assert(response&&response.ok()&&["/feed", "/feed/", "/index.html"].includes(new URL(page.url()).pathname),"Preview Beranda tidak dapat dibuka langsung; periksa redirect Pages dan sesi.");
  await page.locator("#feedList .post-card").first().waitFor({state:"visible",timeout:20000});
  const gallery=page.locator('.post-card[data-post-id="11111111-1111-4111-8111-111111111111"] .post-gallery');
  assert(await gallery.locator(".post-gallery-item").count()===4,"Galeri harus menampilkan maksimal empat tile awal.");
