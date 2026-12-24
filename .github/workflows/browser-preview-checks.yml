@@ -43,7 +43,7 @@ jobs:
               .url' | head -n 1)
             if [ -n "$preview_url" ]; then
               echo "url=$preview_url" >> "$GITHUB_OUTPUT"
-              curl --fail --silent --show-error "$preview_url/index.html" -o /tmp/kerjamudah-preview.html
+              curl --location --fail --silent --show-error "$preview_url/index.html" -o /tmp/kerjamudah-preview.html
               grep -q 'id="openCreatePost"' /tmp/kerjamudah-preview.html
               grep -q 'id="postTypeDialog"' /tmp/kerjamudah-preview.html
               exit 0
