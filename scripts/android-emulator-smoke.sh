@@ -31,7 +31,7 @@ if [ ! -s "$RESULTS/app-pid-before-back.txt" ]; then
   exit 1
 fi
 
-# Verify the native Android Back button shows a cancelable exit dialog on Beranda.
+# Verify the native Android Back button shows a cancelable exit dialog on the root page (login when signed out).
 # Hosted emulators can briefly stall Pixel Launcher; dismiss only that system overlay
 # using its visible Wait button, then retry Back. Never treat the overlay as app success.
 DUMP_PATH="/sdcard/kerjamudah-window.xml"
@@ -68,8 +68,8 @@ except Exception:
 PY
 )"
     if [ -n "$WAIT_POINT" ]; then
-      read -r WAIT_X WAIT_Y <<< "$WAIT_POINT"
-      timeout 10s adb shell input tap "$WAIT_X" "$WAIT_Y" || true
+      echo "Dismissing the stalled emulator-only Pixel Launcher process so the app Back handler can be tested."
+      timeout 10s adb shell am force-stop com.google.android.apps.nexuslauncher || true
       sleep 3
     else
       echo "Pixel Launcher Wait button could not be located; preserving diagnostics."
@@ -81,7 +81,7 @@ PY
   fi
 done
 if [ "$FOUND_EXIT_DIALOG" -ne 1 ]; then
-  echo "Android Back did not show the KerjaMudah exit confirmation on Beranda."
+  echo "Android Back did not show the KerjaMudah exit confirmation on the root page."
   timeout 20s adb shell dumpsys activity activities > "$RESULTS/activity-after-back-failure.txt" || true
   timeout 15s adb shell pidof "$PACKAGE" > "$RESULTS/app-pid-after-back-failure.txt" || true
   timeout 30s adb logcat -d -t 8000 > "$RESULTS/logcat-after-back-failure.txt" || true
