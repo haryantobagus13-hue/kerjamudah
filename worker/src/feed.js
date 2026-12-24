@@ -272,6 +272,15 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
       ORDER BY p.created_at DESC LIMIT 50`;
     return json({ok:true,data:rows});
   }
+  if(path==="/api/post-notifications/read-all" && req.method==="PATCH"){
+    const user=await me(); if(!user)return fail("Silakan masuk terlebih dahulu.",401);
+    const rows=await sql`INSERT INTO post_notification_reads(user_id,post_id)
+      SELECT ${user.sub},p.id FROM feed_posts p JOIN users recipient ON recipient.id=${user.sub}
+      WHERE p.owner_id<>${user.sub} AND p.status='published' AND p.created_at>=recipient.created_at
+      ON CONFLICT(user_id,post_id) DO UPDATE SET read_at=now()
+      RETURNING post_id`;
+    return json({ok:true,data:{marked_count:rows.length}});
+  }
   const readPostNotification=path.match(/^\/api\/post-notifications\/([0-9a-f-]{36})\/read$/i);
   if(readPostNotification && req.method==="PATCH"){
     const user=await me(); if(!user)return fail("Silakan masuk terlebih dahulu.",401);
