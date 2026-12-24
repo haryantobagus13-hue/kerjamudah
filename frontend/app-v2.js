@@ -5,7 +5,7 @@ const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const initials=n=>String(n||"KM").trim().split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase();
 const money=n=>new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(Number(n||0));
 const state={route:"beranda",profileId:null,filter:"",feed:[],people:[],conversations:[],activeChat:null,messages:[],profile:null,searchTimer:null};
-let feedImageObserver=null,feedVideoObserver=null,activeFeedVideo=null,feedImageCache=new Map(),feedImageCacheBytes=0,feedImagePending=new Map(),galleryItems=[],galleryIndex=0;
+let feedImageObserver=null,feedVideoObserver=null,activeFeedVideo=null,feedImageCache=new Map(),feedImageCacheBytes=0,feedImagePending=new Map(),galleryItems=[],galleryIndex=0,selectedComposerFiles=[],composerPreviewUrls=[];
 const FEED_IMAGE_CACHE_LIMIT=24*1024*1024,FEED_IMAGE_CACHE_ITEMS=2;
 function cacheFeedImage(url,blob){
  const objectUrl=URL.createObjectURL(blob),entry={objectUrl,size:blob.size,used:Date.now()};
@@ -107,9 +107,109 @@ async function renderRoute(){const root=$("mainContent");root.innerHTML='<div cl
 function postCard(p){const type=p.post_kind||String(p.post_type||"").toLowerCase();const kind=({job:"Lowongan",service:"Jasa",skill:"Keahlian",info:"Informasi"})[type]||"Informasi";const liked=Boolean(p.is_liked);return '<article class="post-card"><div class="post-head"><a href="#profil/'+esc(p.owner_id)+'">'+avatar(p.avatar_url,p.full_name)+'</a><div class="post-author"><b><a href="#profil/'+esc(p.owner_id)+'">'+esc(p.full_name||"Teman KerjaMudah")+'</a></b><small>@'+esc(p.username||"pengguna")+' · '+ago(p.created_at)+'</small></div><span class="post-tag">'+kind+'</span></div><div class="post-body">'+esc(p.body)+'</div>'+renderPostMedia(p)+'<div class="post-meta">'+(p.city?'<span>📍 '+esc(p.city)+'</span>':"")+(p.wage_negotiable?'<span>💰 Upah bisa dibicarakan</span>':p.wage_amount_idr?'<span>💰 '+money(p.wage_amount_idr)+'</span>':"")+'<span>❤️ '+Number(p.like_count||0)+' suka</span><span>💬 '+Number(p.comment_count||0)+' komentar</span></div><div class="post-actions"><button class="post-like-button'+(liked?' is-liked':'')+'" data-like="'+p.id+'" aria-pressed="'+(liked?'true':'false')+'">'+(liked?'❤️ Disukai':'👍 Suka')+'</button><button data-comment="'+p.id+'">💬 Komentar</button><button data-share="'+p.id+'">🔗 Bagikan</button><button data-chat-post="'+p.id+'">✉️ Sapa</button></div></article>'}
 async function renderFeed(){const root=$("mainContent");const qs=new URLSearchParams({limit:"20"});if(state.filter)qs.set("post_type",state.filter);state.feed=await api("/api/feed?"+qs)||[];root.innerHTML=heading("RUANG KOMUNITAS","Halo, selamat datang!","Temukan cerita, kemampuan, dan kesempatan dari banyak orang.",'<button class="primary-button" id="newPostTop">📝 Bagikan cerita</button>')+'<section class="composer-card"><div class="composer-top">'+avatar(user()?.avatar_url,user()?.full_name||"K")+'<button class="composer-trigger" id="composerTrigger">Apa kabar? Ada peluang atau cerita yang ingin dibagikan?</button></div><div class="composer-shortcuts"><button data-compose="job">📢 Pasang lowongan</button><button data-compose="service">🛠️ Tawarkan jasa</button><button data-compose="skill">🌟 Kenalkan keahlian</button><button data-compose="info">💜 Cerita pengalaman</button></div></section><div class="filter-row" aria-label="Pilih cerita"><button class="filter-chip '+(!state.filter?"active":"")+'" data-filter="">Semua cerita</button><button class="filter-chip '+(state.filter==="job"?"active":"")+'" data-filter="job">Lowongan</button><button class="filter-chip '+(state.filter==="service"?"active":"")+'" data-filter="service">Jasa</button><button class="filter-chip '+(state.filter==="skill"?"active":"")+'" data-filter="skill">Keahlian</button><button class="filter-chip '+(state.filter==="info"?"active":"")+'" data-filter="info">Cerita kerja</button></div><div class="feed-stack" id="feedStack">'+(state.feed.length?state.feed.map(postCard).join(""):empty("💜","Belum ada cerita di sini","Jadilah orang pertama yang berbagi peluang, jasa, keahlian, atau pengalaman kerja."))+'</div>';
 $("newPostTop").onclick=()=>openComposer();$("composerTrigger").onclick=()=>openComposer();document.querySelectorAll("[data-compose]").forEach(b=>b.onclick=()=>openComposer(b.dataset.compose));document.querySelectorAll("[data-filter]").forEach(b=>b.onclick=()=>{state.filter=b.dataset.filter;renderFeed()});document.querySelectorAll("[data-like]").forEach(b=>b.onclick=()=>likePost(b.dataset.like));document.querySelectorAll("[data-comment]").forEach(b=>b.onclick=()=>commentPost(b.dataset.comment));document.querySelectorAll("[data-share]").forEach(b=>b.onclick=()=>sharePost(b.dataset.share));document.querySelectorAll("[data-chat-post]").forEach(b=>b.onclick=()=>chatFromPost(b.dataset.chatPost));bindPostMedia()}
+function clearComposerMedia(){composerPreviewUrls.forEach(url=>URL.revokeObjectURL(url));composerPreviewUrls=[];selectedComposerFiles=[];}
+function renderComposerMediaPreview(){
+ const box=$("postMediaPreview");if(!box)return;
+ composerPreviewUrls.forEach(url=>URL.revokeObjectURL(url));composerPreviewUrls=[];
+ box.innerHTML=selectedComposerFiles.map((file,index)=>{
+  const url=URL.createObjectURL(file);composerPreviewUrls.push(url);
+  const media=file.type.startsWith("video/")?'<video src="'+esc(url)+'" muted playsinline preload="metadata"></video>':'<img src="'+esc(url)+'" alt="Pratinjau foto '+(index+1)+'">';
+  return '<div class="composer-media-item">'+media+'<button type="button" data-remove-composer-media="'+index+'" aria-label="Hapus lampiran">×</button><small>'+esc(file.name)+' · '+(file.size/1024/1024).toFixed(1)+' MB</small></div>';
+ }).join("");
+ box.querySelectorAll("[data-remove-composer-media]").forEach(button=>button.onclick=()=>{selectedComposerFiles.splice(Number(button.dataset.removeComposerMedia),1);renderComposerMediaPreview();});
+ const count=$("postMediaCount");if(count)count.textContent=selectedComposerFiles.length?selectedComposerFiles.length+" lampiran dipilih":"Belum ada foto atau video";
+}
+async function addComposerMedia(files){
+ const incoming=Array.from(files||[]);if(!incoming.length)return;
+ const next=[...selectedComposerFiles];
+ for(const file of incoming){
+  const image=["image/jpeg","image/png","image/webp"].includes(file.type),video=["video/mp4","video/webm","video/quicktime"].includes(file.type);
+  if(!image&&!video){toast("Gunakan foto JPG, PNG, WebP atau video MP4, WebM, MOV.");return;}
+  if(file.size>(image?15:100)*1024*1024){toast(image?"Foto maksimal 15 MB.":"Video maksimal 100 MB.");return;}
+  if(video&&file.size===0){toast("File video kosong.");return;}
+  const key=[file.name,file.size,file.lastModified,file.type].join("|");
+  if(next.some(item=>[item.name,item.size,item.lastModified,item.type].join("|")===key))continue;
+  next.push(file);
+ }
+ if(next.length>10){toast("Maksimal 10 foto dalam satu postingan.");return;}
+ if(next.some(file=>file.type.startsWith("video/"))&&next.length>1){toast("Video harus diunggah sendiri, tidak digabung dengan foto.");return;}
+ for(const file of incoming.filter(file=>file.type.startsWith("video/"))){
+  if(!next.includes(file))continue;
+  const url=URL.createObjectURL(file),video=document.createElement("video");
+  try{await new Promise((resolve,reject)=>{video.preload="metadata";video.onloadedmetadata=resolve;video.onerror=()=>reject(new Error("Durasi video tidak dapat dibaca."));video.src=url;});if(!Number.isFinite(video.duration)||video.duration>300)throw new Error("Durasi video maksimal 5 menit.");}
+  catch(error){URL.revokeObjectURL(url);video.removeAttribute("src");video.load();toast(error.message);return;}
+  URL.revokeObjectURL(url);video.removeAttribute("src");video.load();
+ }
+ selectedComposerFiles=next;renderComposerMediaPreview();
+}
+async function uploadComposerMultipart(file,parentKey="",progress=()=>{}){
+ const resumeKey="km_upload:"+[file.name,file.size,file.lastModified,file.type,parentKey].join("|");
+ let session=null,parts=[];
+ try{const saved=JSON.parse(localStorage.getItem(resumeKey)||"null");if(saved?.media_key&&saved?.upload_id){try{parts=await api("/api/feed/media/list-parts",{method:"POST",body:JSON.stringify({media_key:saved.media_key,upload_id:saved.upload_id})});session=saved;}catch{await api("/api/feed/media/abort",{method:"POST",body:JSON.stringify({media_key:saved.media_key,upload_id:saved.upload_id})}).catch(()=>{});localStorage.removeItem(resumeKey);}}}catch{localStorage.removeItem(resumeKey);}
+ if(!session){session=await api("/api/feed/media/multipart",{method:"POST",body:JSON.stringify({media_type:file.type,size:file.size,...(parentKey?{parent_key:parentKey}:{})})});localStorage.setItem(resumeKey,JSON.stringify(session));}
+ const chunkSize=session.part_size||10*1024*1024,total=Math.ceil(file.size/chunkSize),completed=new Set(parts.map(part=>Number(part.part_number)));
+ try{
+  for(let part=1;part<=total;part++){
+   if(completed.has(part)){progress(Math.round(part/total*100));continue;}
+   const blob=file.slice((part-1)*chunkSize,Math.min(part*chunkSize,file.size));let done=false,lastError;
+   for(let attempt=1;attempt<=3&&!done;attempt++){
+    try{const signed=await api("/api/feed/media/sign-part",{method:"POST",body:JSON.stringify({media_key:session.media_key,upload_id:session.upload_id,part_number:part})});
+     await new Promise((resolve,reject)=>{const xhr=new XMLHttpRequest();xhr.open("PUT",signed.signed_url);xhr.setRequestHeader("content-type","application/octet-stream");xhr.upload.onprogress=e=>{if(e.lengthComputable)progress(Math.min(99,Math.round(((part-1+e.loaded/e.total)/total)*100));};xhr.onload=()=>xhr.status>=200&&xhr.status<300?resolve():reject(new Error("Unggahan bagian gagal (HTTP "+xhr.status+")."));xhr.onerror=()=>reject(new Error("Koneksi terputus. Coba terbitkan lagi untuk melanjutkan unggahan."));xhr.onabort=()=>reject(new Error("Unggahan dibatalkan."));xhr.send(blob);});
+     done=true;
+    }catch(error){lastError=error;if(attempt<3)await new Promise(resolve=>setTimeout(resolve,600*attempt));}
+   }
+   if(!done)throw lastError||new Error("Unggahan bagian gagal.");
+   completed.add(part);localStorage.setItem(resumeKey,JSON.stringify(session));progress(Math.round(completed.size/total*100));
+  }
+  const result=await api("/api/feed/media/complete",{method:"POST",body:JSON.stringify({media_key:session.media_key,upload_id:session.upload_id})});localStorage.removeItem(resumeKey);return result;
+ }catch(error){throw error;}
+}
+async function makeComposerThumbnail(file){
+ let source,width,height,cleanup=()=>{};
+ try{
+  if(file.type.startsWith("image/")){const bitmap=await createImageBitmap(file);source=bitmap;width=bitmap.width;height=bitmap.height;cleanup=()=>bitmap.close?.();}
+  else{const url=URL.createObjectURL(file),video=document.createElement("video");cleanup=()=>{URL.revokeObjectURL(url);video.pause();video.removeAttribute("src");video.load();};video.muted=true;video.playsInline=true;video.preload="auto";await new Promise((resolve,reject)=>{video.onloadeddata=resolve;video.onerror=()=>reject(new Error("Thumbnail video tidak tersedia."));video.src=url;});source=video;width=video.videoWidth;height=video.videoHeight;}
+  if(!width||!height)return null;const scale=Math.min(1,640/Math.max(width,height)),canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(width*scale));canvas.height=Math.max(1,Math.round(height*scale));const ctx=canvas.getContext("2d",{alpha:false});if(!ctx)return null;ctx.drawImage(source,0,0,canvas.width,canvas.height);const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",0.82));return blob&&blob.size>0&&blob.size<=2*1024*1024?new File([blob],"thumbnail.jpg",{type:"image/jpeg"}):null;
+ }catch{return null;}finally{cleanup();}
+}
+async function uploadComposerMedia(file,status){
+ const uploaded=await uploadComposerMultipart(file,"",percent=>{if(status)status.textContent="Mengunggah "+file.name+" · "+percent+"%";});
+ const thumbnail=await makeComposerThumbnail(file);
+ if(thumbnail)await uploadComposerMultipart(thumbnail,uploaded.media_key,percent=>{if(status)status.textContent="Menyimpan thumbnail · "+percent+"%";});
+ return {media_key:uploaded.media_key,media_type:uploaded.media_type};
+}
 function modal(title,body){$("modalRoot").innerHTML='<div class="modal-backdrop" id="modalBackdrop"><section class="modal-card" role="dialog" aria-modal="true"><div class="modal-head"><h2>'+title+'</h2><button class="modal-close" id="modalClose" aria-label="Tutup">×</button></div>'+body+'</section></div>';$("modalClose").onclick=closeModal;$("modalBackdrop").onclick=e=>{if(e.target.id==="modalBackdrop")closeModal()}}
-function closeModal(){$("modalRoot").innerHTML=""}
-function openComposer(type="info"){if(!requireLogin())return;modal("Bagikan sesuatu yang berarti",'<form id="postForm"><div class="field"><label for="postType">Apa yang ingin kamu bagikan?</label><select id="postType"><option value="info">Cerita atau informasi pekerjaan</option><option value="job">Mencari pekerja / pasang lowongan</option><option value="service">Menawarkan jasa</option><option value="skill">Memperkenalkan keahlian</option></select></div><div class="field"><label for="postBody">Ceritakan lebih lengkap</label><textarea id="postBody" maxlength="8000" required placeholder="Tulis dengan gaya bahasamu sendiri…"></textarea></div><div id="postExtra"></div><div class="modal-actions"><button type="button" class="ghost-button" id="cancelPost">Nanti saja</button><button class="primary-button" type="submit">Terbitkan cerita</button></div></form>');$("postType").value=type;const extra=()=>{const t=$("postType").value;$("postExtra").innerHTML=t==="job"||t==="service"?'<div class="field"><label for="postCity">Kota</label><input id="postCity" required placeholder="Contoh: Bandung"></div><div class="field"><label for="postCategory">Cara pengerjaan</label><select id="postCategory"><option value="offline">Bertemu langsung</option><option value="online">Dikerjakan online</option></select></div><div class="field"><label for="postWage">Upah / bayaran (rupiah)</label><input id="postWage" type="number" min="0" placeholder="Boleh dikosongkan jika dinegosiasikan"></div><label class="muted"><input id="postNegotiable" type="checkbox"> Bisa dibicarakan bersama</label>':t==="skill"?'<div class="field"><label for="postSkill">Keahlian yang ingin dikenal</label><input id="postSkill" required placeholder="Contoh: desain grafis"></div>':'<p class="field-hint">Cerita dan informasi tidak perlu mencantumkan kota atau upah.</p>'};$("postType").onchange=extra;extra();$("cancelPost").onclick=closeModal;$("postForm").onsubmit=async e=>{e.preventDefault();const t=$("postType").value,b={post_type:t,body:$("postBody").value.trim()};if(t==="job"||t==="service"){b.city=$("postCity").value.trim();b.category=$("postCategory").value;b.wage_negotiable=$("postNegotiable").checked;b.wage_amount_idr=$("postWage").value||null}else if(t==="skill")b.skill_name=$("postSkill").value.trim();try{await api("/api/feed/posts",{method:"POST",body:JSON.stringify(b)});closeModal();toast("Cerita kamu sudah dibagikan. Terima kasih!");state.filter="";await renderFeed()}catch(err){toast(err.message)}}}
+function closeModal(){clearComposerMedia();$("modalRoot").innerHTML=""}
+function openComposer(type="info"){
+ if(!requireLogin())return;clearComposerMedia();
+ modal("Bagikan sesuatu yang berarti",'<form id="postForm"><div class="field"><label for="postType">Apa yang ingin kamu bagikan?</label><select id="postType"><option value="info">Cerita atau informasi pekerjaan</option><option value="job">Mencari pekerja / pasang lowongan</option><option value="service">Menawarkan jasa</option><option value="skill">Memperkenalkan keahlian</option></select></div><div class="field"><label for="postBody">Ceritakan lebih lengkap</label><textarea id="postBody" maxlength="8000" required placeholder="Tulis dengan gaya bahasamu sendiri…"></textarea></div><div id="postExtra"></div><div class="field composer-media-field"><label for="postMedia">Foto atau video (opsional)</label><input id="postMedia" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" multiple><small id="postMediaCount" class="field-hint">Belum ada foto atau video</small><div id="postMediaPreview" class="composer-media-preview"></div><small class="field-hint">Maksimal 10 foto (15 MB/foto), atau 1 video (100 MB, maksimal 5 menit). Video tidak bisa digabung dengan foto.</small></div><p id="createStatus" class="field-hint" role="status" aria-live="polite"></p><div class="modal-actions"><button type="button" class="ghost-button" id="cancelPost">Nanti saja</button><button class="primary-button" id="publishPost" type="submit">Terbitkan cerita</button></div></form>');
+ $("postType").value=type;
+ const extra=()=>{const t=$("postType").value;$("postExtra").innerHTML=t==="job"||t==="service"?'<div class="field"><label for="postCity">Kota</label><input id="postCity" required placeholder="Contoh: Bandung"></div><div class="field"><label for="postCategory">Cara pengerjaan</label><select id="postCategory"><option value="offline">Bertemu langsung</option><option value="online">Dikerjakan online</option></select></div><div class="field"><label for="postWage">Upah / bayaran (rupiah)</label><input id="postWage" type="number" min="0" placeholder="Boleh dikosongkan jika dinegosiasikan"></div><label class="muted"><input id="postNegotiable" type="checkbox"> Bisa dibicarakan bersama</label>':t==="skill"?'<div class="field"><label for="postSkill">Keahlian yang ingin dikenal</label><input id="postSkill" required placeholder="Contoh: desain grafis"></div>':'<p class="field-hint">Cerita dan informasi tidak perlu mencantumkan kota atau upah.</p>'};
+ $("postType").onchange=extra;extra();$("cancelPost").onclick=closeModal;
+ $("postMedia").onchange=async event=>{await addComposerMedia(event.target.files);event.target.value="";};
+ $("postForm").onsubmit=async event=>{
+  event.preventDefault();const button=$("publishPost"),status=$("createStatus");if(button.disabled)return;
+  const t=$("postType").value,b={post_type:t,body:$("postBody").value.trim()};
+  if(t==="job"||t==="service"){b.city=$("postCity").value.trim();b.category=$("postCategory").value;b.wage_negotiable=$("postNegotiable").checked;b.wage_amount_idr=$("postWage").value||null;}
+  else if(t==="skill")b.skill_name=$("postSkill").value.trim();
+  if(!b.body){toast("Isi cerita wajib diisi.");return;}
+  button.disabled=true;button.textContent="Menyiapkan…";const uploaded=[];
+  try{
+   if(selectedComposerFiles.length){
+    const media=[];
+    for(let i=0;i<selectedComposerFiles.length;i++){status.textContent="Mengunggah lampiran "+(i+1)+" dari "+selectedComposerFiles.length+"…";const item=await uploadComposerMedia(selectedComposerFiles[i],status);media.push(item);uploaded.push(item.media_key);}
+    if(media[0].media_type==="video"){b.media_key=media[0].media_key;b.media_type="video";}
+    else b.media_items=media;
+   }
+   status.textContent="Menerbitkan cerita…";button.textContent="Menerbitkan…";
+   await api("/api/feed/posts",{method:"POST",body:JSON.stringify(b)});
+   closeModal();toast("Cerita kamu sudah dibagikan. Terima kasih!");state.filter="";await renderFeed();
+  }catch(error){
+   for(const key of uploaded)await api("/api/feed/media",{method:"DELETE",body:JSON.stringify({media_key:key})}).catch(()=>{});
+   status.textContent=error.message||"Postingan belum berhasil diterbitkan.";toast(status.textContent);button.disabled=false;button.textContent="Coba terbitkan lagi";
+  }
+ };
+}
 async function likePost(id){if(!requireLogin())return;try{const result=await api("/api/feed/posts/"+id+"/like",{method:"POST",body:"{}"});toast(result.liked?"Postingan disukai.":"Suka dibatalkan.");await renderFeed()}catch(e){toast(e.message)}}
 async function commentPost(id){if(!requireLogin())return;const text=prompt("Tulis komentar yang ramah dan membangun:");if(!text?.trim())return;try{await api("/api/feed/posts/"+id+"/comments",{method:"POST",body:JSON.stringify({body:text.trim()})});toast("Komentarmu sudah terkirim.");await renderFeed()}catch(e){toast(e.message)}}
 async function sharePost(id){if(!requireLogin())return;try{const r=await api("/api/feed/posts/"+id+"/share",{method:"POST",body:"{}"});const url=location.origin+location.pathname+"?post="+id;if(navigator.share)await navigator.share({title:"Cerita di KerjaMudah",url});else await navigator.clipboard.writeText(url);toast("Cerita siap dibagikan.");}catch(e){toast(e.message)}}
