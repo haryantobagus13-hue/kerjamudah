@@ -1,0 +1,345 @@
+name: Build KerjaMudah Signed Release APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/social-purple-redesign
+    paths:
+      - "frontend/**"
+      - "scripts/android/**"
+      - "scripts/android-emulator-smoke.sh"
+      - "capacitor.config.json"
+      - "package.json"
+      - "google-services.json"
+      - "frontend/push-notifications.js"
+      - ".github/workflows/android-release-apk.yml"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v4
+        with:
+          ref: feat/social-purple-redesign
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Capacitor dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Bundle native Firebase Authentication bridge for the static frontend
+        run: |
+          rm -rf frontend/vendor/native-auth
+          npx esbuild frontend/native-auth-entry.js --bundle --format=esm --splitting --outdir=frontend/vendor/native-auth --entry-names=native-auth --chunk-names=chunks/[name]-[hash] --platform=browser --target=es2020 --external:firebase/app --external:firebase/auth
+
+      - name: Add Android platform
+        run: npx cap add android
+      - name: Enable native Firebase Google authentication dependency
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("android/variables.gradle")
+          content = path.read_text()
+          if "rgcfaIncludeGoogle" not in content:
+              marker = "ext {"
+              if marker not in content:
+                  raise SystemExit("Android variables.gradle ext block was not found")
+              content = content.replace(marker, marker + "\n    rgcfaIncludeGoogle = true", 1)
+              path.write_text(content)
+          PY
+      - name: Configure Firebase Android and Google Services Gradle plugin
+        run: |
+          mkdir -p android/app
+          cp google-services.json android/app/google-services.json
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("android/build.gradle")
+          content = root.read_text()
+          dependency = "classpath 'com.google.gms:google-services:4.4.4'"
+          if dependency not in content:
+              marker = "dependencies {"
+              if marker not in content:
+                  raise SystemExit("Android root Gradle dependencies block was not found")
+              content = content.replace(marker, marker + "\n        " + dependency, 1)
+              root.write_text(content)
+          app = Path("android/app/build.gradle")
+          app_content = app.read_text()
+          apply = "apply plugin: 'com.google.gms.google-services'"
+          if apply not in app_content:
+              app.write_text(app_content.rstrip() + "\n\n" + apply + "\n")
+          PY
+      - name: Install native Android Back navigation and exit confirmation
+        run: |
+          MAIN_ACTIVITY="$(find android/app/src/main/java -name MainActivity.java -print -quit)"
+          if [ -z "$MAIN_ACTIVITY" ]; then
+            echo "Generated Capacitor MainActivity.java was not found."
+            exit 1
+          fi
+          cp scripts/android/MainActivity.java "$MAIN_ACTIVITY"
+          grep -q "Ingin keluar dari KerjaMudah" "$MAIN_ACTIVITY"
+
+      - name: Add foreground GPS and camera permissions
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          content = manifest.read_text()
+          marker = "<manifest"
+          start = content.find(marker)
+          index = content.find(">", start)
+          if start < 0 or index < 0:
+              raise SystemExit("Android manifest root element was not found")
+          required = [
+              "android.permission.ACCESS_COARSE_LOCATION",
+              "android.permission.ACCESS_FINE_LOCATION",
+              "android.permission.CAMERA",
+              "android.permission.POST_NOTIFICATIONS",
+          ]
+          missing = [permission for permission in required if f'android:name="{permission}"' not in content]
+          if missing:
+              permissions = "\n" + "\n".join(f'    <uses-permission android:name="{permission}" />' for permission in missing) + "\n"
+              content = content[:index + 1] + permissions + content[index + 1:]
+              manifest.write_text(content)
+          PY
+
+      - name: Validate Android manifest XML, GPS and camera permissions
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          root = ET.parse(manifest).getroot()
+          ns = "{http://schemas.android.com/apk/res/android}"
+          permissions = {node.attrib.get(ns + "name") for node in root.findall("uses-permission")}
+          required = {
+              "android.permission.ACCESS_COARSE_LOCATION",
+              "android.permission.ACCESS_FINE_LOCATION",
+              "android.permission.CAMERA",
+              "android.permission.POST_NOTIFICATIONS",
+          }
+          if not required.issubset(permissions):
+              raise SystemExit("Foreground GPS permissions are missing from the Android manifest")
+          PY
+
+      - name: Sync web assets and native plugins
+        run: npx cap sync android
+
+      - name: Load push registration in app pages and configure notification channel
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          for page in Path("frontend").glob("*.html"):
+              html = page.read_text()
+              if "push-notifications.js" in html:
+                  continue
+              match = re.search(r'<script src="[^"]*session\.js[^"]*"></script>', html)
+              if match:
+                  html = html[:match.end()] + '<script src="./push-notifications.js"></script>' + html[match.end():]
+                  page.write_text(html)
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          content = manifest.read_text()
+          marker = "<application"
+          start = content.find(marker)
+          end = content.find(">", start)
+          if start < 0 or end < 0:
+              raise SystemExit("Android application element was not found")
+          metadata = '<meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="kerjamudah_messages" />'
+          if "com.google.firebase.messaging.default_notification_channel_id" not in content:
+              content = content[:end + 1] + "\n        " + metadata + content[end + 1:]
+              manifest.write_text(content)
+          PY
+
+      - name: Apply the new social logo to native Android launcher icons
+        run: |
+          python3 -m pip install --user cairosvg pillow
+          python3 - <<'PY'
+          from io import BytesIO
+          from pathlib import Path
+          import cairosvg
+          from PIL import Image
+          svg = Path("frontend/icon.svg").read_bytes()
+          source = Image.open(BytesIO(cairosvg.svg2png(bytestring=svg, output_width=1024, output_height=1024))).convert("RGBA")
+          resources = Path("android/app/src/main/res")
+          density_sizes = {"mdpi":48,"hdpi":72,"xhdpi":96,"xxhdpi":144,"xxxhdpi":192}
+          updated = 0
+          for density, size in density_sizes.items():
+              folder = resources / f"mipmap-{density}"
+              if not folder.exists():
+                  continue
+              icon = source.resize((size,size),Image.Resampling.LANCZOS)
+              for name in ("ic_launcher.png","ic_launcher_round.png"):
+                  target = folder / name
+                  if target.exists():
+                      icon.save(target)
+                      updated += 1
+              foreground = Image.new("RGBA",(size,size),(0,0,0,0))
+              safe = source.resize((int(size*0.78),int(size*0.78)),Image.Resampling.LANCZOS)
+              foreground.alpha_composite(safe,((size-safe.width)//2,(size-safe.height)//2))
+              target = folder / "ic_launcher_foreground.png"
+              if target.exists():
+                  foreground.save(target)
+                  updated += 1
+          if updated == 0:
+              raise SystemExit("No native launcher icon resources were updated.")
+          print(f"Updated {updated} native launcher icon files from frontend/icon.svg.")
+          PY
+
+      - name: Route Maven Central dependencies through a mirror
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          mirror = 'maven { url "https://maven-central.storage-download.googleapis.com/maven2" }'
+          changed = 0
+          gradle_files = list(Path("android").rglob("*.gradle")) + list(Path("android").rglob("*.gradle.kts"))
+          for path in gradle_files:
+              content = path.read_text()
+              updated = content.replace("mavenCentral()", mirror)
+              if updated != content:
+                  path.write_text(updated)
+                  changed += 1
+          settings = Path("android/settings.gradle")
+          if settings.exists():
+              content = settings.read_text()
+              updated = content.replace("mavenCentral()", mirror)
+              if updated != content:
+                  settings.write_text(updated)
+                  changed += 1
+          if changed == 0:
+              raise SystemExit("No Gradle mavenCentral() repository entries were found to mirror")
+          print(f"Updated {changed} Gradle repository declarations.")
+          PY
+
+      - name: Install Android SDK platform
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Download permanent release signing key
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/kerjamudah-keystore
+          gh run download 51487777450 --repo haryantobagus13-hue/kerjamudah --name kerjamudah-permanent-keystore --dir /tmp/kerjamudah-keystore
+          test -s /tmp/kerjamudah-keystore/kerjamudah-release.jks
+
+      - name: Configure Gradle release signing
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          path = Path("android/app/build.gradle")
+          content = path.read_text()
+          if "signingConfigs" not in content:
+              marker = re.search(r"(?m)^android\\s*\\{", content)
+              if not marker:
+                  raise SystemExit("Android Gradle block not found")
+              insert_at = marker.end()
+              signing = '''
+              signingConfigs {
+                  release {
+                      storeFile file(System.getenv("KM_KEYSTORE_PATH"))
+                      storePassword System.getenv("KEYSTORE_PASSWORD")
+                      keyAlias "kerjamudah"
+                      keyPassword System.getenv("KEY_ALIAS_PASSWORD")
+                  }
+              }
+          '''
+              content = content[:insert_at] + signing + content[insert_at:]
+          match = re.search(r"(?m)(^\\s*release\\s*\\{)", content)
+          if not match:
+              raise SystemExit("Gradle release build type not found")
+          tail = content[match.end():]
+          if "signingConfig signingConfigs.release" not in tail.split("}", 1)[0]:
+              content = content[:match.end()] + "\\n            signingConfig signingConfigs.release" + content[match.end():]
+          path.write_text(content)
+          PY
+
+      - name: Build debug and signed release APKs
+        working-directory: android
+        env:
+          KM_KEYSTORE_PATH: /tmp/kerjamudah-keystore/kerjamudah-release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS_PASSWORD: ${{ secrets.KEY_ALIAS_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$KEYSTORE_PASSWORD"
+          test -n "$KEY_ALIAS_PASSWORD"
+          ./gradlew --no-daemon assembleDebug assembleRelease
+
+      - name: Verify release APK signature, package identity, GPS and camera permissions
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          test -s "$APK"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='id.kerjamudah.app'"
+          for permission in ACCESS_COARSE_LOCATION ACCESS_FINE_LOCATION CAMERA POST_NOTIFICATIONS; do
+            "$AAPT" dump permissions "$APK" | grep -F "android.permission.$permission"
+          done
+
+      - name: Enable KVM when available
+        run: |
+          if [ -e /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+            sudo chmod 666 /dev/kvm
+            if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
+              echo "KVM hardware acceleration is available."
+            else
+              echo "KVM exists but is not accessible; emulator will use software acceleration."
+            fi
+          else
+            echo "No /dev/kvm device; emulator will use software acceleration."
+          fi
+
+      - name: Install and launch APK in Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          emulator-boot-timeout: 1200
+          disable-animations: true
+          script: bash scripts/android-emulator-smoke.sh
+
+      - name: Upload Android diagnostic logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kerjamudah-android-diagnostics
+          path: android-test-results/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload signed release APK artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kerjamudah-android-release
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
