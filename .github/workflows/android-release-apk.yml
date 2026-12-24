@@ -143,7 +143,7 @@ jobs:
       - name: Sync web assets and native plugins
         run: npx cap sync android
 
-            - name: Verify intrusive pop-up ad integrations are absent from Android assets
+      - name: Verify intrusive pop-up ad integrations are absent from Android assets
         run: |
           python3 - <<'PY'
           from pathlib import Path
