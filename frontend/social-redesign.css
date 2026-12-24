@@ -515,3 +515,7 @@ body.social-page:has(.messenger-layout){background:#f5f3f9!important}
  border:1px solid rgba(207,190,237,.48);
 }
 :where(.conversation-card.active,.chat-item.active){background:rgba(224,211,250,.78)!important}
+
+.public-profile-cover{position:relative;width:100%;height:clamp(150px,24vw,230px);margin:0 0 16px;border-radius:16px;overflow:hidden;background:linear-gradient(125deg,#4e2ba5,#7855ce 55%,#c2b2ec)}
+.public-profile-cover img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
+.public-profile-cover span{position:absolute;left:20px;bottom:18px;color:#ffffffd9;font-weight:800;letter-spacing:.8px;text-shadow:0 2px 9px #28154b80}
