@@ -6,7 +6,7 @@
 <title>Pengaturan Akun — KerjaMudah</title>
 <link rel="stylesheet" href="./profile.css">
   <link rel="stylesheet" href="./social.css">
-  <link rel="stylesheet" href="./social-redesign.css?v=2">
+  <link rel="stylesheet" href="./social-redesign.css?v=20261225-purple-polish">
 </head>
 <body class="social-page profile-page">
 <header class="bar"><a class="brand" href="./index.html"><img src="./icon.svg" alt="" style="width:36px;height:36px;border-radius:11px;object-fit:cover">Kerja<span>Mudah</span></a><div style="display:flex;gap:8px;align-items:center"><a class="back" href="./index.html">← Beranda</a><button class="back" type="button" data-session-logout onclick="if(window.KM_SESSION?.logout){window.KM_SESSION.logout()}else{try{localStorage.removeItem('km_token');localStorage.removeItem('kerjamudah_token');localStorage.removeItem('km_refresh_token');localStorage.removeItem('km_user');localStorage.removeItem('km_after_login');localStorage.removeItem('km_login_notice');sessionStorage.clear()}finally{location.replace('./login.html?loggedOut=1')}}">Keluar</button></div></header>
