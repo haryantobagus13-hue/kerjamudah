@@ -131,7 +131,10 @@ function renderPostMediaPreview(){
  $("postMediaCount").textContent=selectedPostFiles.length?selectedPostFiles.length+" dari 10 lampiran dipilih":"Belum ada foto atau video dipilih";
 }
 function setPostMediaFiles(files,append=false){
- const incoming=Array.from(files||[]),next=append?[...selectedPostFiles,...incoming]:incoming;
+ const incoming=Array.from(files||[]);
+ const seen=new Set(append?selectedPostFiles.map(file=>[file.name,file.size,file.lastModified,file.type].join("|")):[]);
+ const unique=incoming.filter(file=>{const key=[file.name,file.size,file.lastModified,file.type].join("|");if(seen.has(key))return false;seen.add(key);return true;});
+ const next=append?[...selectedPostFiles,...unique]:unique;
  const hasVideo=next.some(file=>file.type.startsWith("video/"));
  if(hasVideo&&next.length>1){toast("Video harus diunggah sendiri, tidak digabung dengan foto.");return;}
  if(next.length>10){toast("Maksimal 10 foto dalam satu postingan.");return;}
@@ -230,7 +233,14 @@ $("createForm").addEventListener("submit",async e=>{
   if(selectedPostFiles.length){
    if(selectedPostFiles.length>1&&selectedPostFiles.some(file=>file.type.startsWith("video/")))throw new Error("Video harus diunggah sendiri, tidak digabung dengan foto.");
    uploadedThisAttempt=true;
-   for(let i=0;i<selectedPostFiles.length;i++){ $("createStatus").textContent="Mengunggah media "+(i+1)+" dari "+selectedPostFiles.length+"...";uploadedMedia.push(await uploadPostMedia(selectedPostFiles[i])); }
+   const expectedMediaCount=selectedPostFiles.length;
+   for(let i=0;i<expectedMediaCount;i++){
+    $("createStatus").textContent="Mengunggah foto "+(i+1)+" dari "+expectedMediaCount+"...";
+    const uploaded=await uploadPostMedia(selectedPostFiles[i]);
+    if(!uploaded?.media_key||!["image","video"].includes(uploaded.media_type))throw new Error("Unggahan foto ke-"+(i+1)+" belum selesai dengan benar. Silakan coba lagi.");
+    uploadedMedia.push(uploaded);
+   }
+   if(uploadedMedia.length!==expectedMediaCount)throw new Error("Jumlah foto yang berhasil diunggah tidak sesuai. Postingan belum diterbitkan.");
    if(uploadedMedia.length>1)data.media_items=uploadedMedia.map(item=>({media_key:item.media_key,media_type:item.media_type}));
    else if(uploadedMedia[0]){data.media_key=uploadedMedia[0].media_key;data.media_type=uploadedMedia[0].media_type;}
   }else if(activeDraftMedia){data.media_key=activeDraftMedia.media_key;data.media_type=activeDraftMedia.media_type;}
@@ -299,7 +309,7 @@ $("saveDraftButton")?.addEventListener("click",saveCurrentDraft);
 $("loadDraftButton")?.addEventListener("click",loadSelectedDraft);
 $("deleteDraftButton")?.addEventListener("click",deleteSelectedDraft);
 $("takePostPhoto")?.addEventListener("click",()=>{$("postCameraFile")?.click()});
-$("postMedia")?.addEventListener("change",event=>setPostMediaFiles(event.target.files));
+$("postMedia")?.addEventListener("change",event=>{const files=Array.from(event.target.files||[]);if(files.length)setPostMediaFiles(files,true);event.target.value="";});
 $("postCameraFile")?.addEventListener("change",event=>{if(event.target.files?.length)setPostMediaFiles(event.target.files,true);event.target.value="";});
 
 async function startChat(postId){if(!requireAuth())return;try{const c=await api("/api/feed/posts/"+postId+"/conversation",{method:"POST",body:"{}"});location.href="./chat.html?conversation="+encodeURIComponent(c.id)}catch(e){toast(e.message)}}
