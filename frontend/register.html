@@ -13,14 +13,14 @@
 <main class="card">
   <a class="brand" href="./index.html"><img src="./icon.svg?v=2" alt="" style="width:38px;height:38px;border-radius:12px;object-fit:cover;vertical-align:middle;margin-right:9px">Kerja<span>Mudah</span></a>
   <h1 style="font-size:27px;margin:18px 0 5px">Buat akun baru</h1>
-  <p class="muted">Isi beberapa data berikut untuk mulai menggunakan KerjaMudah. Email dan kata sandi digunakan untuk masuk ke akun KerjaMudah. Tidak perlu verifikasi melalui tautan email.</p>
+  <p class="muted">Isi nama dan email aktif. Kami akan mengirim kode OTP ke email untuk memverifikasi dan membuat akun tanpa kata sandi.</p>
   <div class="guide">
     <strong>Cara daftar</strong>
     <ol>
       <li>Masukkan nama lengkap dan email aktif.</li>
       <li>Nomor HP/WhatsApp boleh dikosongkan.</li>
-      <li>Buat kata sandi minimal 10 karakter.</li>
-      <li>Ketik ulang kata sandi yang sama, lalu tekan tombol Buat akun.</li>
+      
+      <li>Tekan Kirim OTP dan masukkan kode enam digit yang dikirim ke email.</li>
     </ol>
   </div>
   <form id="registerForm" class="form" autocomplete="on">
@@ -33,30 +33,16 @@
     <label>Nomor HP / WhatsApp <span class="hint">Opsional, boleh dilewati</span>
       <input name="phone" maxlength="24" inputmode="tel" autocomplete="tel" placeholder="08xxxxxxxxxx">
     </label>
-    <label>Kata sandi
-      <div class="password-wrap">
-        <input id="newPassword" name="password" type="password" required minlength="10" maxlength="128" autocomplete="new-password" aria-describedby="passwordHelp" placeholder="Minimal 10 karakter">
-        <button class="toggle-password" type="button" data-toggle="newPassword" aria-label="Tampilkan kata sandi">Lihat</button>
-      </div>
-    </label>
-    <p class="hint" id="passwordHelp">Gunakan minimal 10 karakter. Pilih gabungan kata yang mudah kamu ingat tetapi sulit ditebak. Jangan gunakan kata sandi akun lain.</p>
-    <label>Ulangi kata sandi
-      <div class="password-wrap">
-        <input id="confirmPassword" name="confirm_password" type="password" required minlength="10" maxlength="128" autocomplete="new-password" aria-describedby="passwordMatch" placeholder="Ketik ulang kata sandi">
-        <button class="toggle-password" type="button" data-toggle="confirmPassword" aria-label="Tampilkan ulang kata sandi">Lihat</button>
-      </div>
-    </label>
-    <p class="hint" id="passwordMatch" aria-live="polite">Ketik kata sandi yang sama seperti kolom di atas.</p>
-    <button class="primary" type="submit">Buat akun KerjaMudah</button>
+    <div id="otpStep" hidden>
+      <label>Kode OTP Email<input id="emailOtp" name="otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="Masukkan 6 digit kode"></label>
+      <button id="resendOtp" type="button" disabled>Kirim ulang dalam 60 detik</button>
+    </div>
+    <button class="primary" type="submit">Kirim OTP</button>
   </form>
   <p class="status" id="status" role="status" aria-live="polite"></p>
-  <div class="guide save-guide">
-    <strong>Agar tidak perlu mengetik sandi lagi</strong>
-    <p>Setelah berhasil daftar, browser atau HP mungkin menawarkan “Simpan sandi”. Jika muncul, pilih <b>Simpan</b> pada perangkat pribadi. KerjaMudah tidak menyimpan kata sandi asli di penyimpanan browser.</p>
-  </div>
   <p class="switch">Sudah punya akun? <a href="./login.html">Masuk di sini</a></p>
   <a class="back" href="./index.html">← Kembali ke beranda</a>
 </main>
-<script src="./session.js?v=20261222-session-3"></script><script src="./auth.js?v=20261224-email-login-1"></script>
+<script src="./session.js?v=20261222-session-3"></script><script src="./auth.js?v=20261224-email-otp-2"></script>
 <script src="./network-status.js"></script></body>
 </html>
