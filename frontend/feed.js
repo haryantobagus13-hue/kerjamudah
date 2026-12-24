@@ -322,17 +322,36 @@ async function startChat(postId){if(!requireAuth())return;try{const c=await api(
 async function loadMessages(){if(!activeConversation)return;try{const rows=await api("/api/conversations/"+activeConversation+"/messages");$("chatMessages").innerHTML=rows.map(m=>'<div class="chat-bubble '+(m.sender_id===getUserId()?"mine":"")+'">'+esc(m.body)+'</div>').join("")||'<p class="feed-empty">Belum ada pesan. Mulai percakapan di sini.</p>';$("chatMessages").scrollTop=$("chatMessages").scrollHeight}catch(e){$("chatMessages").textContent=e.message}}
 function getUserId(){try{const u=JSON.parse(localStorage.getItem("km_user")||"{}");return u.id||""}catch{return ""}}
 $("chatForm").addEventListener("submit",async e=>{e.preventDefault();if(!activeConversation)return;const input=$("chatText"),body=input.value.trim();if(!body)return;try{await api("/api/conversations/"+activeConversation+"/messages",{method:"POST",body:JSON.stringify({body})});input.value="";await loadMessages()}catch(e){toast(e.message)}});
+async function getAllNotifications(){
+ const [general,posts]=await Promise.all([
+  api("/api/notifications").catch(()=>[]),
+  api("/api/post-notifications").catch(()=>[])
+ ]);
+ return [
+  ...general.map(n=>({...n,_kind:"general"})),
+  ...posts.map(n=>({...n,_kind:"post",id:"post-"+n.post_id,reference_type:"post",reference_id:n.post_id,title:n.owner_name+" membuat postingan baru",body:n.body,created_at:n.created_at}))
+ ].sort((x,y)=>new Date(y.created_at||0)-new Date(x.created_at||0));
+}
 async function refreshNotificationDot(){
  if(!token())return;
- try{const rows=await api("/api/post-notifications");$("notificationDot").hidden=!rows.some(n=>!n.read_at)}catch{}
+ try{const rows=await getAllNotifications();$("notificationDot").hidden=!rows.some(n=>!n.read_at)}catch{}
 }
 async function loadNotifications(){
  if(!requireAuth())return;
  try{
-  const rows=await api("/api/post-notifications");
+  const rows=await getAllNotifications();
   $("notificationDot").hidden=!rows.some(n=>!n.read_at);
-  $("notificationList").innerHTML=rows.length?rows.map(n=>'<button type="button" class="notification-item" data-notification="'+n.post_id+'" data-post="'+n.post_id+'">'+esc(n.owner_name)+' membuat postingan baru: '+esc(n.body.slice(0,130))+'<small>'+timeAgo(n.created_at)+'</small></button>').join(""):'<p class="feed-empty">Belum ada notifikasi postingan baru.</p>';
-  document.querySelectorAll("[data-notification]").forEach(b=>b.onclick=async()=>{try{await api("/api/post-notifications/"+b.dataset.notification+"/read",{method:"PATCH",body:"{}"})}catch{}location.href="./index.html?post="+b.dataset.post});
+  $("notificationList").innerHTML=rows.length?rows.map(n=>'<button type="button" class="notification-item" data-notification-kind="'+n._kind+'" data-notification-id="'+esc(n.id)+'" data-notification-type="'+esc(n.reference_type||"")+'" data-notification-ref="'+esc(n.reference_id||n.post_id||"")+'"><b>'+esc(n.title||"Notifikasi")+'</b><small>'+esc(n.body||"")+'</small><small>'+timeAgo(n.created_at)+'</small></button>').join(""):'<p class="feed-empty">Belum ada notifikasi.</p>';
+  document.querySelectorAll("#notificationList [data-notification-id]").forEach(button=>button.onclick=async()=>{
+   const kind=button.dataset.notificationKind,type=button.dataset.notificationType,ref=button.dataset.notificationRef,id=button.dataset.notificationId;
+   try{
+    if(kind==="post")await api("/api/post-notifications/"+encodeURIComponent(ref)+"/read",{method:"PATCH",body:"{}"});
+    else await api("/api/notifications/"+encodeURIComponent(id)+"/read",{method:"PATCH",body:"{}"});
+   }catch{}
+   if(type==="conversation"&&ref){location.href="./chat.html?conversation="+encodeURIComponent(ref);return}
+   if(type==="post"&&ref){location.href="./index.html?post="+encodeURIComponent(ref);return}
+   await refreshNotificationDot();
+  });
   $("notificationDialog").showModal();
  }catch(e){toast(e.message)}
 }
