@@ -93,3 +93,29 @@ Rancangan yang wajib diikuti:
 - Sebelum implementasi, verifikasi autentikasi WebSocket, rute broadcast, endpoint presence/pinned/search/attachment/location, mekanisme idempotensi, serta semantik penandaan sudah dibaca. Jangan menganggap endpoint tersedia hanya karena dipanggil oleh frontend.
 
 Status: keputusan arsitektur disetujui; implementasi dan pengujian masih harus dilakukan. Renderer cadangan belum boleh dinyatakan berfungsi sampai diuji.
+
+## 6. Hasil audit awal Chat (24 Desember 2026)
+
+Pemeriksaan dilakukan pada MAIN setelah commit catatan arsitektur Chat. Temuan berikut sudah diverifikasi dari file sumber:
+
+### Jalur frontend
+- `frontend/index.html` hanya memuat `app-v2.js` sebagai shell utama; tidak memuat `chat.js`.
+- `frontend/app-v2.js` memiliki renderer Chat sendiri (`renderChat`, `openChat`, `chatBubble`) dan tidak membuat koneksi WebSocket.
+- `frontend/chat.html` memuat `chat.js` sebagai halaman Messenger terpisah.
+- `frontend/chat.js` sudah memiliki WebSocket `/api/chat/realtime`, fallback polling 30 detik, reconnect bertahap, presence, pencarian pesan, pesan pin, lampiran foto/video/file, lokasi, retry pesan, dan `client_message_id` untuk idempotensi.
+- Karena kedua renderer berada pada halaman/entry point berbeda, jangan langsung menghapus salah satunya. Rencana integrasi harus membuat satu coordinator dan hanya satu renderer aktif pada satu waktu; renderer utama shell dan renderer fallback wajib tetap tersedia sesuai keputusan pengguna.
+
+### Jalur Worker/backend
+- `worker/src/index.js` memiliki endpoint WebSocket `GET /api/chat/realtime`, memvalidasi upgrade, protokol `km-chat-v1`, bearer token, dan binding `CHAT_INBOX`.
+- `worker/src/chat-inbox.js` adalah Durable Object inbox per pengguna; mengirim event `ready`, broadcast event pesan, dan menyediakan status presence.
+- `worker/src/social.js` membuat pesan di Neon PostgreSQL, menggunakan `client_message_id` untuk mencegah duplikasi retry, mengirim notifikasi/push, lalu broadcast event ke kedua inbox pengguna.
+- Endpoint daftar percakapan mengembalikan `unread_count`; membuka percakapan menandai pesan masuk sebagai sudah dibaca. API mendukung pencarian pesan, pin pesan, dan pengiriman pesan teks/lampiran/lokasi.
+- `worker/src/advanced.js` menangani pencarian pesan dan pin/unpin pesan.
+- `worker/wrangler.toml` yang ada bernama `kerjamudah-api-test`, `APP_ENV = "test"`, dan mengikat Durable Object `CHAT_INBOX`. Dokumentasi Worker menyatakan rollout realtime saat ini untuk TEST. Jangan menganggap Worker produksi sudah memiliki binding ini.
+
+### Kesimpulan dan langkah berikut
+- Infrastruktur backend realtime sudah tersedia dalam konfigurasi TEST, tetapi integrasi WebSocket ke shell utama belum ada.
+- Langkah implementasi pertama adalah merancang satu modul/coordinator Chat yang dapat dipakai shell utama, dengan WebSocket sebagai transport utama, polling/API fallback, satu sumber state, sinkronisasi saat reconnect, dan idempotensi pengiriman.
+- Sebelum perubahan frontend, periksa konfigurasi/deployment produksi Worker secara read-only dan jalankan/lihat hasil workflow pemeriksaan TEST yang relevan. Jangan deploy atau mengubah binding produksi sebelum audit keamanan dan kesiapan lulus.
+- Audit endpoint media upload, otorisasi percakapan, ukuran/jenis file, status baca, dan broadcast perlu dituntaskan sebelum refactor.
+- Status: audit awal selesai sebagian; belum ada perubahan kode aplikasi, belum ada penghapusan, belum ada deployment, dan belum ada klaim realtime aktif di shell utama.
