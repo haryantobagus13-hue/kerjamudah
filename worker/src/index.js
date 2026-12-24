@@ -109,6 +109,39 @@ async function consumeLoginAttempt(sql,keyHash,limit){
  `;
  return Boolean(rows[0]?.blocked_until&&new Date(rows[0].blocked_until).getTime()>Date.now());
 }
+async function provisionEmailRegistration(sql,{email,password,passwordHash,fullName,phone,firebaseUid}) {
+ for(let attempt=0;attempt<2;attempt++){
+  const existingRows=await sql`SELECT id,email,full_name,role,password_hash,firebase_uid,is_active FROM users WHERE lower(email)=${email} LIMIT 1`;
+  if(existingRows.length){
+   let existing=existingRows[0];
+   if(!existing.is_active)throw Object.assign(new Error("Akun KerjaMudah ini tidak aktif."),{status:403});
+   if(existing.firebase_uid&&existing.firebase_uid!==firebaseUid)throw Object.assign(new Error("Email sudah terhubung ke identitas autentikasi lain. Silakan masuk atau hubungi bantuan KerjaMudah."),{status:409});
+   if(!existing.firebase_uid){
+    if(!existing.password_hash||!(await verifyPassword(password,existing.password_hash)) throw Object.assign(new Error("Email sudah memiliki akun KerjaMudah. Silakan masuk menggunakan akun tersebut."),{status:409});
+    const linked=await sql`UPDATE users SET firebase_uid=${firebaseUid},updated_at=now() WHERE id=${existing.id} AND firebase_uid IS NULL RETURNING id,email,full_name,role,is_active`;
+    if(linked.length)existing=linked[0];else continue;
+   }
+   if(existing.firebase_uid!==firebaseUid)continue;
+   await sql`INSERT INTO user_profiles(user_id) VALUES(${existing.id}) ON CONFLICT(user_id) DO NOTHING`;
+   return {id:existing.id,email:existing.email,full_name:existing.full_name,role:existing.role};
+  }
+  const created=await sql`WITH new_user AS (
+    INSERT INTO users(email,password_hash,full_name,phone,role,firebase_uid)
+    VALUES(${email},${passwordHash},${fullName},${phone||null},'member',${firebaseUid})
+    ON CONFLICT(email) DO NOTHING
+    RETURNING id,email,full_name,role,is_active
+   ), new_profile AS (
+    INSERT INTO user_profiles(user_id) SELECT id FROM new_user
+    ON CONFLICT(user_id) DO NOTHING RETURNING user_id
+   )
+   SELECT id,email,full_name,role,is_active FROM new_user`;
+  if(created.length){
+   if(!created[0].is_active)throw Object.assign(new Error("Akun KerjaMudah ini tidak aktif."),{status:403});
+   return {id:created[0].id,email:created[0].email,full_name:created[0].full_name,role:created[0].role};
+  }
+ }
+ throw Object.assign(new Error("Pendaftaran sedang diproses oleh permintaan lain. Silakan coba sekali lagi."),{status:409});
+}
 async function handle(req,env){
  if(req.method==="OPTIONS")return new Response(null,{status:204});
  const url=new URL(req.url),path=url.pathname,sql=sqlFor(env);
@@ -152,27 +185,21 @@ async function handle(req,env){
   let body;try{body=await readJson(req)}catch{return fail("Format data tidak valid.")}
   let firebaseIdentity;try{firebaseIdentity=await verifyFirebaseIdToken(body.firebase_id_token)}catch{return fail("Sesi autentikasi email tidak valid. Silakan masuk kembali.",403)}
   const fullName=String(body.full_name||"").trim().slice(0,100),email=String(body.email||"").trim().toLowerCase(),password=String(body.password||""),phone=String(body.phone||"").trim().slice(0,24);
+  if(firebaseIdentity.signInProvider!=="password")return fail("Gunakan autentikasi email dan kata sandi untuk pendaftaran ini.",403);
   if(firebaseIdentity.email!==email)return fail("Email akun Firebase tidak cocok dengan email pendaftaran.",403);
   if(fullName.length<2||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)return fail("Nama atau email belum valid.");
   if(password.length<10||password.length>128)return fail("Kata sandi harus 10 sampai 128 karakter.");
   const passwordHash=await hashPassword(password);
   try{
-   // Keep account and its profile atomic: either both rows are created, or neither is.
-   const rows=await sql`WITH new_user AS (
-    INSERT INTO users(email,password_hash,full_name,phone,role)
-    VALUES(${email},${passwordHash},${fullName},${phone||null},'member')
-    RETURNING id,email,full_name,role
-   ), new_profile AS (
-    INSERT INTO user_profiles(user_id)
-    SELECT id FROM new_user
-    RETURNING user_id
-   )
-   SELECT id,email,full_name,role FROM new_user`;
-   const user=rows[0];
+   const user=await provisionEmailRegistration(sql,{email,password,passwordHash,fullName,phone,firebaseUid:firebaseIdentity.uid});
    const session=await createPersistentSession(sql,user,req);
    const token=await issueToken(user,env,session.id);
-   return json({ok:true,data:{token,refresh_token:session.refreshToken,user}},201);
-  }catch(err){if(String(err?.message||"").toLowerCase().includes("duplicate")||String(err?.message||"").includes("users_email_key"))return fail("Email sudah digunakan.",409);throw err}
+   return json({ok:true,data:{token,refresh_token:session.refreshToken,user}});
+  }catch(err){
+   if(err?.status)return fail(err.message,err.status);
+   if(String(err?.message||"").toLowerCase().includes("duplicate")||String(err?.message||"").includes("users_email_key"))return fail("Email sudah digunakan oleh akun lain.",409);
+   throw err;
+  }
  }
  if(path==="/api/auth/google"&&req.method==="POST"){
   let body;try{body=await readJson(req)}catch{return fail("Format data Google tidak valid.")}
