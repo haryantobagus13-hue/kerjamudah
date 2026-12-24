@@ -186,9 +186,9 @@ try{
  await page.locator("#userSearch").fill("Pemilik");
  await page.locator("#userSearchForm button").click();
  await page.locator("[data-follow-user]").waitFor({state:"visible"});
- const profileNavigation=page.waitForURL(url=>url.pathname.endsWith("/public-profile.html"),{waitUntil:"commit",timeout:15000});
+ const exploreProfileNavigation=page.waitForURL(url=>url.pathname.endsWith("/public-profile.html"),{waitUntil:"commit",timeout:15000});
  await page.locator('[data-open-user="'+ownerId+'"]').first().click({noWaitAfter:true});
- await profileNavigation;
+ await exploreProfileNavigation;
  const visited=await page.evaluate(()=>JSON.parse(localStorage.getItem("km_explore_profile_history_v1")||"[]"));
  assert(visited.length===1&&visited[0].id===ownerId,"Profil yang dibuka harus tersimpan di riwayat Jelajahi.");
  await page.goto(base+"/explore.html",{waitUntil:"domcontentloaded"});
