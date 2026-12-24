@@ -22,11 +22,14 @@ let realtimeAttempts = 0;
 let presenceTimer = null;
 let conversationRows = [];
 let conversationFilter = "all";
+let chatVideoObserver=null,chatVideoCandidates=new Map(),activeChatVideo=null,chatVideoFallbackFrame=0,chatVideoFallbackBound=false;
 
 let messagesLoading = false;
 let lastMessageAt = null;
 let messageRows = [];
 
+document.addEventListener("visibilitychange",()=>{if(document.hidden)pauseActiveChatVideo();else if(!chatVideoObserver)updateChatVideoFallback();});
+window.addEventListener("pagehide",pauseActiveChatVideo);
 window.addEventListener("offline", () => {
   const status = $("messageStatus");
   if (status) status.textContent = "Koneksi internet terputus. Pesan yang belum terkirim dapat dicoba ulang saat online.";
@@ -137,21 +140,58 @@ function renderMessage(message) {
     content + '<time>' + esc(fmt(message.created_at)) + '</time>' +
     (message.sender_id === getUserId() ? '<small class="message-read-status">' + (message.read_at ? "✓ Dibaca" : "✓ Terkirim") + '</small>' : "") + '</div>';
 }
-function bindLazyVideos(root) {
-  root.querySelectorAll("video[data-video-src]:not([data-lazy-bound])").forEach(video => {
-    video.dataset.lazyBound = "true";
-    const load = () => {
-      if (video.dataset.loaded) return;
-      video.src = video.dataset.videoSrc;
-      video.dataset.loaded = "true";
-      video.load();
-    };
-    if ("IntersectionObserver" in window) {
-      const observer = new IntersectionObserver(entries => {
-        if (entries.some(entry => entry.isIntersecting)) { load(); observer.disconnect(); }
-      }, { root: $("messageList"), rootMargin: "300px 0px" });
-      observer.observe(video);
-    } else load();
+function loadChatVideo(video){
+  if(!video.dataset.loaded){video.src=video.dataset.videoSrc;video.dataset.loaded="true";video.load();}
+  video.muted=true;video.defaultMuted=true;
+  video.play().then(()=>{delete video.dataset.autoplayBlocked;}).catch(()=>{video.dataset.autoplayBlocked="true";});
+}
+function pauseActiveChatVideo(){if(activeChatVideo&&!activeChatVideo.paused)activeChatVideo.pause();activeChatVideo=null;}
+function activateChatVideo(video){
+  if(activeChatVideo!==video){pauseActiveChatVideo();activeChatVideo=video;}
+  if(video.paused&&!video.dataset.autoplayBlocked)loadChatVideo(video);
+}
+function updateChatVideoFallback(){
+  chatVideoFallbackFrame=0;const root=$("messageList"),bounds=root?.getBoundingClientRect();
+  if(!bounds){pauseActiveChatVideo();return;}
+  let best=null,bestRatio=0;
+  for(const [video] of chatVideoCandidates){
+    if(!video.isConnected){chatVideoCandidates.delete(video);continue;}
+    const rect=video.getBoundingClientRect(),area=Math.max(1,rect.width*rect.height);
+    const vw=Math.max(0,Math.min(rect.right,bounds.right)-Math.max(rect.left,bounds.left));
+    const vh=Math.max(0,Math.min(rect.bottom,bounds.bottom)-Math.max(rect.top,bounds.top));
+    const ratio=vw*vh/area;if(ratio>bestRatio){best=video;bestRatio=ratio;}
+  }
+  if(best&&bestRatio>=0.5)activateChatVideo(best);else pauseActiveChatVideo();
+}
+function bindChatVideoFallback(){
+  if(chatVideoFallbackBound)return;chatVideoFallbackBound=true;
+  const schedule=()=>{if(!chatVideoFallbackFrame)chatVideoFallbackFrame=requestAnimationFrame(updateChatVideoFallback);};
+  $("messageList")?.addEventListener("scroll",schedule,{passive:true});
+  window.addEventListener("resize",schedule,{passive:true});schedule();
+}
+function bindLazyVideos(root){
+  root.querySelectorAll("video[data-video-src]:not([data-lazy-bound])").forEach(video=>{
+    video.dataset.lazyBound="true";video.muted=true;video.defaultMuted=true;video.playsInline=true;
+    video.addEventListener("play",()=>{
+      for(const other of root.querySelectorAll("video[data-video-src]"))if(other!==video&&!other.paused)other.pause();
+      activeChatVideo=video;
+    });
+    video.addEventListener("pause",()=>{if(activeChatVideo===video)activeChatVideo=null;});
+    video.addEventListener("ended",()=>{if(activeChatVideo===video)activeChatVideo=null;});
+    chatVideoCandidates.set(video,0);
+    if(chatVideoObserver)chatVideoObserver.observe(video);
+    else if("IntersectionObserver" in window){
+      chatVideoObserver=new IntersectionObserver(entries=>{
+        for(const entry of entries)chatVideoCandidates.set(entry.target,entry.isIntersecting?entry.intersectionRatio:0);
+        let best=null,bestRatio=0;
+        for(const [candidate,ratio] of chatVideoCandidates){
+          if(!candidate.isConnected){chatVideoCandidates.delete(candidate);continue;}
+          if(ratio>bestRatio){best=candidate;bestRatio=ratio;}
+        }
+        if(best&&bestRatio>=0.5)activateChatVideo(best);else pauseActiveChatVideo();
+      },{root:$("messageList"),threshold:[0,0.25,0.5,0.75,1]});
+      chatVideoObserver.observe(video);
+    }else bindChatVideoFallback();
   });
 }
 async function loadMessages(quiet = false) {
@@ -282,6 +322,7 @@ async function refreshRoomPresence(conversationId = active) {
   }
 }
 async function openConversation(id) {
+  pauseActiveChatVideo();
   active = id;
   document.querySelector(".messenger-layout")?.classList.add("chat-open");
   $("roomEmpty").hidden = true;
