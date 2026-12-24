@@ -75,3 +75,17 @@
 .gallery-viewer-close{right:14px;top:12px}.gallery-viewer-prev{left:8px;top:50%;transform:translateY(-50%)}.gallery-viewer-next{right:8px;top:50%;transform:translateY(-50%)}
 .gallery-viewer-count{position:absolute;bottom:12px;left:0;right:0;text-align:center;font-size:13px;color:#fff}
 @media(max-width:480px){.post-gallery-count-2 .post-gallery-item{max-height:260px}.post-gallery-count-3{grid-template-rows:repeat(2,minmax(90px,1fr));max-height:320px}.post-gallery-count-4{grid-template-rows:repeat(2,minmax(100px,1fr));max-height:300px}.post-gallery-viewer{padding:54px 42px}.post-media-preview{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* Canonical post-action presentation: counters stay separate from view totals. */
+.post-card>.post-actions{display:flex;align-items:stretch;gap:4px;flex-wrap:nowrap}
+.post-card>.post-actions button{display:flex;flex:1 1 0;min-width:0;min-height:40px;align-items:center;justify-content:center;gap:4px;padding:8px 5px;border:0;border-radius:9px;background:transparent;color:#696477;font-size:12px;font-weight:700;white-space:nowrap}
+.post-card>.post-actions button[data-action="like"],
+.post-card>.post-actions button[data-action="like"]:hover,
+.post-card>.post-actions button[data-action="like"]:focus-visible{color:#e53955}
+.post-card>.post-actions button[data-action="share"]{flex-direction:column;gap:2px}
+.post-card .post-share-count{display:block;font-size:10px;line-height:1.1;color:#817b90;font-weight:800}
+.post-card .post-view-stat{display:flex;align-items:center;justify-content:center;gap:5px;color:#817b90}
+.post-card .post-view-count{font-size:11px;font-weight:800;color:#817b90}
+.post-card>.post-actions button:focus-visible{outline:2px solid #6846d7;outline-offset:2px}
+@media(max-width:620px){.post-card>.post-actions button{font-size:11px;padding:8px 3px}}
+@media(max-width:360px){.post-card>.post-actions button{font-size:10px;padding:8px 2px}}
