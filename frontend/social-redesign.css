@@ -531,3 +531,54 @@ body.social-page:has(.messenger-layout){background:#f5f3f9!important}
 :where(.muted,.optional,.form-note,.profile-hint){color:#76688e}
 :where(button.select-all,button.select-all-button,.select-all,[data-select-all],button[id*="selectAll"],button[name*="selectAll"]){border:1px solid #d9cbf0;border-radius:18px;background:linear-gradient(135deg,#eee7ff,#faf7ff);color:#6240b6;font-weight:800;padding:8px 14px}
 :where(button.select-all,button.select-all-button,.select-all,[data-select-all],button[id*="selectAll"],button[name*="selectAll"]):hover{background:linear-gradient(135deg,#e4d9fb,#f5efff);box-shadow:0 5px 14px rgba(104,65,200,.13)}
+
+
+/* Auth-only overrides: this stylesheet loads after auth.css, so scope explicitly
+   and preserve the dedicated backgrounds without touching the social app shell. */
+body.register-page{
+  min-height:100svh!important;
+  display:grid!important;
+  place-items:center!important;
+  padding:28px 16px!important;
+  background-image:linear-gradient(115deg,rgba(37,19,76,.18),rgba(73,43,137,.2)),url("./auth-register-bg.svg")!important;
+  background-position:center!important;
+  background-size:cover!important;
+  background-repeat:no-repeat!important;
+  background-attachment:fixed!important;
+}
+body.register-page .card{
+  width:min(100%,480px)!important;
+  margin:auto!important;
+  padding:30px!important;
+  background:rgba(255,255,255,.91)!important;
+  border:1px solid rgba(255,255,255,.78)!important;
+  border-radius:26px!important;
+  box-shadow:0 24px 70px rgba(31,18,62,.28)!important;
+  backdrop-filter:blur(18px);
+}
+body.register-page .form input{background:rgba(255,255,255,.96)!important}
+body.register-page .form [data-toggle]{
+  justify-self:start;border:1px solid #e4d8fa;border-radius:999px;
+  background:linear-gradient(135deg,#f3eaff,#e6d9ff);color:#6434bd;
+  padding:8px 15px;font-weight:800;cursor:pointer
+}
+body.register-page .primary{background:linear-gradient(110deg,#9255ec,#632ac0)!important}
+body.auth-page.login-welcome-page{
+  background-image:linear-gradient(120deg,rgba(39,22,78,.16),rgba(74,45,138,.2)),url("./auth-login-bg.svg")!important;
+  background-position:center!important;background-size:cover!important;
+  background-repeat:no-repeat!important;background-attachment:fixed!important;
+}
+body.auth-page.login-welcome-page .login-welcome-shell{position:relative;z-index:1}
+body.auth-page.login-welcome-page .login-welcome-card{
+  padding:24px 22px 22px!important;text-align:center;
+  border:1px solid rgba(255,255,255,.8)!important;border-radius:26px!important;
+  background:rgba(255,255,255,.9)!important;
+  box-shadow:0 22px 65px rgba(31,18,62,.22)!important;
+  backdrop-filter:blur(17px)
+}
+@media(max-width:560px){
+  body.register-page{padding:18px 12px!important;background-attachment:scroll!important}
+  body.register-page .card{padding:24px 19px!important;border-radius:22px!important}
+  body.auth-page.login-welcome-page{background-attachment:scroll!important}
+  body.auth-page.login-welcome-page .login-welcome-card{padding:20px 16px!important;border-radius:22px!important}
+}
