@@ -367,7 +367,7 @@ async function loadNotifications(){
    if(type==="post"&&ref){location.href="./index.html?post="+encodeURIComponent(ref);return}
    await refreshNotificationDot();
   });
-  $("notificationDialog").showModal();
+  const dialog=$("notificationDialog");if(!dialog.open)dialog.showModal();
  }catch(e){toast(e.message)}
 }
 $("useGps").addEventListener("click",()=>{
