@@ -7,7 +7,7 @@ Dokumen ini adalah **satu-satunya catatan progres berjalan**. Setiap selesai sat
 - Head kode aplikasi terakhir yang dicatat: `7c3349aac1704ab19c3b7904a6c5945fe227593c`; commit dokumentasi terbaru: `042448801ef825d0fe374db7e98ee96a0640c508` (catatan ini diperbarui pada commit tersebut).
 - Terakhir diperbarui: 24 Desember 2026
 - Fokus aktif: validasi build terbaru dan uji composer foto/video; setelah itu port sisa aksi Feed dan uji Chat realtime dua akun.
-- Status rilis: API checks, APK Debug, dan Signed Release untuk head composer `b64ec8a` sedang antre di GitHub Actions. Commit antara `5d59c29` sempat gagal pemeriksaan sintaks karena satu kurung penutup pada callback progres upload; sudah diperbaiki pada `b64ec8a`. Build Debug sebelumnya juga sempat gagal karena Maven Central HTTP 429 saat mengunduh dependency, bukan kesalahan source.
+- Status rilis: API checks untuk head aplikasi `b64ec8a` lulus. Build APK Debug dan Signed Release untuk head yang sama masih berjalan; belum ada hasil emulator/artifact untuk perubahan composer media. Build Debug pada commit PWA sebelumnya pernah gagal karena Maven Central HTTP 429 (rate limit dependency), bukan kesalahan source.
 
 ## 1. Posisi pekerjaan sekarang
 
