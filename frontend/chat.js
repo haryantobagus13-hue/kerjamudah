@@ -1,5 +1,5 @@
 const API_BASE = window.KERJAMUDAH_API_BASE || (
-  location.hostname.includes("feat-social-purple-redesign") ||
+  (location.hostname !== "kerjamudah.pages.dev" && location.hostname.endsWith(".kerjamudah.pages.dev")) ||
   location.hostname === "localhost" || location.protocol === "capacitor:"
     ? "https://kerjamudah-api-test.haryantobagus13.workers.dev"
     : "https://kerjamudah-api.haryantobagus13.workers.dev"
