@@ -60,7 +60,7 @@
 .post-media-preview-item img{width:100%;height:100%;object-fit:cover}
 .post-media-preview-item button{position:absolute;right:5px;top:5px;border:0;border-radius:50%;width:25px;height:25px;background:#241a37d9;color:#fff;font-size:18px;line-height:1}
 .media-selection-count{margin:-5px 0 0;color:#817b90;font-size:11px}
-.post-gallery-viewer{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:48px 54px 58px;border:0;background:#130f1def;color:#fff;overflow:hidden}
+ .post-gallery-viewer{box-sizing:border-box;position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:48px 54px 58px;border:0;background:#130f1def;color:#fff;overflow:hidden}
 .post-gallery-viewer::backdrop{background:#130f1d}
 .gallery-viewer-image{display:block;width:100%;height:100%;object-fit:contain}
 .gallery-viewer-close,.gallery-viewer-nav{position:absolute;z-index:2;border:0;border-radius:50%;background:#ffffff25;color:#fff;width:42px;height:42px;font-size:28px}
