@@ -496,3 +496,22 @@ body.social-page:has(.messenger-layout){background:#f5f3f9!important}
 
 /* Social status composer and post-type picker */
 .create-subtitle{margin:4px 0 0;color:#81798e;font-size:12px;line-height:1.45}.create-post-trigger{display:block;width:100%;margin-top:14px;padding:13px 17px;text-align:left;border:1px solid #e8e2f0;border-radius:999px;background:#f6f4fa;color:#777187;font-weight:650;cursor:pointer}.create-post-trigger:focus-visible,.post-type-options button:focus-visible{outline:2px solid #6841c8;outline-offset:2px}.post-type-options{display:grid;gap:10px;margin-top:16px}.post-type-options button{width:100%;text-align:left;border:1px solid #e7e0f0;border-radius:14px;background:#f7f4fc;color:#44365f;padding:14px;font-weight:750;cursor:pointer}.post-type-options button:hover{background:#eee8fb;border-color:#cfc1eb}
+
+
+/* Translucent color surfaces for readable text across social menus */
+:where(.social-panel,.panel,.user-card,.conversation-card,.conversation-list-panel,.conversation-room,.my-profile-card,.my-profile-content,.my-post,.public-section,.public-post,.friend-request-shortcut,.profile-social-stats){
+ background:linear-gradient(135deg,rgba(255,255,255,.82),rgba(241,235,253,.72))!important;
+ border-color:rgba(205,190,235,.62)!important;
+ backdrop-filter:blur(15px);-webkit-backdrop-filter:blur(15px);
+ box-shadow:0 10px 28px rgba(76,48,130,.07)!important;
+}
+:where(.post-body,.my-post p,.public-section p,.my-about-item p,.user-bio,.person-bio){
+ display:block;padding:10px 12px;border-radius:12px;
+ background:linear-gradient(120deg,rgba(239,232,255,.68),rgba(250,247,255,.72));
+ border:1px solid rgba(214,201,240,.48);
+}
+:where(.my-about-item,.public-stats a,.profile-social-stats a,.skill-pill,.public-skills span){
+ background:rgba(232,222,250,.48)!important;
+ border:1px solid rgba(207,190,237,.48);
+}
+:where(.conversation-card.active,.chat-item.active){background:rgba(224,211,250,.78)!important}
