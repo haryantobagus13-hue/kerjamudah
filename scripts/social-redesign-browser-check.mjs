@@ -1,6 +1,6 @@
 import { chromium } from "playwright";
 const base=(process.env.PREVIEW_URL||"https://feat-social-purple-redesign.kerjamudah.pages.dev").replace(/\/$/,"");
-const homeResponse=await fetch(base+"/");const homeHtml=await homeResponse.text();
+const homeResponse=await fetch(base+"/index.html");const homeHtml=await homeResponse.text();
 const sessionResponse=await fetch(base+"/session.js?v=20261224-session-4");const sessionSource=await sessionResponse.text();
 const profileResponse=await fetch(base+"/profile.html");const profileHtml=await profileResponse.text();console.log("PROFILE_HTML_DIAGNOSTIC",JSON.stringify({status:profileResponse.status,hasFriendRequestHint:profileHtml.includes('id="friendRequestHint"'),hasFriendRequestShortcut:profileHtml.includes("friend-request-shortcut"),hasProfileStats:profileHtml.includes('class="my-stats"')}));
 const adminResponse=await fetch(base+"/admin.html");const adminHtml=await adminResponse.text();
