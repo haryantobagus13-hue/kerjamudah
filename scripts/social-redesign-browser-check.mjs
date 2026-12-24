@@ -126,8 +126,11 @@ try{
   {name:"foto-2.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/S5cAAAAASUVORK5CYII=","base64")}
  ]);
  assert(await page.locator("#postMediaPreview .post-media-preview-item").count()===2,"Dua foto yang dipilih harus tampil sebagai pratinjau.");
+ await page.locator("#postMedia").setInputFiles([{name:"foto-3.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/S5cAAAAASUVORK5CYII=","base64")}]);
+ assert(await page.locator("#postMediaPreview .post-media-preview-item").count()===3,"Memilih foto pada sesi berikutnya harus menambahkan, bukan mengganti, foto sebelumnya.");
+ assert((await page.locator("#postMediaCount").textContent()).includes("3 dari 10"),"Penghitung lampiran harus menunjukkan jumlah gabungan.");
  await page.locator("#postMediaPreview [data-remove-post-media]").first().click();
- assert(await page.locator("#postMediaPreview .post-media-preview-item").count()===1,"Foto yang dihapus harus hilang dari pratinjau.");
+ assert(await page.locator("#postMediaPreview .post-media-preview-item").count()===2,"Foto yang dihapus harus hilang tanpa menghapus lampiran lainnya.");
  await page.locator('[data-close="createDialog"]').click();
  assert(!(await page.locator("#createDialog").evaluate(el=>el.open)),"Tombol tutup dialog postingan harus berfungsi.");
  const firstComments=page.locator('.post-comments[data-comments-for="11111111-1111-4111-8111-111111111111"]');
