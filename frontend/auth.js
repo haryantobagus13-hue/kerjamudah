@@ -63,6 +63,8 @@ async function googleLogin(){
   else if(code.includes("auth/popup-closed-by-user")||code.includes("SIGN_IN_CANCELED"))message="Proses login Google dibatalkan. Silakan coba lagi.";
   else if(code.includes("auth/popup-blocked"))message="Pop-up login Google diblokir browser. Izinkan pop-up lalu coba lagi.";
   else if(code.includes("auth/network-request-failed"))message="Koneksi internet terputus. Periksa jaringan lalu coba lagi.";
+  else if(code.includes("OPERATION_NOT_ALLOWED"))message="Login Google belum diaktifkan pada Firebase Authentication. Aktifkan penyedia Google di Firebase Console.";
+  else if(code.includes("GOOGLE_SIGN_IN_TIMEOUT"))message=error.message;
   else if(code.includes("CREDENTIAL_NOT_AVAILABLE")||code.includes("DEVELOPER_ERROR")||code.includes("10")){
    message="Google Sign-In belum siap. SHA-1 sertifikat APK dan konfigurasi Google di Firebase perlu dilengkapi.";
   }else if(error.message)message=error.message;
@@ -123,64 +125,45 @@ document.getElementById("forgotPassword")?.addEventListener("click",async()=>{
   if(statusEl)statusEl.textContent=error.message==="EMAIL_NOT_FOUND"?"Email tersebut belum terdaftar. Periksa kembali alamat email.":(error.message||"Tautan reset kata sandi belum dapat dikirim.");
  }finally{button.disabled=false;}
 });
+let otpRequested=false,otpCooldownTimer=null;
+const otpStep=document.getElementById("otpStep"),otpInput=document.getElementById("emailOtp"),resendButton=document.getElementById("resendOtp");
+function startOtpCooldown(seconds=60){
+ if(!resendButton)return;
+ clearInterval(otpCooldownTimer);let left=Math.max(1,Number(seconds)||60);resendButton.disabled=true;
+ const tick=()=>{resendButton.textContent="Kirim ulang dalam "+left+" detik";if(left<=0){clearInterval(otpCooldownTimer);resendButton.disabled=false;resendButton.textContent="Kirim ulang OTP";return;}left--;};
+ tick();otpCooldownTimer=setInterval(tick,1000);
+}
+async function requestEmailOtp(email){
+ const response=await fetch(API_BASE+"/api/auth/email-otp/request",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email})});
+ const data=await response.json().catch(()=>null);
+ if(!response.ok||!data?.ok){const error=new Error(data?.message||"Kode OTP belum berhasil dikirim.");error.retryAfter=data?.retry_after;throw error;}
+ otpRequested=true;if(otpStep)otpStep.hidden=false;if(otpInput)otpInput.required=true;
+ if(submitButton)submitButton.textContent=kind==="register"?"Verifikasi & buat akun":"Verifikasi & masuk";
+ if(statusEl)statusEl.textContent="Kode OTP telah dikirim. Periksa Inbox dan folder Spam.";
+ startOtpCooldown(data.data?.resend_after||60);otpInput?.focus();
+}
+async function verifyEmailOtp(email,values){
+ const payload={email,otp:String(values.get("otp")||"").trim(),intent:kind==="register"?"register":"login"};
+ if(kind==="register"){payload.full_name=String(values.get("full_name")||"").trim();payload.phone=String(values.get("phone")||"").trim();}
+ const response=await fetch(API_BASE+"/api/auth/email-otp/verify",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)});
+ const data=await response.json().catch(()=>null);
+ if(!response.ok||!data?.ok||!data.data?.token)throw new Error(data?.message||"Verifikasi OTP belum berhasil.");
+ saveSession(data.data);
+}
+resendButton?.addEventListener("click",async()=>{
+ const email=String(form?.elements.namedItem("email")?.value||"").trim().toLowerCase();if(!email)return;
+ resendButton.disabled=true;
+ try{await requestEmailOtp(email);}catch(error){if(statusEl)statusEl.textContent=error.message;startOtpCooldown(error.retryAfter||60);}
+});
 form?.addEventListener("submit",async event=>{
- event.preventDefault();if(!form.reportValidity()||!matches())return;
- const values=new FormData(form);
- const email=String(values.get("email")||"").trim().toLowerCase();
- if(kind==="login"){
-  const password=String(values.get("password")||"");
-  if(!password){if(statusEl)statusEl.textContent="Masukkan kata sandi.";return;}
-  if(submitButton)submitButton.disabled=true;
-  try{
-   if(statusEl)statusEl.textContent="Memeriksa email dan kata sandi...";
-   let result;
-   let firebaseLoginError=null;
-   try{
-    await firebase("accounts:signInWithPassword",{email,password,returnSecureToken:true});
-   }catch(error){
-    firebaseLoginError=error;
-   }
-   if(firebaseLoginError){
-    try{
-     result=await backend("login",{email,password});
-    }catch(backendError){
-     // Preserve Firebase's specific error so the user sees whether the
-     // email is unregistered or the password is incorrect.
-     throw firebaseLoginError;
-    }
-   }else{
-    result=await backend("login",{email,password});
-   }
-   saveSession(result);
-  }catch(error){
-   const code=String(error.message||"");
-   let message=error.message||"Terjadi kendala. Silakan coba lagi.";
-   if(code==="INVALID_PASSWORD"||code==="INVALID_LOGIN_CREDENTIALS")message="Email atau kata sandi salah.";
-   else if(code==="EMAIL_NOT_FOUND"||code==="USER_NOT_FOUND")message="Email belum terdaftar. Silakan daftar terlebih dahulu.";
-   if(statusEl)statusEl.textContent=message;
-  }finally{if(submitButton)submitButton.disabled=false;}
-  return;
- }
- const password=String(values.get("password")||"");
+ event.preventDefault();if(!form.reportValidity())return;
+ const values=new FormData(form),email=String(values.get("email")||"").trim().toLowerCase();if(!email)return;
+ if(kind==="register"&&String(values.get("full_name")||"").trim().length<2){if(statusEl)statusEl.textContent="Masukkan nama lengkap minimal 2 karakter.";return;}
  if(submitButton)submitButton.disabled=true;
  try{
-  if(kind==="register"){
-   const full_name=String(values.get("full_name")||"").trim();
-   const phone=String(values.get("phone")||"").trim();
-   if(password.length<10)throw new Error("Kata sandi harus minimal 10 karakter.");
-   if(statusEl)statusEl.textContent="Membuat akun KerjaMudah...";
-   const created=await firebase("accounts:signUp",{email,password,returnSecureToken:true});
-   const result=await backend("register",{full_name,email,phone,password,firebase_id_token:created.idToken});
-   saveSession(result);return;
-  }
-  throw new Error("Metode login tidak dikenali.");
- }catch(error){
-  const code=String(error.message||"");
-  let message=error.message||"Terjadi kendala. Silakan coba lagi.";
-  if(code==="EMAIL_EXISTS")message="Email ini sudah memiliki akun. Silakan kembali ke halaman masuk.";
-  else if(code==="INVALID_PASSWORD"||code==="INVALID_LOGIN_CREDENTIALS")message="Email atau kata sandi salah.";
-  else if(code==="EMAIL_NOT_FOUND"||code==="USER_NOT_FOUND")message="Email belum terdaftar. Silakan buat akun terlebih dahulu.";
-  if(statusEl)statusEl.textContent=message;
- }finally{if(submitButton)submitButton.disabled=false;}
+  if(!otpRequested){if(statusEl)statusEl.textContent="Mengirim kode OTP...";await requestEmailOtp(email);}
+  else{if(!/^\d{6}$/.test(String(values.get("otp")||"").trim()))throw new Error("Masukkan kode OTP enam digit.");if(statusEl)statusEl.textContent="Memverifikasi kode OTP...";await verifyEmailOtp(email,values);}
+ }catch(error){if(statusEl)statusEl.textContent=error.message||"Terjadi kendala. Silakan coba lagi.";}
+ finally{if(submitButton)submitButton.disabled=false;}
 });
 })();
