@@ -11,7 +11,7 @@ const conversationId="22222222-3333-4444-8555-666666666666";
 const ownerId="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const me={id:"99999999-9999-4999-8999-999999999999",full_name:"QA Social",username:"qa-social",role:"member"};
 const posts=[
-{id:"11111111-1111-4111-8111-111111111111",owner_id:ownerId,post_kind:"job",post_type:"LOWONGAN",category:"offline",city:"Jakarta",address:"Jl. Contoh",body:"Lowongan kerja QA",wage_amount_idr:4500000,wage_negotiable:false,skill_name:null,media_url:null,media_type:null,created_at:new Date().toISOString(),full_name:"Pemilik Lowongan",username:"pemilik-lowongan",avatar_url:null,like_count:2,comment_count:1,is_following:false},
+{id:"11111111-1111-4111-8111-111111111111",owner_id:ownerId,post_kind:"job",post_type:"LOWONGAN",category:"offline",city:"Jakarta",address:"Jl. Contoh",body:"Lowongan kerja QA",wage_amount_idr:4500000,wage_negotiable:false,skill_name:null,media_url:null,media_type:null,media_items:Array.from({length:6},(_,i)=>({media_url:"data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=",media_thumbnail_url:"data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=",media_type:"image",sort_order:i})),created_at:new Date().toISOString(),full_name:"Pemilik Lowongan",username:"pemilik-lowongan",avatar_url:null,like_count:2,comment_count:1,is_following:false},
 {id:"22222222-2222-4222-8222-222222222222",owner_id:"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",post_kind:"service",post_type:"JASA",category:"online",city:"Bandung",address:"",body:"Menawarkan jasa desain",wage_amount_idr:null,wage_negotiable:true,skill_name:null,media_url:null,media_type:null,created_at:new Date().toISOString(),full_name:"Penyedia Jasa",username:"jasa-qa",avatar_url:null,like_count:0,comment_count:0,is_following:false},
 {id:"33333333-3333-4333-8333-333333333333",owner_id:"cccccccc-cccc-4ccc-8ccc-cccccccccccc",post_kind:"skill",post_type:"KEAHLIAN",category:null,city:null,address:null,body:"Saya ahli memperbaiki komputer",wage_amount_idr:null,wage_negotiable:false,skill_name:"Teknisi komputer",media_url:null,media_type:null,created_at:new Date().toISOString(),full_name:"Teknisi QA",username:"teknisi-qa",avatar_url:null,like_count:0,comment_count:0,is_following:false},
 {id:"44444444-4444-4444-8444-444444444444",owner_id:"dddddddd-dddd-4ddd-8ddd-dddddddddddd",post_kind:"info",post_type:"INFORMASI",category:null,city:null,address:null,body:"Tips mencari pekerjaan",wage_amount_idr:null,wage_negotiable:false,skill_name:null,media_url:null,media_type:null,created_at:new Date().toISOString(),full_name:"Komunitas QA",username:"komunitas-qa",avatar_url:null,like_count:0,comment_count:0,is_following:false}
@@ -109,6 +109,15 @@ try{
  let response;for(let n=0;n<30;n++){try{response=await page.goto(base+"/",{waitUntil:"domcontentloaded",timeout:20000});if(response&&response.ok())break}catch{}await page.waitForTimeout(1500)}
  assert(response&&response.ok(),"Preview Beranda tidak dapat dibuka.");
  await page.locator("#feedList .post-card").first().waitFor({state:"visible",timeout:20000});
+ const gallery=page.locator('.post-card[data-post-id="11111111-1111-4111-8111-111111111111"] .post-gallery');
+ assert(await gallery.locator(".post-gallery-item").count()===4,"Galeri harus menampilkan maksimal empat tile awal.");
+ assert(await gallery.locator(".post-gallery-more").textContent()==="+2","Galeri harus menunjukkan jumlah foto tersembunyi.");
+ await gallery.locator(".post-gallery-item").nth(3).click();
+ assert(await page.locator("#postGalleryViewer").evaluate(el=>el.open),"Ketukan foto harus membuka penampil galeri.");
+ assert(await page.locator(".gallery-viewer-count").textContent()==="4 / 6","Penampil harus mempertahankan seluruh enam foto, termasuk yang tersembunyi.");
+ await page.locator(".gallery-viewer-next").click();
+ assert(await page.locator(".gallery-viewer-count").textContent()==="5 / 6","Navigasi galeri harus dapat membuka foto berikutnya.");
+ await page.locator(".gallery-viewer-close").click();
  const firstComments=page.locator('.post-comments[data-comments-for="11111111-1111-4111-8111-111111111111"]');
  await page.waitForFunction(()=>document.querySelectorAll('.post-comments[data-comments-for="11111111-1111-4111-8111-111111111111"] .post-comment').length===5);
  assert(await firstComments.locator(".post-comment").count()===5,"Feed harus membatasi komentar awal menjadi lima.");
