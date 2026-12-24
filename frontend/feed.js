@@ -3,31 +3,38 @@ const $=id=>document.getElementById(id),token=()=>localStorage.getItem("km_token
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=n=>new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(Number(n||0));
 let activeConversation=null,activePostFilter="",activeDraftId=null,activeDraftMedia=null,selectedPostFiles=[],feedOffset=0,feedHasMore=false,feedRequestController=null,feedCursor=null,activeGalleryItems=[],activeGalleryIndex=0,galleryTouchStartX=0;
-let feedVideoObserver=null,feedVideoCandidates=new Map(),activeFeedVideo=null,feedVideoFallbackFrame=0,feedVideoFallbackBound=false;
-function loadVideoForAutoplay(video){
- if(!video.dataset.loaded){video.src=video.dataset.videoSrc;video.dataset.loaded="true";video.load();}
- video.muted=true;video.defaultMuted=true;
- video.play().then(()=>{delete video.dataset.autoplayBlocked;}).catch(()=>{video.dataset.autoplayBlocked="true";});
+let feedVideoObserver=null,feedImageObserver=null,feedImageCache=new Map(),feedImageCacheBytes=0,feedImagePending=new Map(),activeFeedVideo=null;
+const FEED_IMAGE_CACHE_LIMIT=24*1024*1024,FEED_IMAGE_CACHE_ITEMS=2;
+function rememberFeedImage(url,blob){
+ const objectUrl=URL.createObjectURL(blob),entry={objectUrl,size:blob.size,used:Date.now()};
+ feedImageCache.set(url,entry);feedImageCacheBytes+=entry.size;
+ while(feedImageCache.size>FEED_IMAGE_CACHE_ITEMS||feedImageCacheBytes>FEED_IMAGE_CACHE_LIMIT){
+  const oldest=[...feedImageCache.entries()].sort((x,y)=>x[1].used-y[1].used)[0];
+  if(!oldest)break;URL.revokeObjectURL(oldest[1].objectUrl);feedImageCacheBytes-=oldest[1].size;feedImageCache.delete(oldest[0]);
+ }
+ return entry;
+}
+function loadVisiblePostImage(image){
+ const full=image.dataset.fullSrc;if(!full||image.dataset.loadingFull==="true")return;
+ const cached=feedImageCache.get(full);
+ if(cached){cached.used=Date.now();image.src=cached.objectUrl;image.dataset.showingFull="true";return;}
+ const controller=new AbortController();feedImagePending.set(image,controller);image.dataset.loadingFull="true";
+ fetch(full,{signal:controller.signal,mode:"cors",credentials:"omit"}).then(response=>{if(!response.ok)throw new Error("Image request failed");return response.blob();}).then(blob=>{
+  if(!blob.type.startsWith("image/"))throw new Error("Invalid image");
+  const entry=rememberFeedImage(full,blob);
+  if(image.isConnected&&feedImagePending.get(image)===controller&&image.dataset.inView==="true"){image.src=entry.objectUrl;image.dataset.showingFull="true";}
+ }).catch(error=>{if(error.name!=="AbortError"&&image.isConnected&&image.dataset.inView==="true"){image.src=full;image.dataset.showingFull="true";}}).finally(()=>{
+  if(feedImagePending.get(image)===controller)feedImagePending.delete(image);delete image.dataset.loadingFull;
+ });
+}
+function releasePostImage(image){
+ image.dataset.inView="false";const pending=feedImagePending.get(image);
+ if(pending){pending.abort();feedImagePending.delete(image);}
+ const thumb=image.dataset.thumbnailSrc;
+ if(thumb&&image.dataset.showingFull==="true"){image.src=thumb;delete image.dataset.showingFull;}
 }
 function pauseActiveFeedVideo(){if(activeFeedVideo&&!activeFeedVideo.paused)activeFeedVideo.pause();activeFeedVideo=null;}
-function activateFeedVideo(video){if(activeFeedVideo!==video){pauseActiveFeedVideo();activeFeedVideo=video;}if(video.paused&&!video.dataset.autoplayBlocked)loadVideoForAutoplay(video);}
-function updateFeedVideoFallback(){
- feedVideoFallbackFrame=0;let best=null,bestRatio=0;
- for(const [video] of feedVideoCandidates){
-  if(!video.isConnected){feedVideoCandidates.delete(video);continue;}
-  const rect=video.getBoundingClientRect(),area=Math.max(1,rect.width*rect.height);
-  const vw=Math.max(0,Math.min(rect.right,innerWidth)-Math.max(rect.left,0));
-  const vh=Math.max(0,Math.min(rect.bottom,innerHeight)-Math.max(rect.top,0));
-  const ratio=vw*vh/area;if(ratio>bestRatio){best=video;bestRatio=ratio;}
- }
- if(best&&bestRatio>=0.5)activateFeedVideo(best);else pauseActiveFeedVideo();
-}
-function bindFeedVideoFallback(){
- if(feedVideoFallbackBound)return;feedVideoFallbackBound=true;
- const schedule=()=>{if(!feedVideoFallbackFrame)feedVideoFallbackFrame=requestAnimationFrame(updateFeedVideoFallback);};
- window.addEventListener("scroll",schedule,{passive:true});window.addEventListener("resize",schedule,{passive:true});schedule();
-}
-document.addEventListener("visibilitychange",()=>{if(document.hidden)pauseActiveFeedVideo();else if(!feedVideoObserver)updateFeedVideoFallback();});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)pauseActiveFeedVideo();});
 window.addEventListener("pagehide",pauseActiveFeedVideo);
 async function api(path,options={}){const headers={...(options.body?{"content-type":"application/json"}:{}),...(options.headers||{})};if(token())headers.authorization="Bearer "+token();const r=await fetch(API_BASE+path,{...options,headers});const j=await r.json().catch(()=>null);if(!r.ok||!j?.ok)throw new Error(j?.message||"Permintaan belum berhasil.");return j.data}
 function toast(s){const el=$("feedToast");el.textContent=s;el.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("show"),3000)}
@@ -135,10 +142,10 @@ async function uploadPostMedia(file){
 function renderPostMedia(p){
  const items=Array.isArray(p.media_items)&&p.media_items.length?p.media_items:(p.media_url?[{media_url:p.media_url,media_type:p.media_type,media_thumbnail_url:p.media_thumbnail_url}]:[]);
  if(!items.length)return "";
- if(items[0].media_type==="video")return '<div class="post-video-frame"><video class="post-media" controls playsinline preload="none" poster="'+esc(items[0].media_thumbnail_url||"")+'" data-video-src="'+esc(items[0].media_url)+'" aria-label="Video postingan"></video><button type="button" class="post-video-fullscreen" aria-label="Tampilkan video layar penuh" title="Layar penuh">⛶</button></div>';
+ if(items[0].media_type==="video")return '<div class="post-video-frame"><video class="post-media" playsinline preload="none" poster="'+esc(items[0].media_thumbnail_url||"")+'" data-video-src="'+esc(items[0].media_url)+'" aria-label="Video postingan"></video><button type="button" class="post-video-play-overlay" aria-label="Putar video">▶</button><button type="button" class="post-video-fullscreen" aria-label="Tampilkan video layar penuh" title="Layar penuh">⛶</button></div>';
  const visible=items.slice(0,4),galleryClass="post-gallery post-gallery-count-"+Math.min(items.length,4)+(items.length===1?" post-gallery-single":"");
  const allItems=esc(JSON.stringify(items.map(item=>({media_url:item.media_url,media_thumbnail_url:item.media_thumbnail_url||item.media_url}))));
- return '<div class="'+galleryClass+'" data-gallery-count="'+items.length+'" data-gallery-items="'+allItems+'">'+visible.map((item,index)=>'<button type="button" class="post-gallery-item" data-gallery-index="'+index+'" data-full="'+esc(item.media_url)+'" aria-label="Lihat foto '+(index+1)+' dari '+items.length+'"><img src="'+esc(item.media_thumbnail_url||item.media_url)+'" alt="Foto postingan '+(index+1)+'" loading="eager" decoding="async" fetchpriority="high" data-full-src="'+esc(item.media_url)+'">'+(index===3&&items.length>4?'<span class="post-gallery-more">+'+(items.length-4)+'</span>':"")+'</button>').join("")+'</div>';
+ return '<div class="'+galleryClass+'" data-gallery-count="'+items.length+'" data-gallery-items="'+allItems+'">'+visible.map((item,index)=>'<button type="button" class="post-gallery-item" data-gallery-index="'+index+'" data-full="'+esc(item.media_url)+'" aria-label="Lihat foto '+(index+1)+' dari '+items.length+'"><img src="'+esc(item.media_thumbnail_url||item.media_url)+'" alt="Foto postingan '+(index+1)+'" loading="lazy" decoding="async" data-thumbnail-src="'+esc(item.media_thumbnail_url||item.media_url)+'" data-full-src="'+esc(item.media_url)+'">'+(index===3&&items.length>4?'<span class="post-gallery-more">+'+(items.length-4)+'</span>':"")+'</button>').join("")+'</div>';
 }
 function showPostGallery(items,index=0){
  if(!items.length)return;
@@ -167,7 +174,7 @@ function setPostMediaFiles(files,append=false){
  if(next.some(file=>!file.type.startsWith("image/")&&!file.type.startsWith("video/"))){toast("Format media tidak didukung.");return;}
  selectedPostFiles=next;syncPostMediaInput();renderPostMediaPreview();
 }
-async function loadFeed(filters={}){if(!filters.append){feedRequestController?.abort();feedRequestController=new AbortController();filters={...filters,signal:feedRequestController.signal}}const type=$("feedType").value,city=$("feedCity").value.trim(),params=new URLSearchParams();if(type)params.set("type",type);if(city)params.set("city",city);const postType=filters.postType!==undefined?filters.postType:activePostFilter;if(postType)params.set("post_type",postType);const sharedPost=new URLSearchParams(location.search).get("post");if(sharedPost)params.set("post",sharedPost);params.set("limit","20");if(filters.append&&feedCursor){params.set("before",feedCursor.created_at);params.set("before_id",feedCursor.id)}else{params.set("offset",String(filters.append?feedOffset:0))}if(!filters.append){pauseActiveFeedVideo();feedVideoObserver?.disconnect();feedVideoObserver=null;feedVideoCandidates.clear();feedOffset=0;feedCursor=null;$("feedList").innerHTML='<div class="feed-empty">Memuat postingan...</div>'}try{const rows=await api("/api/feed?"+params.toString(),{signal:filters.signal});feedOffset=(filters.append?feedOffset:0)+rows.length;if(rows.length)feedCursor={created_at:rows[rows.length-1].created_at,id:rows[rows.length-1].id};feedHasMore=rows.length===20;const html=rows.length?rows.map(p=>{const kind=p.post_kind||({LOWONGAN:"job",JASA:"service",KEAHLIAN:"skill",INFORMASI:"info"}[p.post_type]||"info"),label=p.post_type||({job:"LOWONGAN",service:"JASA",skill:"KEAHLIAN",info:"INFORMASI"}[kind]),wage=kind==="skill"||kind==="info"?"":p.wage_negotiable?"Bisa dinegosiasikan":money(p.wage_amount_idr);return '<article class="post-card" data-post-id="'+p.id+'"><div class="post-owner"><img class="post-avatar" src="'+esc(p.avatar_url||"")+'" alt="" onerror="this.style.display=\'none\'"><div class="post-owner-info"><a data-following="'+(p.is_following?"true":"false")+'" href="./public-profile.html?id='+encodeURIComponent(p.owner_id)+'">'+esc(p.full_name)+(p.is_verified?'<span class="verified-badge">✓ Terverifikasi</span>':'')+'</a><small>'+timeAgo(p.created_at)+'</small></div><span class="post-type">'+label+'</span></div>'+renderPostMedia(p)+'<p class="post-body">'+esc(p.body)+'</p><div class="post-meta">'+(p.city?'<span><b>KOTA</b> '+esc(p.city)+'</span>':'')+(p.address?'<span><b>ALAMAT</b> '+esc(p.address)+'</span>':'')+(p.category?'<span><b>'+p.category.toUpperCase()+'</b></span>':'')+(p.skill_name?'<span><b>KEAHLIAN</b> '+esc(p.skill_name)+'</span>':'')+(wage?'<span><b>UPAH</b> '+esc(wage)+'</span>':'')+'</div><div class="post-actions"><button type="button" class="post-like-button'+(p.is_liked?" is-liked":"")+'" data-action="like" data-id="'+p.id+'" data-liked="'+(p.is_liked?"true":"false")+'" aria-pressed="'+(p.is_liked?"true":"false")+'"><strong class="post-like-count">'+(p.like_count||0)+'</strong><span class="post-action-label">' +(p.is_liked?"💜 Suka":"🤍 Suka")+ '</span></button><button type="button" data-action="comment" data-id="'+p.id+'"><strong class="post-comment-count">'+(p.comment_count||0)+'</strong><span class="post-action-label">💬 Komentar</span></button><button type="button" data-action="share" data-id="'+p.id+'"><strong class="post-share-count">'+(p.share_count||0)+'</strong><span class="post-action-label">🔁 Bagikan</span></button><button type="button" data-save-post="'+p.id+'" data-saved="'+(p.is_saved?"true":"false")+'">'+(p.is_saved?"🔖 Tersimpan":"🔖 Simpan")+'</button><button type="button" data-report-post="'+p.id+'">🚩 Laporkan</button><button class="post-chat" type="button" data-chat="'+p.id+'">'+(kind==="service"?"💬 Hubungi Penyedia Jasa":kind==="skill"?"💬 Hubungi Pemilik Keahlian":"💬 Kirim Pesan")+'</button></div><section class="post-comments" data-comments-for="'+p.id+'"><div class="comments-loading">Komentar belum dimuat. Tekan tombol Komentar untuk melihat.</div></section></article>'}).join(""):(filters.append?"":"<div class=\"feed-empty\">Belum ada postingan yang cocok.</div>");if(filters.append)$("feedList").insertAdjacentHTML("beforeend",html);else $("feedList").innerHTML=html;let more=$("loadMoreFeed");if(!more){more=document.createElement("button");more.id="loadMoreFeed";more.className="primary-action";more.type="button";more.textContent="Muat postingan lainnya";more.onclick=()=>loadFeed({append:true});$("feedList").after(more)}more.hidden=!feedHasMore;bindFeedActions();const commentSections=Array.from(document.querySelectorAll(".post-comments[data-comments-for]"));await Promise.allSettled(commentSections.map(section=>loadPostComments(section.dataset.commentsFor,false)))}catch(e){if(e.name!=="AbortError")$("feedList").innerHTML='<div class="feed-empty">'+esc(e.message)+'</div>'}}
+async function loadFeed(filters={}){if(!filters.append){feedRequestController?.abort();feedRequestController=new AbortController();filters={...filters,signal:feedRequestController.signal}}const type=$("feedType").value,city=$("feedCity").value.trim(),params=new URLSearchParams();if(type)params.set("type",type);if(city)params.set("city",city);const postType=filters.postType!==undefined?filters.postType:activePostFilter;if(postType)params.set("post_type",postType);const sharedPost=new URLSearchParams(location.search).get("post");if(sharedPost)params.set("post",sharedPost);params.set("limit","20");if(filters.append&&feedCursor){params.set("before",feedCursor.created_at);params.set("before_id",feedCursor.id)}else{params.set("offset",String(filters.append?feedOffset:0))}if(!filters.append){pauseActiveFeedVideo();feedVideoObserver?.disconnect();feedVideoObserver=null;feedImageObserver?.disconnect();feedImageObserver=null;feedOffset=0;feedCursor=null;$("feedList").innerHTML='<div class="feed-empty">Memuat postingan...</div>'}try{const rows=await api("/api/feed?"+params.toString(),{signal:filters.signal});feedOffset=(filters.append?feedOffset:0)+rows.length;if(rows.length)feedCursor={created_at:rows[rows.length-1].created_at,id:rows[rows.length-1].id};feedHasMore=rows.length===20;const html=rows.length?rows.map(p=>{const kind=p.post_kind||({LOWONGAN:"job",JASA:"service",KEAHLIAN:"skill",INFORMASI:"info"}[p.post_type]||"info"),label=p.post_type||({job:"LOWONGAN",service:"JASA",skill:"KEAHLIAN",info:"INFORMASI"}[kind]),wage=kind==="skill"||kind==="info"?"":p.wage_negotiable?"Bisa dinegosiasikan":money(p.wage_amount_idr);return '<article class="post-card" data-post-id="'+p.id+'"><div class="post-owner"><img class="post-avatar" src="'+esc(p.avatar_url||"")+'" alt="" onerror="this.style.display=\'none\'"><div class="post-owner-info"><a data-following="'+(p.is_following?"true":"false")+'" href="./public-profile.html?id='+encodeURIComponent(p.owner_id)+'">'+esc(p.full_name)+(p.is_verified?'<span class="verified-badge">✓ Terverifikasi</span>':'')+'</a><small>'+timeAgo(p.created_at)+'</small></div><span class="post-type">'+label+'</span></div>'+renderPostMedia(p)+'<p class="post-body">'+esc(p.body)+'</p><div class="post-meta">'+(p.city?'<span><b>KOTA</b> '+esc(p.city)+'</span>':'')+(p.address?'<span><b>ALAMAT</b> '+esc(p.address)+'</span>':'')+(p.category?'<span><b>'+p.category.toUpperCase()+'</b></span>':'')+(p.skill_name?'<span><b>KEAHLIAN</b> '+esc(p.skill_name)+'</span>':'')+(wage?'<span><b>UPAH</b> '+esc(wage)+'</span>':'')+'</div><div class="post-actions"><button type="button" class="post-like-button'+(p.is_liked?" is-liked":"")+'" data-action="like" data-id="'+p.id+'" data-liked="'+(p.is_liked?"true":"false")+'" aria-pressed="'+(p.is_liked?"true":"false")+'"><strong class="post-like-count">'+(p.like_count||0)+'</strong><span class="post-action-label">' +(p.is_liked?"💜 Suka":"🤍 Suka")+ '</span></button><button type="button" data-action="comment" data-id="'+p.id+'"><strong class="post-comment-count">'+(p.comment_count||0)+'</strong><span class="post-action-label">💬 Komentar</span></button><button type="button" data-action="share" data-id="'+p.id+'"><strong class="post-share-count">'+(p.share_count||0)+'</strong><span class="post-action-label">🔁 Bagikan</span></button><button type="button" data-save-post="'+p.id+'" data-saved="'+(p.is_saved?"true":"false")+'">'+(p.is_saved?"🔖 Tersimpan":"🔖 Simpan")+'</button><button type="button" data-report-post="'+p.id+'">🚩 Laporkan</button><button class="post-chat" type="button" data-chat="'+p.id+'">'+(kind==="service"?"💬 Hubungi Penyedia Jasa":kind==="skill"?"💬 Hubungi Pemilik Keahlian":"💬 Kirim Pesan")+'</button></div><section class="post-comments" data-comments-for="'+p.id+'"><div class="comments-loading">Komentar belum dimuat. Tekan tombol Komentar untuk melihat.</div></section></article>'}).join(""):(filters.append?"":"<div class=\"feed-empty\">Belum ada postingan yang cocok.</div>");if(filters.append)$("feedList").insertAdjacentHTML("beforeend",html);else $("feedList").innerHTML=html;let more=$("loadMoreFeed");if(!more){more=document.createElement("button");more.id="loadMoreFeed";more.className="primary-action";more.type="button";more.textContent="Muat postingan lainnya";more.onclick=()=>loadFeed({append:true});$("feedList").after(more)}more.hidden=!feedHasMore;bindFeedActions();const commentSections=Array.from(document.querySelectorAll(".post-comments[data-comments-for]"));await Promise.allSettled(commentSections.map(section=>loadPostComments(section.dataset.commentsFor,false)))}catch(e){if(e.name!=="AbortError")$("feedList").innerHTML='<div class="feed-empty">'+esc(e.message)+'</div>'}}
 function currentUserId(){try{return JSON.parse(localStorage.getItem("km_user")||"{}").id||""}catch{return ""}}
 let currentCommentProfilePromise=null;
 async function getCurrentCommentProfile(){if(!currentCommentProfilePromise)currentCommentProfilePromise=api("/api/profile").catch(()=>null);return currentCommentProfilePromise;}
@@ -216,28 +223,29 @@ async function loadPostComments(postId,showAll=false){
 }
 function bindFeedActions(){
   document.querySelectorAll(".post-comments[data-comments-for]").forEach(section=>{if(section.dataset.initialized)return;section.dataset.initialized="true";});
+ document.querySelectorAll(".post-gallery-item img[data-full-src]").forEach(image=>{
+  if(image.dataset.progressiveBound)return;image.dataset.progressiveBound="true";
+  image.dataset.thumbnailSrc=image.dataset.thumbnailSrc||image.currentSrc||image.src;
+  if(!feedImageObserver&&"IntersectionObserver" in window){
+   feedImageObserver=new IntersectionObserver(entries=>{for(const entry of entries){const img=entry.target;if(entry.isIntersecting){img.dataset.inView="true";loadVisiblePostImage(img);}else releasePostImage(img);}},{rootMargin:"120px 0px",threshold:0.01});
+  }
+  if(feedImageObserver)feedImageObserver.observe(image);
+  else {image.loading="lazy";image.addEventListener("click",()=>{image.src=image.dataset.fullSrc;},{once:true});}
+ });
  document.querySelectorAll("video.post-media[data-video-src]").forEach(video=>{
-  if(video.dataset.lazyBound)return;
-  video.dataset.lazyBound="true";
-  video.muted=true;video.defaultMuted=true;video.playsInline=true;video.setAttribute("muted","");video.setAttribute("playsinline","");
-  video.addEventListener("play",()=>{
-   document.querySelectorAll("video.post-media").forEach(other=>{if(other!==video&&!other.paused)other.pause()});
-   activeFeedVideo=video;
-  });
-  video.addEventListener("ended",()=>{if(activeFeedVideo===video)activeFeedVideo=null});
-  video.addEventListener("pause",()=>{if(activeFeedVideo===video)activeFeedVideo=null});
-  feedVideoCandidates.set(video,0);
+  if(video.dataset.lazyBound)return;video.dataset.lazyBound="true";video.playsInline=true;video.setAttribute("playsinline","");
+  const frame=video.closest(".post-video-frame"),playButton=frame?.querySelector(".post-video-play-overlay");
+  const startPlayback=()=>{
+   if(!video.dataset.loaded){video.src=video.dataset.videoSrc;video.dataset.loaded="true";video.load();}
+   video.controls=true;video.play().then(()=>{if(playButton)playButton.hidden=true;}).catch(()=>{if(playButton)playButton.hidden=false;toast("Video belum dapat diputar. Coba lagi.");});
+  };
+  playButton?.addEventListener("click",startPlayback);
+  video.addEventListener("play",()=>{document.querySelectorAll("video.post-media").forEach(other=>{if(other!==video&&!other.paused)other.pause()});activeFeedVideo=video;if(playButton)playButton.hidden=true;});
+  video.addEventListener("pause",()=>{if(activeFeedVideo===video)activeFeedVideo=null;if(playButton&&!video.ended)playButton.hidden=false;});
+  video.addEventListener("ended",()=>{if(activeFeedVideo===video)activeFeedVideo=null;if(playButton)playButton.hidden=false;});
+  if(!feedVideoObserver&&"IntersectionObserver" in window)feedVideoObserver=new IntersectionObserver(entries=>{for(const entry of entries){if(!entry.isIntersecting&&entry.target===activeFeedVideo)pauseActiveFeedVideo();}},{threshold:0.05});
   if(feedVideoObserver)feedVideoObserver.observe(video);
-  else if("IntersectionObserver" in window){
-   feedVideoObserver=new IntersectionObserver(entries=>{
-    for(const entry of entries)feedVideoCandidates.set(entry.target,entry.isIntersecting?entry.intersectionRatio:0);
-    let best=null,bestRatio=0;
-    for(const [candidate,ratio] of feedVideoCandidates){if(!candidate.isConnected){feedVideoCandidates.delete(candidate);continue}if(ratio>bestRatio){best=candidate;bestRatio=ratio}}
-    if(!best||bestRatio<0.5){pauseActiveFeedVideo();return;}
-    activateFeedVideo(best);
-   },{threshold:[0,0.15,0.3,0.5,0.65,0.8,1]});
-   feedVideoObserver.observe(video);
-  }else bindFeedVideoFallback();
+  frame?.querySelector(".post-video-fullscreen")?.addEventListener("click",()=>{if(document.fullscreenElement===frame){document.exitFullscreen?.();return;}(frame.requestFullscreen||frame.webkitRequestFullscreen)?.call(frame);});
  });
 
  document.querySelectorAll(".post-card[data-post-id]").forEach(card=>{
