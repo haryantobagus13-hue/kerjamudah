@@ -11,7 +11,28 @@ box.querySelectorAll("[data-edit]").forEach(b=>b.onclick=async()=>{const p=posts
 box.querySelectorAll("[data-delete]").forEach(b=>b.onclick=async()=>{if(!confirm("Hapus postingan ini?"))return;b.disabled=true;try{await api("/api/feed/posts/"+encodeURIComponent(b.dataset.delete),{method:"DELETE"});await loadPosts()}catch(e){alert(e.message)}finally{b.disabled=false}});
 }
 async function loadPosts(){posts=await api("/api/profile/posts")||[];renderPosts()}
-async function load(){try{profile=await api("/api/profile");$("myName").textContent=profile.full_name||"Pengguna KerjaMudah";$("myUsername").textContent=profile.username?"@"+profile.username:"";$("myBio").textContent=profile.bio||"";const avatar=$("myAvatar");if(profile.avatar_url){avatar.style.backgroundImage='url("'+String(profile.avatar_url).replace(/["\\]/g,"")+'")';avatar.textContent=""}else avatar.textContent=initials(profile.full_name);
+async function uploadProfilePhoto(kind,input){
+ const file=input.files?.[0];if(!file)return;
+ if(!["image/jpeg","image/png","image/webp"].includes(file.type)){alert("Pilih foto JPG, PNG, atau WebP.");input.value="";return}
+ if(file.size>5*1024*1024){alert("Ukuran foto maksimal 5 MB.");input.value="";return}
+ const status=$("myProfilePhotoStatus");status.textContent="Mengunggah "+(kind==="cover"?"foto sampul":"foto profil")+"…";
+ try{
+  const response=await fetch(API_BASE+"/api/profile/"+kind,{method:"POST",headers:{authorization:"Bearer "+token(),"content-type":file.type,"x-upload-id":crypto.randomUUID()},body:file});
+  const payload=await response.json().catch(()=>null);
+  if(!response.ok||!payload?.ok)throw new Error(payload?.message||"Foto belum berhasil disimpan.");
+  const url=payload.data?.[kind+"_url"];if(!url)throw new Error("Server tidak mengembalikan alamat foto.");
+  if(kind==="cover"){
+   profile.cover_url=url;let image=$("myCoverImage");if(!image){image=document.createElement("img");image.id="myCoverImage";image.className="my-cover-image";image.alt="Foto sampul profil";$("myCover").prepend(image)}image.src=url;
+  }else{
+   profile.avatar_url=url;const avatar=$("myAvatar");avatar.style.backgroundImage='url("'+url.replace(/["\\]/g,"")+'")';avatar.textContent="";
+  }
+  status.textContent=(kind==="cover"?"Foto sampul":"Foto profil")+" berhasil disimpan permanen.";
+ }catch(error){status.textContent=error.message;alert(error.message)}
+ finally{input.value=""}
+}
+$("myCoverFile")?.addEventListener("change",event=>uploadProfilePhoto("cover",event.currentTarget));
+$("myAvatarFile")?.addEventListener("change",event=>uploadProfilePhoto("avatar",event.currentTarget));
+async function load(){try{profile=await api("/api/profile");$("myName").textContent=profile.full_name||"Pengguna KerjaMudah";$("myUsername").textContent=profile.username?"@"+profile.username:"";$("myBio").textContent=profile.bio||"";const cover=$("myCover");if(profile.cover_url){const image=document.createElement("img");image.id="myCoverImage";image.className="my-cover-image";image.alt="Foto sampul profil";image.src=profile.cover_url;cover.prepend(image)}const avatar=$("myAvatar");if(profile.avatar_url){avatar.style.backgroundImage='url("'+String(profile.avatar_url).replace(/["\\]/g,"")+'")';avatar.textContent=""}else avatar.textContent=initials(profile.full_name);
 for(const [key,id] of [["friend_count","myFriends"],["followers_count","myFollowers"],["following_count","myFollowing"]])$(id).textContent=Number(profile[key]||0).toLocaleString("id-ID");
 for(const [type,id] of [["friends","myFriendsLink"],["followers","myFollowersLink"],["following","myFollowingLink"]])$(id).href="./connections.html?id="+encodeURIComponent(profile.id)+"&type="+type;
 renderAbout(profile);await loadPosts();
