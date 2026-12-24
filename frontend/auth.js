@@ -15,7 +15,7 @@ function isNativeCapacitorApp(){
   if(capacitor?.isNativePlatform?.()===true)return true;
   if(capacitor?.getPlatform?.()==="android")return true;
  }catch{}
- return Boolean(capacitor)&&/Android/i.test(navigator.userAgent||"")&&/;\\s*wv\\)/i.test(navigator.userAgent||"");
+ return Boolean(capacitor)&&/Android/i.test(navigator.userAgent||"")&&/;\s*wv\)/i.test(navigator.userAgent||"");
 }
 const statusEl=document.getElementById("status");
 const submitButton=form?.querySelector('button[type="submit"]');
