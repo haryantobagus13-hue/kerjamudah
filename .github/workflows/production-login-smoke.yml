@@ -1,0 +1,59 @@
+name: KerjaMudah production login browser smoke test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "frontend/auth.js"
+      - "frontend/session.js"
+      - "frontend/login.html"
+      - "frontend/auth.css"
+      - ".github/workflows/production-login-smoke.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  browser-login-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install browser test dependencies
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+      - name: Test production login page and email login request
+        run: |
+          node --input-type=module <<'NODE'
+          import { chromium } from "playwright";
+          const browser = await chromium.launch({ headless: true });
+          const page = await browser.newPage();
+          const errors = [];
+          const failedRequests = [];
+          const authResponses = [];
+          page.on("pageerror", e => errors.push(e.message));
+          page.on("requestfailed", r => failedRequests.push({url:r.url(),error:r.failure()?.errorText}));
+          page.on("response", r => { if(r.url().includes("/api/auth/login")) authResponses.push({status:r.status(),url:r.url()}); });
+          try {
+            await page.goto("https://kerjamudah.pages.dev/login.html?smoke=1", {waitUntil:"domcontentloaded",timeout:45000});
+            await page.getByRole("button",{name:/Lanjutkan dengan Email/i}).click();
+            await page.locator("#loginForm input[name=email]").fill("login-smoke-invalid@example.invalid");
+            await page.locator("#loginForm input[name=password]").fill("InvalidSmokePassword123!");
+            await page.locator("#emailPasswordSubmit").click();
+            await page.waitForFunction(() => {
+              const s=document.querySelector("#status")?.textContent || "";
+              return s.includes("Email atau kata sandi salah") || s.includes("server") || s.includes("Permintaan");
+            }, null, {timeout:20000});
+            const status=(await page.locator("#status").innerText()).trim();
+            if(!status.includes("Email atau kata sandi salah")) throw new Error("Login API returned unexpected result: "+status);
+            if(!authResponses.length || authResponses[0].status!==401) throw new Error("Production auth endpoint did not return expected 401 for invalid test credentials: "+JSON.stringify(authResponses));
+            if(errors.length) throw new Error("Browser JavaScript errors: "+errors.join(" | "));
+            console.log("Login page loads, email form submits, CORS/API responds, invalid credentials rejected safely.");
+          } finally { await browser.close(); }
+          NODE
