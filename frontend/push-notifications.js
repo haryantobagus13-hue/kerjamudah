@@ -5,7 +5,9 @@
   if (!isNativeAndroid) return;
   const Push = window.Capacitor?.Plugins?.PushNotifications || window.Capacitor?.PushNotifications;
   if (!Push?.requestPermissions || !Push?.register) return;
-  const apiBase = window.KERJAMUDAH_API_BASE || "https://kerjamudah-api-test.haryantobagus13.workers.dev";
+  const host = location.hostname;
+  const useTestApi = (host !== "kerjamudah.pages.dev" && host.endsWith(".kerjamudah.pages.dev")) || (host === "localhost" && location.protocol !== "capacitor:");
+  const apiBase = window.KERJAMUDAH_API_BASE || (useTestApi ? "https://kerjamudah-api-test.haryantobagus13.workers.dev" : "https://kerjamudah-api.haryantobagus13.workers.dev");
   let registeredToken = "";
   const getToken = () => localStorage.getItem("km_token") || localStorage.getItem("kerjamudah_token") || "";
   async function saveToken(value) {
