@@ -25,7 +25,7 @@ export async function handleEmailOtpRoutes({req,path,sql,env,createSession,issue
    resend_after=EXCLUDED.resend_after,
    request_count=CASE WHEN email_login_otps.window_started_at<now()-interval '15 minutes' THEN 1 ELSE email_login_otps.request_count+1 END,
    window_started_at=CASE WHEN email_login_otps.window_started_at<now()-interval '15 minutes' THEN now() ELSE email_login_otps.window_started_at END,
-   attempts=0,updated_at=now()
+   attempts=0,consumed_at=NULL,updated_at=now()
    WHERE email_login_otps.resend_after<=now() AND (email_login_otps.window_started_at<now()-interval '15 minutes' OR email_login_otps.request_count<5)
    RETURNING email`;
   if(!reserved.length){
@@ -62,11 +62,11 @@ export async function handleEmailOtpRoutes({req,path,sql,env,createSession,issue
  const found=await sql`SELECT id,email,full_name,role,is_active FROM users WHERE lower(email)=${email} LIMIT 1`;
  if(intent==="register"&&found.length)return response({ok:false,message:"Email sudah terdaftar. Silakan masuk menggunakan email tersebut."},409);
  if(intent==="login"&&!found.length)return response({ok:false,message:"Email belum terdaftar. Silakan buat akun terlebih dahulu."},404);
+ if(found.length&&!found[0].is_active)return response({ok:false,message:"Akun ini tidak aktif. Hubungi bantuan KerjaMudah."},403);
  const claimed=await sql`UPDATE email_login_otps SET code_hash=NULL,consumed_at=now(),updated_at=now() WHERE email=${email} AND code_hash=${candidate} AND consumed_at IS NULL AND expires_at>now() RETURNING email`;
  if(!claimed.length)return response({ok:false,message:"Kode OTP sudah digunakan. Minta kode baru jika perlu."},400);
  let user;
  if(found.length){
-  if(!found[0].is_active)return response({ok:false,message:"Akun ini tidak aktif. Hubungi bantuan KerjaMudah."},403);
   user={id:found[0].id,email:found[0].email,full_name:found[0].full_name,role:found[0].role};
  }else{
   const displayName=intent==="register"?requestedName:(email.split("@")[0].replace(/[._-]+/g," ").trim().slice(0,100)||"Pengguna KerjaMudah");
