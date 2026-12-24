@@ -1,6 +1,6 @@
 (() => {
 "use strict";
-const useTestApi=location.hostname.includes("feat-social-purple-redesign")||location.hostname==="localhost"||location.protocol==="capacitor:";
+const useTestApi=(location.hostname!=="kerjamudah.pages.dev"&&location.hostname.endsWith(".kerjamudah.pages.dev"))||location.hostname==="localhost"||location.protocol==="capacitor:";
 const API_BASE=window.KERJAMUDAH_API_BASE||(useTestApi?"https://kerjamudah-api-test.haryantobagus13.workers.dev":"https://kerjamudah-api.haryantobagus13.workers.dev");
 const FIREBASE_API_KEY="AIzaSyAabv2co67g_-D1E3O9USPfCK2I2Xyr8bc";
 const registerForm=document.getElementById("registerForm");
