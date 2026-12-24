@@ -1,0 +1,29 @@
+name = "kerjamudah-api"
+main = "src/index.js"
+compatibility_date = "2026-12-21"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+APP_ENV = "production"
+CORS_ORIGINS = "https://kerjamudah.pages.dev,https://localhost,capacitor://localhost"
+AWS_ENDPOINT_URL_S3 = "https://br-still-sound-bij2u48d.storage.c-5.ap-southeast-1.aws.neon.tech"
+AWS_REGION = "ap-southeast-1"
+
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 0.1
+
+[[durable_objects.bindings]]
+name = "CHAT_INBOX"
+class_name = "ChatInbox"
+
+[[migrations]]
+tag = "v1-chat-inbox"
+new_sqlite_classes = ["ChatInbox"]
