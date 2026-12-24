@@ -45,6 +45,9 @@ jobs:
       - name: Install Capacitor dependencies
         run: npm install --no-audit --no-fund
 
+      - name: Bundle native Firebase Authentication bridge for the static frontend
+        run: npx esbuild frontend/native-auth-entry.js --bundle --format=esm --outfile=frontend/native-auth.bundle.js --platform=browser --target=es2020
+
       - name: Add Android platform
         run: npx cap add android
       - name: Enable native Firebase Google authentication dependency
