@@ -21,6 +21,7 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     const rows = await sql`
       SELECT p.id,p.owner_id,p.post_type,p.category,p.city,p.address,p.body,p.wage_amount_idr,p.wage_negotiable,
              p.skill_name,p.media_url,p.media_type,p.created_at,u.full_name,u.username,u.is_verified,
+             COALESCE((SELECT json_agg(json_build_object('media_url',pm.media_key,'media_type',pm.media_type,'sort_order',pm.sort_order) ORDER BY pm.sort_order) FROM feed_post_media pm WHERE pm.post_id=p.id),'[]'::json) AS media_items,
              EXISTS(SELECT 1 FROM user_follows f WHERE f.follower_id=${viewer?.sub||null} AND f.followed_id=p.owner_id) AS is_following,
              EXISTS(SELECT 1 FROM saved_feed_posts s WHERE s.user_id=${viewer?.sub||null} AND s.post_id=p.id) AS is_saved,u.username,
              up.avatar_url,CASE WHEN up.public_bio THEN up.bio ELSE NULL END AS bio,CASE WHEN up.public_skills THEN up.skills ELSE ARRAY[]::text[] END AS skills,
@@ -37,10 +38,12 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
         AND (${viewer?.sub||null}::uuid IS NULL OR NOT EXISTS(SELECT 1 FROM user_blocks b WHERE (b.blocker_id=${viewer?.sub||null} AND b.blocked_id=p.owner_id) OR (b.blocker_id=p.owner_id AND b.blocked_id=${viewer?.sub||null})))
       ORDER BY p.created_at DESC,p.id DESC
       LIMIT ${limit} OFFSET ${beforeDate?0:offset}`;
-    const data = await Promise.all(rows.map(async r => ({
-      ...r, avatar_url: await avatarReadUrl(env,r.avatar_url), media_url: r.media_url ? await avatarReadUrl(env,r.media_url) : null, media_thumbnail_url: r.media_url ? await avatarReadUrl(env,r.media_url+".thumb.jpg") : null,
-      post_kind: r.post_type, post_type: ({job:"LOWONGAN",service:"JASA",skill:"KEAHLIAN",info:"INFORMASI"})[r.post_type] || String(r.category||"").toUpperCase()
-    })));
+    const data = await Promise.all(rows.map(async r => {
+      const gallery=Array.isArray(r.media_items)?r.media_items:[];
+      const media_items=await Promise.all(gallery.map(async item=>({...item,media_url:await avatarReadUrl(env,item.media_url),media_thumbnail_url:await avatarReadUrl(env,item.media_url+".thumb.jpg")})));
+      if(!media_items.length&&r.media_url)media_items.push({media_url:await avatarReadUrl(env,r.media_url),media_type:r.media_type,media_thumbnail_url:await avatarReadUrl(env,r.media_url+".thumb.jpg"),sort_order:0});
+      return {...r,avatar_url:await avatarReadUrl(env,r.avatar_url),media_url:r.media_url?await avatarReadUrl(env,r.media_url):null,media_thumbnail_url:r.media_url?await avatarReadUrl(env,r.media_url+".thumb.jpg"):null,media_items,post_kind:r.post_type,post_type:({job:"LOWONGAN",service:"JASA",skill:"KEAHLIAN",info:"INFORMASI"})[r.post_type]||String(r.category||"").toUpperCase()};
+    }));
     return json({ok:true,data});
   }
   if(path==="/api/feed/media/multipart"&&req.method==="POST"){
@@ -113,7 +116,7 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     let b;try{b=await readJson(req)}catch{return fail("Format permintaan tidak valid.");}
     const key=String(b.media_key||"");
     if(!key.startsWith("feed-media/"+user.sub+"/")||key.includes(".."))return fail("Media tidak valid.",403);
-    const used=await sql`SELECT id FROM feed_posts WHERE owner_id=${user.sub} AND media_url=${key} AND status='published' UNION ALL SELECT id FROM feed_post_drafts WHERE owner_id=${user.sub} AND media_key=${key} LIMIT 1`;
+    const used=await sql`SELECT id FROM feed_posts WHERE owner_id=${user.sub} AND media_url=${key} AND status='published' UNION ALL SELECT p.id FROM feed_posts p JOIN feed_post_media pm ON pm.post_id=p.id WHERE p.owner_id=${user.sub} AND pm.media_key=${key} AND p.status='published' UNION ALL SELECT id FROM feed_post_drafts WHERE owner_id=${user.sub} AND media_key=${key} LIMIT 1`;
     if(used.length)return fail("Media sudah digunakan oleh postingan.",409);
     await storageDelete(env,key);try{await storageDelete(env,key+".thumb.jpg")}catch{}return json({ok:true});
   }
@@ -127,6 +130,9 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     const address = String(b.address||"").trim().slice(0,250);
     const skill = String(b.skill_name||"").trim().slice(0,100);
     const mediaKey=String(b.media_key||"").trim(),mediaType=String(b.media_type||"");
+    const mediaItems=Array.isArray(b.media_items)?b.media_items:[];
+    if(mediaItems.length>10)return fail("Maksimal 10 foto dalam satu postingan.");
+    const normalizedMedia=mediaItems.map((item,index)=>({media_key:String(item?.media_key||"").trim(),media_type:String(item?.media_type||""),sort_order:index}));
     const negotiable = b.wage_negotiable === true;
     const wage = b.wage_amount_idr === "" || b.wage_amount_idr == null ? null : Number(b.wage_amount_idr);
     if (!["job","service","skill","info"].includes(postType)) return fail("Jenis postingan tidak valid.");
@@ -137,11 +143,22 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
     if (postType==="skill" && !skill) return fail("Keahlian Anda wajib diisi.");
     if(mediaKey&&(!mediaKey.startsWith("feed-media/"+user.sub+"/")||mediaKey.includes("..")||!["image","video"].includes(mediaType)))return fail("Media postingan tidak valid atau bukan milik akunmu.");
     if(!mediaKey&&mediaType)return fail("Data media tidak lengkap.");
-    const rows = await sql`INSERT INTO feed_posts(owner_id,post_type,category,city,address,body,wage_amount_idr,wage_negotiable,skill_name,media_url,media_type)
+    if(normalizedMedia.some(item=>!item.media_key.startsWith("feed-media/"+user.sub+"/")||item.media_key.includes("..")||item.media_type!=="image"))return fail("Setiap lampiran galeri harus berupa foto milik akunmu.");
+    if(normalizedMedia.length&&(mediaKey||mediaType))return fail("Pilih satu video atau maksimal 10 foto, jangan dicampur.");
+    const firstMediaKey=normalizedMedia[0]?.media_key||mediaKey,firstMediaType=normalizedMedia[0]?.media_type||mediaType;
+    const rows = await sql`WITH new_post AS (
+      INSERT INTO feed_posts(owner_id,post_type,category,city,address,body,wage_amount_idr,wage_negotiable,skill_name,media_url,media_type)
       VALUES(${user.sub},${postType},${["skill","info"].includes(postType)?null:category},${["skill","info"].includes(postType)?null:city},${["skill","info"].includes(postType)?null:address},${body},
-      ${["skill","info"].includes(postType)||negotiable?null:wage},${["skill","info"].includes(postType)?false:negotiable},${postType==="skill"?skill:null},${mediaKey||null},${mediaKey?mediaType:null})
-      RETURNING id,post_type,category,city,address,body,wage_amount_idr,wage_negotiable,skill_name,media_url,media_type,created_at`;
-    return json({ok:true,data:rows[0]},201);
+      ${["skill","info"].includes(postType)||negotiable?null:wage},${["skill","info"].includes(postType)?false:negotiable},${postType==="skill"?skill:null},${firstMediaKey||null},${firstMediaKey?firstMediaType:null})
+      RETURNING id,post_type,category,city,address,body,wage_amount_idr,wage_negotiable,skill_name,media_url,media_type,created_at
+    ), inserted_media AS (
+      INSERT INTO feed_post_media(post_id,media_key,media_type,sort_order)
+      SELECT p.id,m.media_key,m.media_type,m.sort_order FROM new_post p
+      CROSS JOIN jsonb_to_recordset(${JSON.stringify(normalizedMedia)}::jsonb) AS m(media_key text,media_type text,sort_order integer)
+      RETURNING post_id
+    )
+    SELECT * FROM new_post`;
+    return json({ok:true,data:{...rows[0],media_items:normalizedMedia.map(({media_key,media_type,sort_order})=>({media_url:media_key,media_type,sort_order}))}},201);
   }
   const ownPostMatch=path.match(/^\/api\/feed\/posts\/([0-9a-f-]{36})$/i);
   if(ownPostMatch&&req.method==="PATCH"){

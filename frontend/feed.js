@@ -2,7 +2,7 @@ const API_BASE=window.KERJAMUDAH_API_BASE||(location.hostname.includes("feat-soc
 const $=id=>document.getElementById(id),token=()=>localStorage.getItem("km_token")||localStorage.getItem("kerjamudah_token")||"";
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=n=>new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(Number(n||0));
-let activeConversation=null,activePostFilter="",activeDraftId=null,activeDraftMedia=null,feedOffset=0,feedHasMore=false,feedRequestController=null,feedCursor=null;
+let activeConversation=null,activePostFilter="",activeDraftId=null,activeDraftMedia=null,selectedPostFiles=[],feedOffset=0,feedHasMore=false,feedRequestController=null,feedCursor=null,activeGalleryItems=[],activeGalleryIndex=0;
 async function api(path,options={}){const headers={...(options.body?{"content-type":"application/json"}:{}),...(options.headers||{})};if(token())headers.authorization="Bearer "+token();const r=await fetch(API_BASE+path,{...options,headers});const j=await r.json().catch(()=>null);if(!r.ok||!j?.ok)throw new Error(j?.message||"Permintaan belum berhasil.");return j.data}
 function toast(s){const el=$("feedToast");el.textContent=s;el.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("show"),3000)}
 function requireAuth(){if(!token()){window.KM_SESSION?.requireLogin("Masuk atau daftar untuk menggunakan fitur ini.");return false}return true}
@@ -107,9 +107,34 @@ async function uploadPostMedia(file){
  return uploaded;
 }
 function renderPostMedia(p){
- if(!p.media_url)return "";
- if(p.media_type==="image")return '<img class="post-media" src="'+esc(p.media_thumbnail_url||p.media_url)+'" data-original="'+esc(p.media_url)+'" onerror="if(this.dataset.original){this.onerror=null;this.src=this.dataset.original}" alt="Media postingan" loading="lazy" decoding="async">';
- return '<video class="post-media" controls playsinline preload="none" poster="'+esc(p.media_thumbnail_url||"")+'" data-video-src="'+esc(p.media_url)+'" aria-label="Video postingan"></video>';
+ const items=Array.isArray(p.media_items)&&p.media_items.length?p.media_items:(p.media_url?[{media_url:p.media_url,media_type:p.media_type,media_thumbnail_url:p.media_thumbnail_url}]:[]);
+ if(!items.length)return "";
+ if(items[0].media_type==="video")return '<video class="post-media" controls playsinline preload="none" poster="'+esc(items[0].media_thumbnail_url||"")+'" data-video-src="'+esc(items[0].media_url)+'" aria-label="Video postingan"></video>';
+ const visible=items.slice(0,4),galleryClass=items.length===1?"post-gallery post-gallery-single":"post-gallery";
+ return '<div class="'+galleryClass+'" data-gallery-count="'+items.length+'">'+visible.map((item,index)=>'<button type="button" class="post-gallery-item" data-gallery-index="'+index+'" data-full="'+esc(item.media_url)+'" aria-label="Lihat foto '+(index+1)+' dari '+items.length+'"><img src="'+esc(item.media_thumbnail_url||item.media_url)+'" alt="Foto postingan '+(index+1)+'" loading="lazy" decoding="async">'+(index===3&&items.length>4?'<span class="post-gallery-more">+'+(items.length-4)+'</span>':"")+'</button>').join("")+'</div>';
+}
+function showPostGallery(items,index=0){
+ if(!items.length)return;
+ activeGalleryItems=items;activeGalleryIndex=Math.max(0,Math.min(index,items.length-1));
+ let dialog=$("postGalleryViewer");
+ if(!dialog){dialog=document.createElement("dialog");dialog.id="postGalleryViewer";dialog.className="post-gallery-viewer";dialog.innerHTML='<button type="button" class="gallery-viewer-close" aria-label="Tutup">×</button><button type="button" class="gallery-viewer-nav gallery-viewer-prev" aria-label="Foto sebelumnya">‹</button><img class="gallery-viewer-image" alt="Foto postingan ukuran penuh"><button type="button" class="gallery-viewer-nav gallery-viewer-next" aria-label="Foto berikutnya">›</button><p class="gallery-viewer-count"></p>';document.body.append(dialog);dialog.querySelector(".gallery-viewer-close").onclick=()=>dialog.close();dialog.querySelector(".gallery-viewer-prev").onclick=()=>showPostGallery(activeGalleryItems,activeGalleryIndex-1);dialog.querySelector(".gallery-viewer-next").onclick=()=>showPostGallery(activeGalleryItems,activeGalleryIndex+1);}
+ const image=dialog.querySelector(".gallery-viewer-image");image.src=activeGalleryItems[activeGalleryIndex].media_url;dialog.querySelector(".gallery-viewer-count").textContent=(activeGalleryIndex+1)+" / "+activeGalleryItems.length;dialog.querySelector(".gallery-viewer-prev").hidden=activeGalleryItems.length<2||activeGalleryIndex===0;dialog.querySelector(".gallery-viewer-next").hidden=activeGalleryItems.length<2||activeGalleryIndex===activeGalleryItems.length-1;
+ if(!dialog.open)dialog.showModal();
+}
+function syncPostMediaInput(){const input=$("postMedia");if(!input)return;const transfer=new DataTransfer();selectedPostFiles.forEach(file=>transfer.items.add(file));input.files=transfer.files;}
+function renderPostMediaPreview(){
+ const preview=$("postMediaPreview");if(!preview)return;
+ preview.innerHTML=selectedPostFiles.map((file,index)=>'<div class="post-media-preview-item"><img src="'+esc(URL.createObjectURL(file))+'" alt="Pratinjau lampiran '+(index+1)+'"><button type="button" data-remove-post-media="'+index+'" aria-label="Hapus lampiran '+(index+1)+'">×</button></div>').join("");
+ preview.querySelectorAll("[data-remove-post-media]").forEach(button=>button.addEventListener("click",()=>{selectedPostFiles.splice(Number(button.dataset.removePostMedia),1);syncPostMediaInput();renderPostMediaPreview();}));
+ $("postMediaCount").textContent=selectedPostFiles.length?selectedPostFiles.length+" dari 10 lampiran dipilih":"Belum ada foto atau video dipilih";
+}
+function setPostMediaFiles(files,append=false){
+ const incoming=Array.from(files||[]),next=append?[...selectedPostFiles,...incoming]:incoming;
+ const hasVideo=next.some(file=>file.type.startsWith("video/"));
+ if(hasVideo&&next.length>1){toast("Video harus diunggah sendiri, tidak digabung dengan foto.");return;}
+ if(next.length>10){toast("Maksimal 10 foto dalam satu postingan.");return;}
+ if(next.some(file=>!file.type.startsWith("image/")&&!file.type.startsWith("video/"))){toast("Format media tidak didukung.");return;}
+ selectedPostFiles=next;syncPostMediaInput();renderPostMediaPreview();
 }
 async function loadFeed(filters={}){if(!filters.append){feedRequestController?.abort();feedRequestController=new AbortController();filters={...filters,signal:feedRequestController.signal}}const type=$("feedType").value,city=$("feedCity").value.trim(),params=new URLSearchParams();if(type)params.set("type",type);if(city)params.set("city",city);const postType=filters.postType!==undefined?filters.postType:activePostFilter;if(postType)params.set("post_type",postType);const sharedPost=new URLSearchParams(location.search).get("post");if(sharedPost)params.set("post",sharedPost);params.set("limit","20");if(filters.append&&feedCursor){params.set("before",feedCursor.created_at);params.set("before_id",feedCursor.id)}else{params.set("offset",String(filters.append?feedOffset:0))}if(!filters.append){feedOffset=0;feedCursor=null;$("feedList").innerHTML='<div class="feed-empty">Memuat postingan...</div>'}try{const rows=await api("/api/feed?"+params.toString(),{signal:filters.signal});feedOffset=(filters.append?feedOffset:0)+rows.length;if(rows.length)feedCursor={created_at:rows[rows.length-1].created_at,id:rows[rows.length-1].id};feedHasMore=rows.length===20;const html=rows.length?rows.map(p=>{const label=p.post_type, wage=p.post_type==="KEAHLIAN"?"":p.wage_negotiable?"Bisa dinegosiasikan":money(p.wage_amount_idr);return '<article class="post-card" data-post-id="'+p.id+'"><div class="post-owner"><img class="post-avatar" src="'+esc(p.avatar_url||"")+'" alt="" onerror="this.style.display=\'none\'"><div class="post-owner-info"><a data-following="'+(p.is_following?"true":"false")+'" href="./public-profile.html?id='+encodeURIComponent(p.owner_id)+'">'+esc(p.full_name)+(p.is_verified?'<span class="verified-badge">✓ Terverifikasi</span>':'')+'</a><small>'+timeAgo(p.created_at)+'</small></div><span class="post-type">'+label+'</span></div>'+renderPostMedia(p)+'<p class="post-body">'+esc(p.body)+'</p><div class="post-meta">'+(p.city?'<span><b>KOTA</b> '+esc(p.city)+'</span>':'')+(p.address?'<span><b>ALAMAT</b> '+esc(p.address)+'</span>':'')+(p.category?'<span><b>'+p.category.toUpperCase()+'</b></span>':'')+(p.skill_name?'<span><b>KEAHLIAN</b> '+esc(p.skill_name)+'</span>':'')+(wage?'<span><b>UPAH</b> '+esc(wage)+'</span>':'')+'</div><div class="post-actions"><button type="button" data-action="like" data-id="'+p.id+'">♡ '+(p.like_count||0)+' Suka</button><button type="button" data-action="comment" data-id="'+p.id+'">Komentar · '+(p.comment_count||0)+'</button><button type="button" data-action="share" data-id="'+p.id+'">Bagikan</button><button type="button" data-save-post="'+p.id+'" data-saved="'+(p.is_saved?"true":"false")+'">'+(p.is_saved?"Tersimpan":"Simpan")+'</button><button type="button" data-report-post="'+p.id+'">Laporkan</button><button class="post-chat" type="button" data-chat="'+p.id+'">'+(p.post_type==="job"?"Kirim Pesan":p.post_type==="service"?"Hubungi Penyedia Jasa":p.post_type==="skill"?"Hubungi Pemilik Keahlian":"Kirim Pesan")+'</button></div><section class="post-comments" data-comments-for="'+p.id+'"><div class="comments-loading">Memuat komentar...</div></section></article>'}).join(""):(filters.append?"":"<div class=\"feed-empty\">Belum ada postingan yang cocok.</div>");if(filters.append)$("feedList").insertAdjacentHTML("beforeend",html);else $("feedList").innerHTML=html;let more=$("loadMoreFeed");if(!more){more=document.createElement("button");more.id="loadMoreFeed";more.className="primary-action";more.type="button";more.textContent="Muat postingan lainnya";more.onclick=()=>loadFeed({append:true});$("feedList").after(more)}more.hidden=!feedHasMore;bindFeedActions()}catch(e){if(e.name!=="AbortError")$("feedList").innerHTML='<div class="feed-empty">'+esc(e.message)+'</div>'}}
 function currentUserId(){try{return JSON.parse(localStorage.getItem("km_user")||"{}").id||""}catch{return ""}}
@@ -165,6 +190,8 @@ function bindFeedActions(){
   }
  });
  document.querySelectorAll(".post-card").forEach(card=>{
+  const gallery=card.querySelector(".post-gallery");
+  if(gallery&&!gallery.dataset.viewerBound){gallery.dataset.viewerBound="true";gallery.querySelectorAll(".post-gallery-item").forEach(button=>button.addEventListener("click",()=>{const items=Array.from(gallery.querySelectorAll(".post-gallery-item")).map(item=>({media_url:item.dataset.full,media_type:"image"}));showPostGallery(items,Number(button.dataset.galleryIndex||0));}));}
   const link=card.querySelector(".post-owner-info a");if(!link)return;
   const ownerId=new URL(link.href).searchParams.get("id");if(!ownerId)return;
   const button=document.createElement("button");button.type="button";button.dataset.followOwner=ownerId;
@@ -189,24 +216,29 @@ function bindFeedActions(){
   section?.scrollIntoView({behavior:"smooth",block:"center"});
  });
 }
-function openCreate(type){if(!requireAuth())return;$("createForm").reset();const titles={job:"Cari Pekerja / Lowongan Pekerjaan",service:"Cari Jasa",skill:"Tawarkan Keahlian",info:"Bagikan Informasi / Pengalaman Pekerjaan"};$("createTitle").textContent=titles[type];$("postType").value=type;$("categoryLabel").hidden=!["job","service"].includes(type);$("cityLabel").hidden=!["job","service"].includes(type);$("postCity").required=["job","service"].includes(type);$("addressLabel").hidden=!["job","service"].includes(type);$("postAddress").value="";$("skillLabel").hidden=type!=="skill";$("skillName").required=type==="skill";$("wageLabel").hidden=!["job","service"].includes(type);$("wageAmount").required=["job","service"].includes(type);$("wageAmount").disabled=false;$("wageNegotiable").checked=false;$("createStatus").textContent="";activeDraftId=null;activeDraftMedia=null;$("createDialog").showModal();loadDrafts()}
+function openCreate(type){if(!requireAuth())return;$("createForm").reset();selectedPostFiles=[];renderPostMediaPreview();const titles={job:"Cari Pekerja / Lowongan Pekerjaan",service:"Cari Jasa",skill:"Tawarkan Keahlian",info:"Bagikan Informasi / Pengalaman Pekerjaan"};$("createTitle").textContent=titles[type];$("postType").value=type;$("categoryLabel").hidden=!["job","service"].includes(type);$("cityLabel").hidden=!["job","service"].includes(type);$("postCity").required=["job","service"].includes(type);$("addressLabel").hidden=!["job","service"].includes(type);$("postAddress").value="";$("skillLabel").hidden=type!=="skill";$("skillName").required=type==="skill";$("wageLabel").hidden=!["job","service"].includes(type);$("wageAmount").required=["job","service"].includes(type);$("wageAmount").disabled=false;$("wageNegotiable").checked=false;$("createStatus").textContent="";activeDraftId=null;activeDraftMedia=null;$("createDialog").showModal();loadDrafts()}
 $("createForm").addEventListener("submit",async e=>{
  e.preventDefault();if(!requireAuth())return;
  const b=e.currentTarget.querySelector('[type="submit"]');b.disabled=true;
  $("createStatus").textContent="Menerbitkan postingan...";
- let media=null,uploadedThisAttempt=false;
+ let media=null,uploadedMedia=[],uploadedThisAttempt=false;
  const data={post_type:$("postType").value,category:$("postCategory").value,city:$("postCity").value.trim(),address:$("postAddress").value.trim(),skill_name:$("skillName").value.trim(),body:$("postBody").value.trim(),wage_negotiable:$("wageNegotiable").checked,wage_amount_idr:$("wageAmount").value};
  if(data.wage_negotiable)data.wage_amount_idr=null;if(data.post_type==="info"){data.category=null;data.city="";data.address="";data.wage_amount_idr=null;data.wage_negotiable=false;data.skill_name="";}
  try{
-  const file=$("postMedia").files[0]||$("postCameraFile")?.files[0];if(file){media=await uploadPostMedia(file);uploadedThisAttempt=true}else media=activeDraftMedia;
-  if(media){data.media_key=media.media_key;data.media_type=media.media_type}
+  if(selectedPostFiles.length){
+   if(selectedPostFiles.length>1&&selectedPostFiles.some(file=>file.type.startsWith("video/")))throw new Error("Video harus diunggah sendiri, tidak digabung dengan foto.");
+   for(let i=0;i<selectedPostFiles.length;i++){ $("createStatus").textContent="Mengunggah media "+(i+1)+" dari "+selectedPostFiles.length+"...";uploadedMedia.push(await uploadPostMedia(selectedPostFiles[i])); }
+   uploadedThisAttempt=true;
+   if(uploadedMedia.length>1)data.media_items=uploadedMedia.map(item=>({media_key:item.media_key,media_type:item.media_type}));
+   else if(uploadedMedia[0]){data.media_key=uploadedMedia[0].media_key;data.media_type=uploadedMedia[0].media_type;}
+  }else if(activeDraftMedia){data.media_key=activeDraftMedia.media_key;data.media_type=activeDraftMedia.media_type;}
   await api("/api/feed/posts",{method:"POST",body:JSON.stringify(data)});
   if(activeDraftId)await api("/api/feed/drafts/"+encodeURIComponent(activeDraftId)+"?keep_media=1",{method:"DELETE"}).catch(()=>{});
-  activeDraftId=null;activeDraftMedia=null;
+  activeDraftId=null;activeDraftMedia=null;selectedPostFiles=[];renderPostMediaPreview();
   $("createDialog").close();e.currentTarget.reset();toast("Postingan berhasil diterbitkan.");await loadFeed();
  }catch(err){
   $("createStatus").textContent=err.message;
-  if(uploadedThisAttempt&&media?.media_key){try{await api("/api/feed/media",{method:"DELETE",body:JSON.stringify({media_key:media.media_key})})}catch{}}
+  if(uploadedThisAttempt){for(const item of uploadedMedia){if(item?.media_key)await api("/api/feed/media",{method:"DELETE",body:JSON.stringify({media_key:item.media_key})}).catch(()=>{});}}
  }finally{b.disabled=false}
 });
 $("wageNegotiable").addEventListener("change",()=>{$("wageAmount").disabled=$("wageNegotiable").checked;$("wageAmount").required=!$("wageNegotiable").checked});
@@ -264,6 +296,8 @@ $("saveDraftButton")?.addEventListener("click",saveCurrentDraft);
 $("loadDraftButton")?.addEventListener("click",loadSelectedDraft);
 $("deleteDraftButton")?.addEventListener("click",deleteSelectedDraft);
 $("takePostPhoto")?.addEventListener("click",()=>{$("postCameraFile")?.click()});
+$("postMedia")?.addEventListener("change",event=>setPostMediaFiles(event.target.files));
+$("postCameraFile")?.addEventListener("change",event=>{if(event.target.files?.length)setPostMediaFiles(event.target.files,true);event.target.value="";});
 
 async function startChat(postId){if(!requireAuth())return;try{const c=await api("/api/feed/posts/"+postId+"/conversation",{method:"POST",body:"{}"});location.href="./chat.html?conversation="+encodeURIComponent(c.id)}catch(e){toast(e.message)}}
 async function loadMessages(){if(!activeConversation)return;try{const rows=await api("/api/conversations/"+activeConversation+"/messages");$("chatMessages").innerHTML=rows.map(m=>'<div class="chat-bubble '+(m.sender_id===getUserId()?"mine":"")+'">'+esc(m.body)+'</div>').join("")||'<p class="feed-empty">Belum ada pesan. Mulai percakapan di sini.</p>';$("chatMessages").scrollTop=$("chatMessages").scrollHeight}catch(e){$("chatMessages").textContent=e.message}}

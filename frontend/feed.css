@@ -46,3 +46,24 @@
 .comment-compose-avatar-wrap{position:relative;display:block;flex:0 0 32px;width:32px;height:32px}
 .comment-compose-avatar-wrap .comment-compose-avatar,.comment-compose-avatar-fallback{position:absolute;inset:0;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;object-fit:cover;background:#eee9f8;color:#6846d7;font-size:12px;font-weight:800}
 .comment-compose-avatar-wrap [hidden]{display:none!important}
+
+/* Multi-photo post gallery */
+.post-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;margin:0 0 12px;overflow:hidden;background:#f0edf5}
+.post-gallery-single{display:block}
+.post-gallery-item{position:relative;display:block;min-width:0;min-height:120px;max-height:340px;padding:0;border:0;background:#f2eff7;overflow:hidden;cursor:zoom-in}
+.post-gallery-item img{display:block;width:100%;height:100%;min-height:140px;max-height:340px;object-fit:cover}
+.post-gallery-single .post-gallery-item{max-height:520px}
+.post-gallery-single .post-gallery-item img{max-height:520px;object-fit:contain}
+.post-gallery-more{position:absolute;inset:0;display:grid;place-items:center;background:#211936a8;color:#fff;font-size:30px;font-weight:800}
+.post-media-preview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.post-media-preview-item{position:relative;aspect-ratio:1;border-radius:11px;overflow:hidden;background:#f0edf5}
+.post-media-preview-item img{width:100%;height:100%;object-fit:cover}
+.post-media-preview-item button{position:absolute;right:5px;top:5px;border:0;border-radius:50%;width:25px;height:25px;background:#241a37d9;color:#fff;font-size:18px;line-height:1}
+.media-selection-count{margin:-5px 0 0;color:#817b90;font-size:11px}
+.post-gallery-viewer{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:48px 54px 58px;border:0;background:#130f1def;color:#fff;overflow:hidden}
+.post-gallery-viewer::backdrop{background:#130f1d}
+.gallery-viewer-image{display:block;width:100%;height:100%;object-fit:contain}
+.gallery-viewer-close,.gallery-viewer-nav{position:absolute;z-index:2;border:0;border-radius:50%;background:#ffffff25;color:#fff;width:42px;height:42px;font-size:28px}
+.gallery-viewer-close{right:14px;top:12px}.gallery-viewer-prev{left:8px;top:50%;transform:translateY(-50%)}.gallery-viewer-next{right:8px;top:50%;transform:translateY(-50%)}
+.gallery-viewer-count{position:absolute;bottom:12px;left:0;right:0;text-align:center;font-size:13px;color:#fff}
+@media(max-width:480px){.post-gallery-item,.post-gallery-item img{min-height:120px;max-height:250px}.post-media-preview{grid-template-columns:repeat(3,minmax(0,1fr))}.post-gallery-viewer{padding:54px 42px}}
