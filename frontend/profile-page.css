@@ -38,3 +38,8 @@
 .my-loading,.my-profile-status{font-size:12px;color:#898296}
 .profile-settings-link{font-size:22px;text-decoration:none;color:#6040b8;background:#f3effa;border-radius:50%;width:38px;height:38px;display:grid;place-items:center}
 @media(max-width:560px){.my-profile-wrap{margin:10px auto 90px;padding:0 10px}.my-cover{height:142px}.my-identity{padding:0 14px 13px;gap:10px;flex-wrap:wrap;align-items:flex-end}.my-avatar{width:88px;height:88px;margin-top:-40px;border-width:4px;font-size:23px}.my-identity-copy{padding-top:10px}.my-identity-copy h1{font-size:20px}.my-identity-copy .my-bio{font-size:12px}.edit-profile-button{margin-left:auto;padding:9px 11px;font-size:11px}.my-stats{margin:0 14px;padding:9px 0}.my-stats a{flex-direction:column;gap:1px}.my-stats b{font-size:17px}.my-stats span{font-size:10px}.my-profile-tabs{padding:8px 10px 0}.my-profile-tabs button,.my-profile-tabs a{padding:11px 12px;font-size:12px}.my-profile-content{padding:14px}.my-section-heading h2,.my-profile-content h2{font-size:16px}}
+
+.profile-header-actions{display:flex;align-items:center;gap:9px}
+.profile-logout-button{border:1px solid #e5dcef;background:#fff;color:#6542b9;border-radius:10px;padding:9px 13px;font:700 12px/1.2 inherit;cursor:pointer}
+.profile-logout-button:active{transform:scale(.98)}
+@media(max-width:420px){.profile-logout-button{padding:8px 10px;font-size:11px}}
