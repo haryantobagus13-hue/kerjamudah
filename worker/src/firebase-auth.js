@@ -36,7 +36,7 @@ export async function verifyFirebaseIdToken(token) {
   if (!valid || claims.aud !== PROJECT_ID || claims.iss !== "https://securetoken.google.com/" + PROJECT_ID ||
       !claims.sub || claims.sub.length > 128 || !claims.email ||
       !Number.isFinite(claims.exp) || claims.exp <= now || !Number.isFinite(claims.iat) || claims.iat > now + 300) {
-    throw new Error("FIREBASE_EMAIL_NOT_VERIFIED");
+    throw new Error("FIREBASE_TOKEN_INVALID");
   }
   return { uid: claims.sub, email: String(claims.email).trim().toLowerCase(), emailVerified: claims.email_verified === true, signInProvider: claims.firebase?.sign_in_provider || "", name: String(claims.name || "").trim().slice(0,100) };
 }
