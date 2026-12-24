@@ -1,6 +1,6 @@
 import { chromium } from "playwright";
 const base=(process.env.PREVIEW_URL||"https://feat-social-purple-redesign.kerjamudah.pages.dev").replace(/\/$/,"");
-const homeResponse=await fetch(base+"/index.html");const homeHtml=await homeResponse.text();console.log("HOME_HTML_DIAGNOSTIC",JSON.stringify({status:homeResponse.status,url:homeResponse.url,hasCreate:homeHtml.includes('id="openCreatePost"'),hasTypeDialog:homeHtml.includes('id="postTypeDialog"'),title:homeHtml.match(/<title[^>]*>(.*?)<\/title>/i)?.[1]||null,preview:homeHtml.slice(0,180)}));
+const homeResponse=await fetch(base+"/feed");const homeHtml=await homeResponse.text();console.log("HOME_HTML_DIAGNOSTIC",JSON.stringify({status:homeResponse.status,url:homeResponse.url,hasCreate:homeHtml.includes('id="openCreatePost"'),hasTypeDialog:homeHtml.includes('id="postTypeDialog"'),title:homeHtml.match(/<title[^>]*>(.*?)<\/title>/i)?.[1]||null,preview:homeHtml.slice(0,180)}));
 const sessionResponse=await fetch(base+"/session.js?v=20261224-session-4");const sessionSource=await sessionResponse.text();
 const profileResponse=await fetch(base+"/profile.html");const profileHtml=await profileResponse.text();console.log("PROFILE_HTML_DIAGNOSTIC",JSON.stringify({status:profileResponse.status,hasFriendRequestHint:profileHtml.includes('id="friendRequestHint"'),hasFriendRequestShortcut:profileHtml.includes("friend-request-shortcut"),hasProfileStats:profileHtml.includes('class="my-stats"')}));
 const adminResponse=await fetch(base+"/admin.html");const adminHtml=await adminResponse.text();
@@ -111,7 +111,7 @@ await page.route(apiBase+"/**",async route=>{
  return route.fulfill(json([]));
 });
 try{
- let response;for(let n=0;n<30;n++){try{response=await page.goto(base+"/index.html",{waitUntil:"domcontentloaded",timeout:20000});if(response&&response.ok()&&new URL(page.url()).pathname.endsWith("/index.html"))break}catch{}await page.waitForTimeout(1500)}
+ let response;for(let n=0;n<30;n++){try{response=await page.goto(base+"/feed",{waitUntil:"domcontentloaded",timeout:20000});if(response&&response.ok()&&new URL(page.url()).pathname.endsWith("/index.html"))break}catch{}await page.waitForTimeout(1500)}
  assert(response&&response.ok()&&new URL(page.url()).pathname.endsWith("/index.html"),"Preview Beranda tidak dapat dibuka langsung; periksa redirect Pages dan sesi.");
  await page.locator("#feedList .post-card").first().waitFor({state:"visible",timeout:20000});
  const gallery=page.locator('.post-card[data-post-id="11111111-1111-4111-8111-111111111111"] .post-gallery');
