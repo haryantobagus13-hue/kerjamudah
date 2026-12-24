@@ -7,6 +7,16 @@ const registerForm=document.getElementById("registerForm");
 const loginForm=document.getElementById("loginForm");
 const form=registerForm||loginForm;
 const kind=registerForm?"register":"login";
+// Detect the packaged Capacitor Android WebView before choosing the web redirect flow.
+// The WebView user-agent fallback protects the APK if the bridge reports its platform late.
+function isNativeCapacitorApp(){
+ const capacitor=window.Capacitor;
+ try{
+  if(capacitor?.isNativePlatform?.()===true)return true;
+  if(capacitor?.getPlatform?.()==="android")return true;
+ }catch{}
+ return Boolean(capacitor)&&/Android/i.test(navigator.userAgent||"")&&/;\\s*wv\\)/i.test(navigator.userAgent||"");
+}
 const statusEl=document.getElementById("status");
 const submitButton=form?.querySelector('button[type="submit"]');
 async function loadNativeGoogleAuth(){
@@ -22,7 +32,7 @@ async function completeNativeGoogleLogin(nativeAuth){
  saveSession(await backend("google",{firebase_id_token:idToken}));
 }
 async function resumePendingNativeGoogleLogin(){
- if(!window.Capacitor?.isNativePlatform?.())return;
+ if(!isNativeCapacitorApp())return;
  try{const nativeAuth=await loadNativeGoogleAuth();const pending=await nativeAuth.getPendingAuthResult();if(pending?.user)await completeNativeGoogleLogin(nativeAuth);}
  catch(error){if(error?.code&&error.code!=="NO_PENDING_AUTH_RESULT")console.warn("Pending Google sign-in was not resumed:",error);}
 }
@@ -33,7 +43,7 @@ async function getWebFirebaseAuth(){
  return {authSdk,firebaseAuth:authSdk.getAuth(app)};
 }
 async function resumeWebGoogleRedirect(){
- if(window.Capacitor?.isNativePlatform?.())return;
+ if(isNativeCapacitorApp())return;
  try{
   const {authSdk,firebaseAuth}=await getWebFirebaseAuth();
   const credential=await authSdk.getRedirectResult(firebaseAuth);
@@ -51,7 +61,7 @@ async function googleLogin(){
  const button=document.getElementById("googleLogin");if(button)button.disabled=true;
  if(statusEl)statusEl.textContent="Menghubungkan ke Google...";
  try{
-  if(window.Capacitor?.isNativePlatform?.()){
+  if(isNativeCapacitorApp()){
    const nativeAuth=await loadNativeGoogleAuth();
    await Promise.race([nativeAuth.signInWithGoogle(),new Promise((_,reject)=>setTimeout(()=>reject(Object.assign(new Error("Google belum merespons setelah 45 detik. Tutup jendela login lalu coba lagi."),{code:"GOOGLE_SIGN_IN_TIMEOUT"})),45000))]);
    if(statusEl)statusEl.textContent="Memverifikasi akun Google...";
