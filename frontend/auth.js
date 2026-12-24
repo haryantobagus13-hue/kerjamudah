@@ -10,24 +10,39 @@ const kind=registerForm?"register":"login";
 const statusEl=document.getElementById("status");
 const submitButton=form?.querySelector('button[type="submit"]');
 
+async function loadNativeGoogleAuth(){
+ const module=await import("./native-auth.bundle.js");
+ const nativeAuth=module.FirebaseAuthentication;
+ if(!nativeAuth?.signInWithGoogle||!nativeAuth?.getIdToken)throw new Error("Modul login Google native belum tersedia di APK ini. Buat ulang APK terbaru.");
+ return nativeAuth;
+}
+async function completeNativeGoogleLogin(nativeAuth){
+ const tokenResult=await nativeAuth.getIdToken({forceRefresh:true});
+ const idToken=tokenResult?.token;
+ if(!idToken)throw new Error("Token Google tidak diterima. Silakan ulangi login.");
+ const result=await backend("google",{firebase_id_token:idToken});
+ saveSession(result);
+}
+async function resumePendingNativeGoogleLogin(){
+ if(!window.Capacitor?.isNativePlatform?.())return;
+ try{
+  const nativeAuth=await loadNativeGoogleAuth();
+  const pending=await nativeAuth.getPendingAuthResult();
+  if(pending?.user)await completeNativeGoogleLogin(nativeAuth);
+ }catch(error){
+  if(error?.code&&error.code!=="NO_PENDING_AUTH_RESULT")console.warn("Pending Google sign-in was not resumed:",error);
+ }
+}
 async function googleLogin(){
  const button=document.getElementById("googleLogin");
  if(button)button.disabled=true;
  if(statusEl)statusEl.textContent="Menghubungkan ke Google...";
  try{
-  const capacitor=window.Capacitor;
-  const isNative=!!capacitor?.isNativePlatform?.();
+  const isNative=!!window.Capacitor?.isNativePlatform?.();
   if(isNative){
-   const nativeAuth=capacitor?.Plugins?.FirebaseAuthentication;
-   if(!nativeAuth?.signInWithGoogle||!nativeAuth?.getIdToken){
-    throw new Error("Fitur login Google native belum terpasang pada APK ini. Perbarui aplikasi ke versi terbaru.");
-   }
+   const nativeAuth=await loadNativeGoogleAuth();
    await nativeAuth.signInWithGoogle();
-   const tokenResult=await nativeAuth.getIdToken({forceRefresh:true});
-   const idToken=tokenResult?.token;
-   if(!idToken)throw new Error("Token Google tidak diterima. Silakan ulangi login.");
-   const result=await backend("google",{firebase_id_token:idToken});
-   saveSession(result);
+   await completeNativeGoogleLogin(nativeAuth);
    return;
   }
   const appSdk=await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js");
@@ -49,12 +64,13 @@ async function googleLogin(){
   else if(code.includes("auth/popup-blocked"))message="Pop-up login Google diblokir browser. Izinkan pop-up lalu coba lagi.";
   else if(code.includes("auth/network-request-failed"))message="Koneksi internet terputus. Periksa jaringan lalu coba lagi.";
   else if(code.includes("CREDENTIAL_NOT_AVAILABLE")||code.includes("DEVELOPER_ERROR")||code.includes("10")){
-   message="Google Sign-In belum siap. Konfigurasi OAuth Android (SHA-1 dan Web Client ID) perlu dilengkapi di Firebase.";
+   message="Google Sign-In belum siap. SHA-1 sertifikat APK dan konfigurasi Google di Firebase perlu dilengkapi.";
   }else if(error.message)message=error.message;
   if(statusEl)statusEl.textContent=message;
  }finally{if(button)button.disabled=false;}
 }
 document.getElementById("googleLogin")?.addEventListener("click",googleLogin);
+resumePendingNativeGoogleLogin();
 
 async function firebase(path,body){
  const response=await fetch("https://identitytoolkit.googleapis.com/v1/"+path+"?key="+FIREBASE_API_KEY,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
