@@ -45,7 +45,7 @@
     document.querySelectorAll("[data-login-link]").forEach(el => { el.hidden = loggedIn; });
     document.querySelectorAll("[data-register-link]").forEach(el => { el.hidden = loggedIn; });
     document.querySelectorAll("[data-profile-link]").forEach(el => { el.hidden = !loggedIn; });
-    document.querySelectorAll("[data-session-logout]").forEach(el => { el.hidden = !loggedIn; });
+    document.querySelectorAll("[data-session-logout]").forEach(el => { el.hidden = false; });
   }
 
   function clearSession() {
