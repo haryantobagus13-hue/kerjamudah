@@ -279,7 +279,7 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
     const target=publicProfile[1];if(!uuid.test(target))return fail("Profil tidak ditemukan.",404);
     const viewer=await me();
     if(viewer&&viewer.sub!==target&&await isBlocked(viewer.sub,target))return fail("Profil tidak tersedia.",404);
-    const rows=await sql`SELECT u.id,u.username,u.full_name,u.is_verified,p.avatar_url,
+    const rows=await sql`SELECT u.id,u.username,u.full_name,u.is_verified,p.avatar_url,p.cover_url,
       CASE WHEN p.public_bio THEN p.bio ELSE NULL END AS bio,
       CASE WHEN p.public_city THEN p.city ELSE NULL END AS city,
       CASE WHEN p.public_city THEN p.province ELSE NULL END AS province,
@@ -303,7 +303,7 @@ export async function handleSocialRoutes({req,env,url,path,sql,auth,json,fail,re
     const profile=rows[0];
     const posts=profile.public_posts?await sql`SELECT id,post_type,category,city,body,wage_amount_idr,wage_negotiable,skill_name,media_url,media_type,created_at
       FROM feed_posts WHERE owner_id=${target} AND status='published' ORDER BY created_at DESC LIMIT 30`:[];
-    return json({ok:true,data:{...profile,avatar_url:await avatarReadUrl(env,profile.avatar_url),posts:await Promise.all(posts.map(async p=>({...p,media_url:p.media_url?await storageReadUrl(env,p.media_url):null}))) }});
+    return json({ok:true,data:{...profile,avatar_url:await avatarReadUrl(env,profile.avatar_url),cover_url:await avatarReadUrl(env,profile.cover_url),posts:await Promise.all(posts.map(async p=>({...p,media_url:p.media_url?await storageReadUrl(env,p.media_url):null}))) }});
   }
   const userConversation=path.match(/^\/api\/users\/([0-9a-f-]{36})\/conversation$/i);
   const postConversation=path.match(/^\/api\/feed\/posts\/([0-9a-f-]{36})\/conversation$/i);
