@@ -315,7 +315,7 @@ function openComposer(type="info"){
    composerSubmitting=false;closeModal();toast("Cerita kamu sudah dibagikan. Terima kasih!");state.filter="";await renderFeed();
   }catch(error){
    for(const key of uploaded)await api("/api/feed/media",{method:"DELETE",body:JSON.stringify({media_key:key})}).catch(()=>{});
-   composerSubmitting=false;$("#modalClose").disabled=false;$("postForm").querySelectorAll("input,textarea,select,button").forEach(control=>{if(control.id!=="publishPost")control.disabled=false;});status.textContent=error.message||"Postingan belum berhasil diterbitkan.";toast(status.textContent);button.disabled=false;button.textContent="Coba terbitkan lagi";
+   composerSubmitting=false;$("modalClose").disabled=false;$("postForm").querySelectorAll("input,textarea,select,button").forEach(control=>{if(control.id!=="publishPost")control.disabled=false;});status.textContent=error.message||"Postingan belum berhasil diterbitkan.";toast(status.textContent);button.disabled=false;button.textContent="Coba terbitkan lagi";
   }
  };
 }
