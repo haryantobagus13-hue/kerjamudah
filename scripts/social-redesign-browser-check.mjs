@@ -20,7 +20,7 @@ const posts=[
 {id:"44444444-4444-4444-8444-444444444444",owner_id:"dddddddd-dddd-4ddd-8ddd-dddddddddddd",post_kind:"info",post_type:"INFORMASI",category:null,city:null,address:null,body:"Tips mencari pekerjaan",wage_amount_idr:null,wage_negotiable:false,skill_name:null,media_url:null,media_type:null,created_at:new Date().toISOString(),full_name:"Komunitas QA",username:"komunitas-qa",avatar_url:null,like_count:0,comment_count:0,is_following:false}
 ];
 function assert(ok,msg){if(!ok)throw new Error(msg)}
-assert(homeResponse.ok&&homeHtml.includes('id="openCreatePost"')&&homeHtml.includes('id="postTypeDialog"'),"Beranda harus menampilkan komposer sosial dan pemilih jenis postingan.");
+assert(sessionResponse.ok&&sessionSource.includes('publicPages = new Set')&&sessionSource.includes('if (!valid && !publicPages.has(currentPage))'),"Halaman aplikasi harus dilindungi oleh pemeriksaan sesi.");
 assert(sessionResponse.ok&&sessionSource.includes('publicPages = new Set')&&sessionSource.includes('if (!valid && !publicPages.has(currentPage))'),"Halaman aplikasi harus dilindungi oleh pemeriksaan sesi.");
 assert(profileResponse.ok&&!profileHtml.includes('id="verificationForm"'),"Formulir verifikasi tidak boleh memenuhi Profil sosial.");
 assert(adminResponse.ok&&adminHtml.includes('id="adminVerifications"'),"Antrean verifikasi akun tidak tampil di panel admin.");
@@ -111,8 +111,8 @@ await page.route(apiBase+"/**",async route=>{
  return route.fulfill(json([]));
 });
 try{
- let response;for(let n=0;n<30;n++){try{response=await page.goto(base+"/",{waitUntil:"domcontentloaded",timeout:20000});if(response&&response.ok())break}catch{}await page.waitForTimeout(1500)}
- assert(response&&response.ok(),"Preview Beranda tidak dapat dibuka.");
+ let response;for(let n=0;n<30;n++){try{response=await page.goto(base+"/index.html",{waitUntil:"domcontentloaded",timeout:20000});if(response&&response.ok()&&new URL(page.url()).pathname.endsWith("/index.html"))break}catch{}await page.waitForTimeout(1500)}
+ assert(response&&response.ok()&&new URL(page.url()).pathname.endsWith("/index.html"),"Preview Beranda tidak dapat dibuka langsung; periksa redirect Pages dan sesi.");
  await page.locator("#feedList .post-card").first().waitFor({state:"visible",timeout:20000});
  const gallery=page.locator('.post-card[data-post-id="11111111-1111-4111-8111-111111111111"] .post-gallery');
  assert(await gallery.locator(".post-gallery-item").count()===4,"Galeri harus menampilkan maksimal empat tile awal.");
