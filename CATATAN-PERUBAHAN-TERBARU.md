@@ -7,6 +7,16 @@ Dokumen ini adalah satu-satunya catatan progres berjalan. Setelah pekerjaan berm
 - Head MAIN sebelum pembaruan catatan ini: `b2611ad4ad604162a5a7f5735585f25394bb66f6`.
 - Tanggal: 25 Desember 2026.
 
+### Status terbaru — Pengamanan perubahan background Login/Daftar (25 Desember 2026)
+- Audit cascade menemukan potensi benturan nyata: `social-redesign.css` dimuat setelah `auth.css` dan memiliki aturan global `body{background:...!important}` serta aturan kartu generik `:where(...,.card,...)` yang dapat menimpa background dan panel halaman autentikasi.
+- Perbaikan: ditambahkan override autentikasi yang sangat ter-scope hanya untuk `body.register-page` dan `body.auth-page.login-welcome-page` di bagian akhir `frontend/social-redesign.css`. Aturan halaman sosial/feed lainnya tidak disentuh.
+- Cache stylesheet dinaikkan pada kedua halaman autentikasi agar browser mengambil aturan baru. Login dan Daftar tetap terpisah; Login tidak diubah alur/handler autentikasinya.
+- Konfirmasi struktur: `register.html` tetap memakai satu `registerForm`; `auth.js` yang ada tetap menangani tombol lihat/sembunyi dan validasi kecocokan `password` dengan `confirm_password`. Tidak ada perubahan API, Firebase, Worker, database, atau sesi.
+- Perubahan aset/background berada di `frontend/auth-register-bg.svg` dan `frontend/auth-login-bg.svg`; keduanya aset lokal, tanpa permintaan jaringan pihak ketiga. CSS halaman Daftar menempatkan panel di tengah layar dan menjaga responsivitas.
+- Commit terbaru perubahan: `656ef2bd999ed2d4c4336cb18a7f5346f0b79afd`.
+- Verifikasi saat ini: file telah di-fetch ulang dan selector cascade yang berpotensi bentrok telah ditangani. GitHub Actions belum menampilkan workflow run atau status check untuk head ini; uji browser/perangkat dan build APK belum dilakukan. Deployment Pages juga belum diverifikasi. Jangan klaim tampilan live atau APK baru selesai.
+- Langkah berikut: jalankan pemeriksaan sintaks/build yang relevan, cek hasil render pada desktop dan HP, periksa login Google/email dan daftar (termasuk password mismatch), lalu pastikan Pages deploy dan APK build selesai sebelum menyatakan rilis.
+
 ### Perbaikan sesi login website (25 Desember 2026)
 - Temuan akar masalah: halaman utama sosial `frontend/index.html` hanya memuat `app-v2.js`, tidak memuat `session.js`. Padahal proses login menyimpan access token yang berlaku 15 menit dan refresh token; tanpa modul sesi pada halaman utama, token tidak diperbarui dan sesi dapat dianggap tidak aktif setelah token kedaluwarsa.
 - Perbaikan MAIN: `index.html` kini memuat `session.js` sebelum `app-v2.js`; `app-v2.js` menunggu `window.KM_SESSION.ready` (pemulihan/validasi sesi) sebelum memulai feed, chat realtime, notifikasi, dan rekomendasi. Token/refresh token tetap memakai penyimpanan yang sama, dan endpoint/API serta data akun tidak diubah.
