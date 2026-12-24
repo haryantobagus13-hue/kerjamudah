@@ -101,11 +101,12 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "90b97e282478c2a4bd10b9824a185175"
         run: |
+          target_sha=$(git rev-parse HEAD)
           for attempt in $(seq 1 30); do
             response=$(curl --fail --silent --show-error \
               -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
               "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/kerjamudah/deployments?per_page=100")
-            preview_url=$(echo "$response" | jq -r --arg sha "$GITHUB_SHA" '
+            preview_url=$(echo "$response" | jq -r --arg sha "$target_sha" '
               .result[] |
               select(.environment == "preview" and .deployment_trigger.metadata.commit_hash == $sha and .latest_stage.status == "success") |
               .url' | head -n 1)
@@ -116,7 +117,7 @@ jobs:
             sleep 10
           done
           if [ -z "$preview_url" ]; then
-            echo "No successful Pages preview deployment found for commit $GITHUB_SHA."
+            echo "No successful Pages preview deployment found for commit $target_sha."
             exit 1
           fi
       - name: Test social redesign in a real browser
