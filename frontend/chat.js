@@ -25,6 +25,7 @@ let conversationFilter = "all";
 let chatVideoObserver=null,chatVideoCandidates=new Map(),activeChatVideo=null,chatVideoFallbackFrame=0,chatVideoFallbackBound=false;
 
 let messagesLoading = false;
+let messagesLoadingConversation=null,messagesRequestController=null;
 let lastMessageAt = null;
 let messageRows = [];
 
@@ -57,6 +58,7 @@ async function api(path, options = {}) {
     }
     return result.data;
   } catch (error) {
+    if (error.name === "AbortError" && options.signal?.aborted) throw error;
     if (error.name === "AbortError") throw new Error("Koneksi terlalu lama. Periksa jaringan lalu coba kirim ulang.");
     if (!navigator.onLine || error instanceof TypeError) throw new Error("Koneksi internet terputus. Pesan atau lampiran tetap menunggu untuk dikirim ulang.");
     throw error;
@@ -196,17 +198,26 @@ function bindLazyVideos(root){
 }
 async function loadMessages(quiet = false) {
   const conversationId = active;
-  if (!conversationId || messagesLoading) return;
+  if (!conversationId) return;
+  if (messagesLoading && messagesLoadingConversation === conversationId) return;
+  if (messagesRequestController) messagesRequestController.abort();
+  const controller = new AbortController();
+  messagesRequestController = controller;
   messagesLoading = true;
+  messagesLoadingConversation = conversationId;
   try {
     const params = new URLSearchParams();
     if (quiet && lastMessageAt) params.set("since", lastMessageAt);
     const suffix = params.toString() ? "?" + params.toString() : "";
-    const rows = await api("/api/conversations/" + encodeURIComponent(conversationId) + "/messages" + suffix);
-    if (active !== conversationId) return;
+    const rows = await api("/api/conversations/" + encodeURIComponent(conversationId) + "/messages" + suffix, {signal: controller.signal});
+    if (active !== conversationId || controller.signal.aborted) return;
     const list = $("messageList");
     const nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 100;
     if (!quiet || !lastMessageAt) {
+      pauseActiveChatVideo();
+      chatVideoObserver?.disconnect();
+      chatVideoObserver = null;
+      chatVideoCandidates.clear();
       messageRows = rows;
       list.innerHTML = rows.map(renderMessage).join("") || '<div class="social-empty">Belum ada pesan. Mulai percakapan sekarang.</div>';
     } else if (rows.length) {
@@ -223,9 +234,13 @@ async function loadMessages(quiet = false) {
     bindLazyVideos(list);
     if (!quiet || nearBottom) list.scrollTop = list.scrollHeight;
   } catch (error) {
-    if (active === conversationId) $("messageStatus").textContent = error.message;
+    if (error.name !== "AbortError" && active === conversationId) $("messageStatus").textContent = error.message;
   } finally {
-    messagesLoading = false;
+    if (messagesRequestController === controller) {
+      messagesLoading = false;
+      messagesLoadingConversation = null;
+      messagesRequestController = null;
+    }
   }
 }
 async function loadPinnedMessages(){
