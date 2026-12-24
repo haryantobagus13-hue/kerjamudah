@@ -117,7 +117,7 @@ async function provisionEmailRegistration(sql,{email,password,passwordHash,fullN
    if(!existing.is_active)throw Object.assign(new Error("Akun KerjaMudah ini tidak aktif."),{status:403});
    if(existing.firebase_uid&&existing.firebase_uid!==firebaseUid)throw Object.assign(new Error("Email sudah terhubung ke identitas autentikasi lain. Silakan masuk atau hubungi bantuan KerjaMudah."),{status:409});
    if(!existing.firebase_uid){
-    if(!existing.password_hash||!(await verifyPassword(password,existing.password_hash)) throw Object.assign(new Error("Email sudah memiliki akun KerjaMudah. Silakan masuk menggunakan akun tersebut."),{status:409});
+    if(!existing.password_hash||!(await verifyPassword(password,existing.password_hash)))throw Object.assign(new Error("Email sudah memiliki akun KerjaMudah. Silakan masuk menggunakan akun tersebut."),{status:409});
     const linked=await sql`UPDATE users SET firebase_uid=${firebaseUid},updated_at=now() WHERE id=${existing.id} AND firebase_uid IS NULL RETURNING id,email,full_name,role,is_active`;
     if(linked.length)existing=linked[0];else continue;
    }
