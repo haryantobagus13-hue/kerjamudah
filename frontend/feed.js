@@ -125,6 +125,7 @@ function showPostGallery(items,index=0){
 function syncPostMediaInput(){const input=$("postMedia");if(!input)return;const transfer=new DataTransfer();selectedPostFiles.forEach(file=>transfer.items.add(file));input.files=transfer.files;}
 function renderPostMediaPreview(){
  const preview=$("postMediaPreview");if(!preview)return;
+ preview.querySelectorAll("img").forEach(image=>{if(image.src.startsWith("blob:"))URL.revokeObjectURL(image.src);});
  preview.innerHTML=selectedPostFiles.map((file,index)=>'<div class="post-media-preview-item"><img src="'+esc(URL.createObjectURL(file))+'" alt="Pratinjau lampiran '+(index+1)+'"><button type="button" data-remove-post-media="'+index+'" aria-label="Hapus lampiran '+(index+1)+'">×</button></div>').join("");
  preview.querySelectorAll("[data-remove-post-media]").forEach(button=>button.addEventListener("click",()=>{selectedPostFiles.splice(Number(button.dataset.removePostMedia),1);syncPostMediaInput();renderPostMediaPreview();}));
  $("postMediaCount").textContent=selectedPostFiles.length?selectedPostFiles.length+" dari 10 lampiran dipilih":"Belum ada foto atau video dipilih";
@@ -271,7 +272,7 @@ async function loadSelectedDraft(){
   $("wageLabel").hidden=!["job","service"].includes(d.post_type);$("wageAmount").required=["job","service"].includes(d.post_type);
   $("postCategory").value=d.category||"offline";$("postCity").value=d.city||"";$("postAddress").value=d.address||"";$("skillName").value=d.skill_name||"";$("postBody").value=d.body||"";
   $("wageNegotiable").checked=Boolean(d.wage_negotiable);$("wageAmount").disabled=Boolean(d.wage_negotiable);$("wageAmount").value=d.wage_amount_idr??"";
-  $("postMedia").value="";$("createStatus").textContent=activeDraftMedia?"Lampiran draf siap diterbitkan.":"Draf dimuat. Kamu bisa melanjutkan atau menyimpan perubahan.";
+  selectedPostFiles=[];$("postMedia").value="";renderPostMediaPreview();$("createStatus").textContent=activeDraftMedia?"Lampiran draf siap diterbitkan.":"Draf dimuat. Kamu bisa melanjutkan atau menyimpan perubahan.";
  }catch(e){toast(e.message)}
 }
 async function saveCurrentDraft(){
