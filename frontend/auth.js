@@ -140,21 +140,7 @@ form?.addEventListener("submit",async event=>{
    try{identity=await firebase("accounts:signUp",{email,password,returnSecureToken:true});}
    catch(error){
     if(error.message!=="EMAIL_EXISTS")throw error;
-    identity=await firebase("accounts:signInWithPassword",{email,password,returnSecureToken:true});
-    if(statusEl)statusEl.textContent="Memeriksa akun lama...";
-    try{
-     saveSession(await backend("claim-password",{firebase_id_token:identity.idToken,password}));
-    }catch(linkError){
-     if(linkError.status===403){
-      throw new Error("Akun lama ini belum dapat diaktifkan dengan pendaftaran biasa. Silakan masuk menggunakan Google atau hubungi bantuan KerjaMudah.");
-     }
-     if(linkError.status===404){
-      saveSession(await backend("register",{firebase_id_token:identity.idToken,email,full_name:String(values.get("full_name")||"").trim(),phone:String(values.get("phone")||"").trim(),password}));
-      return;
-     }
-     throw linkError;
-    }
-    return;
+    throw new Error("Email sudah terdaftar. Silakan masuk menggunakan akun yang sudah ada.");
    }
    try{
     const result=await backend("register",{firebase_id_token:identity.idToken,email,full_name:String(values.get("full_name")||"").trim(),phone:String(values.get("phone")||"").trim(),password});
