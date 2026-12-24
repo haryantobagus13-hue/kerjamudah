@@ -356,7 +356,7 @@ async function loadNotifications(){
  try{
   const rows=await getAllNotifications();
   $("notificationDot").hidden=!rows.some(n=>!n.read_at);
-  $("notificationList").innerHTML=rows.length?rows.map(n=>'<button type="button" class="notification-item" data-notification-kind="'+n._kind+'" data-notification-id="'+esc(n.id)+'" data-notification-type="'+esc(n.reference_type||"")+'" data-notification-ref="'+esc(n.reference_id||n.post_id||"")+'"><b>'+esc(n.title||"Notifikasi")+'</b><small>'+esc(n.body||"")+'</small><small>'+timeAgo(n.created_at)+'</small></button>').join(""):'<p class="feed-empty">Belum ada notifikasi.</p>';
+  $("notificationList").innerHTML=rows.length?rows.map(n=>'<button type="button" class="notification-item" data-notification-kind="'+n._kind+'" data-notification-id="'+esc(n.id)+'" data-read="'+(n.read_at?'true':'false')+'" data-notification-type="'+esc(n.reference_type||"")+'" data-notification-ref="'+esc(n.reference_id||n.post_id||"")+'"><b>'+esc(n.title||"Notifikasi")+'</b><small>'+esc(n.body||"")+'</small><small>'+timeAgo(n.created_at)+'</small></button>').join(""):'<p class="feed-empty">Belum ada notifikasi.</p>';
   document.querySelectorAll("#notificationList [data-notification-id]").forEach(button=>button.onclick=async()=>{
    const kind=button.dataset.notificationKind,type=button.dataset.notificationType,ref=button.dataset.notificationRef,id=button.dataset.notificationId;
    try{
