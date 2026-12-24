@@ -31,6 +31,7 @@ Dokumen ini adalah satu-satunya catatan progres berjalan. Setelah pekerjaan berm
   ```
 - Filter diterapkan hanya pada hasil salinan aset Capacitor Android setelah `npx cap sync android`: build menghapus pemanggilan skrip Monetag dan skrip pop/direct-link Adsterra dari file HTML APK serta integrasi Monetag dari `sw.js` APK. **Situs web tetap mempertahankan integrasi yang ada**; banner Adsterra `/22/` dan kode AdSense tidak disentuh.
 - Build workflow Debug dan Signed Release diperbarui untuk menerapkan filter tersebut dan gagal dengan jelas jika aset Android tidak ditemukan atau tidak ada integrasi yang berhasil disaring.
+- Pemeriksaan pola filter dengan contoh HTML/JavaScript lulus: skrip Monetag dan pop/direct-link Adsterra terhapus, sedangkan banner Adsterra `/22/` tetap dipertahankan. Build Debug run `51627510837` dan Signed Release run `51627518475` sedang berjalan untuk commit workflow terbaru; APK belum dinyatakan selesai sampai artefak dan pemeriksaan emulator selesai.
 - Status verifikasi: menunggu workflow APK terbaru selesai, lalu periksa isi APK hasil build dan uji aplikasi di emulator/perangkat. Sampai verifikasi selesai, jangan menyatakan iklan sudah hilang dari APK terpasang.
 - Catatan teknis: kode iklan diarsipkan di dokumen ini sebagai referensi pemasangan kembali; tidak ada kredensial rahasia yang disimpan.
 
