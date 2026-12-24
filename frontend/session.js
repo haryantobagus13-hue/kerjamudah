@@ -118,10 +118,15 @@
     } catch { renderActions(); return true; }
   }
   function requireLogin(message = "Silakan Masuk atau Daftar terlebih dahulu.") {
+    const page = location.pathname.replace(/\\/+$/, "").split("/").pop().toLowerCase();
+    if (page === "login" || page === "login.html" || sessionStorage.getItem("km_login_redirecting") === "1") return;
     const next = safeNext(location.pathname + location.search + location.hash);
-    try { localStorage.setItem("km_after_login", next); } catch {}
-    alert(message);
-    location.href = "./login.html?next=" + encodeURIComponent(next);
+    try {
+      localStorage.setItem("km_after_login", next);
+      localStorage.setItem("km_login_notice", message);
+      sessionStorage.setItem("km_login_redirecting", "1");
+    } catch {}
+    location.replace("./login.html?next=" + encodeURIComponent(next));
   }
 
   function logout() {
@@ -138,6 +143,17 @@
   });
 
   renderActions();
+  if (currentPage === "login.html" || currentPage === "login") {
+    try {
+      sessionStorage.removeItem("km_login_redirecting");
+      const notice = localStorage.getItem("km_login_notice");
+      if (notice) {
+        const status = document.getElementById("status");
+        if (status) status.textContent = notice;
+        localStorage.removeItem("km_login_notice");
+      }
+    } catch {}
+  }
   if (new URLSearchParams(location.search).get("loggedOut") === "1") {
     window.setTimeout(() => alert("Kamu sudah keluar dari akun KerjaMudah. Pilih Masuk untuk menggunakan akun lama atau Daftar untuk membuat akun baru."), 150);
   }
