@@ -11,7 +11,7 @@ const statusEl=document.getElementById("status");
 const submitButton=form?.querySelector('button[type="submit"]');
 
 async function loadNativeGoogleAuth(){
- const module=await import("./native-auth.bundle.js");
+ const module=await import("./vendor/native-auth/native-auth.js");
  const nativeAuth=module.FirebaseAuthentication;
  if(!nativeAuth?.signInWithGoogle||!nativeAuth?.getIdToken)throw new Error("Modul login Google native belum tersedia di APK ini. Buat ulang APK terbaru.");
  return nativeAuth;
