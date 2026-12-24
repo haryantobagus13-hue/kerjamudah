@@ -143,7 +143,7 @@ form?.addEventListener("submit",async event=>{
     throw new Error("Email sudah terdaftar. Silakan masuk menggunakan akun yang sudah ada.");
    }
    try{
-    const result=await backend("register",{firebase_id_token:identity.idToken,email,full_name:String(values.get("full_name")||"").trim(),phone:String(values.get("phone")||"").trim(),password});
+    const result=await backend("register",{firebase_id_token:identity.idToken,email,full_name:String(values.get("full_name")||"").trim(),password});
     saveSession(result);
    }catch(error){
     if(error.status===409)throw new Error("Email sudah terdaftar. Silakan masuk menggunakan akun yang sudah ada.");
