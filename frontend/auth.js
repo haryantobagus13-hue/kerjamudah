@@ -41,7 +41,8 @@ async function googleLogin(){
   const isNative=!!window.Capacitor?.isNativePlatform?.();
   if(isNative){
    const nativeAuth=await loadNativeGoogleAuth();
-   await nativeAuth.signInWithGoogle();
+   await Promise.race([nativeAuth.signInWithGoogle(),new Promise((_,reject)=>setTimeout(()=>reject(Object.assign(new Error("Google belum merespons setelah 45 detik. Tutup jendela login lalu coba lagi."),{code:"GOOGLE_SIGN_IN_TIMEOUT"})),45000))]);
+   if(statusEl)statusEl.textContent="Memverifikasi akun Google...";
    await completeNativeGoogleLogin(nativeAuth);
    return;
   }
