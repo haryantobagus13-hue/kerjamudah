@@ -42,3 +42,7 @@
 .comment-compose button:disabled{opacity:.55;cursor:wait}
 @media(max-width:620px){.post-card>.post-owner{padding:14px 13px 3px}.post-card>.post-body{padding:0 13px;font-size:13px}.post-card>.post-meta{margin:0 13px}.post-card>.post-actions{margin:0 13px}.post-card>.post-actions button{font-size:11px}.post-comments{padding:9px 13px 13px}}
 @media(max-width:360px){.post-card>.post-actions button{font-size:10px;padding:9px 2px}}
+
+.comment-compose-avatar-wrap{position:relative;display:block;flex:0 0 32px;width:32px;height:32px}
+.comment-compose-avatar-wrap .comment-compose-avatar,.comment-compose-avatar-fallback{position:absolute;inset:0;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;object-fit:cover;background:#eee9f8;color:#6846d7;font-size:12px;font-weight:800}
+.comment-compose-avatar-wrap [hidden]{display:none!important}
