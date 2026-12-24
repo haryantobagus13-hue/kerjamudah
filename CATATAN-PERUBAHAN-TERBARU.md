@@ -119,3 +119,8 @@ Pemeriksaan dilakukan pada MAIN setelah commit catatan arsitektur Chat. Temuan b
 - Sebelum perubahan frontend, periksa konfigurasi/deployment produksi Worker secara read-only dan jalankan/lihat hasil workflow pemeriksaan TEST yang relevan. Jangan deploy atau mengubah binding produksi sebelum audit keamanan dan kesiapan lulus.
 - Audit endpoint media upload, otorisasi percakapan, ukuran/jenis file, status baca, dan broadcast perlu dituntaskan sebelum refactor.
 - Status: audit awal selesai sebagian; belum ada perubahan kode aplikasi, belum ada penghapusan, belum ada deployment, dan belum ada klaim realtime aktif di shell utama.
+
+### Koreksi konfigurasi produksi setelah pemeriksaan lanjutan
+- Ditemukan file terpisah `worker/wrangler.production.toml` dengan nama Worker `kerjamudah-api`, `APP_ENV = "production"`, dan deklarasi binding `CHAT_INBOX` serta migrasi Durable Object `v1-chat-inbox`.
+- Jadi, binding realtime **juga didefinisikan dalam konfigurasi produksi**; catatan sebelumnya yang menyatakan jangan menganggap konfigurasi produksi memiliki binding perlu dibaca sebagai peringatan bahwa status deploy aktual belum diverifikasi, bukan bahwa file konfigurasinya tidak ada.
+- Keberadaan deklarasi dalam file konfigurasi tidak membuktikan binding/migrasi sudah diterapkan pada Worker produksi. Status deploy dan kompatibilitas Durable Object produksi masih harus diverifikasi secara read-only sebelum aplikasi utama diarahkan menggunakan endpoint tersebut.
