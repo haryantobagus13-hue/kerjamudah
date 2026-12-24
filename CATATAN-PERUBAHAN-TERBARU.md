@@ -4,10 +4,10 @@ Dokumen ini adalah **satu-satunya catatan progres berjalan**. Setiap selesai sat
 
 - Repository: https://github.com/haryantobagus13-hue/kerjamudah
 - Branch kerja: `main`
-- Head kode aplikasi terakhir yang dicatat: `7c3349aac1704ab19c3b7904a6c5945fe227593c` (commit catatan progres menyusul).
+- Head kode aplikasi terakhir yang dicatat: `7c3349aac1704ab19c3b7904a6c5945fe227593c`; commit dokumentasi/perbaikan PWA terbaru: `0b2664126a526cf8934103f627481f904cb38898`.
 - Terakhir diperbarui: 24 Desember 2026
-- Fokus aktif: lengkapi composer unggah media Feed dan validasi seluruh fitur Feed di shell utama; setelah itu uji runtime Chat realtime dua akun.
-- Status rilis: API checks dan sintaks JavaScript untuk head aplikasi `7c3349a` lulus. APK Debug dan Signed Release untuk head ini masih dibangun; Worker produksi dan TEST terbukti ter-deploy dengan binding Durable Object `CHAT_INBOX`. Uji handshake dan pesan realtime dua akun belum dilakukan.
+- Fokus aktif: integrasikan composer unggah media Feed ke shell utama; konsolidasikan implementasi lama setelah pengganti lulus uji; lanjutkan uji runtime Chat dua akun.
+- Status rilis: API checks, APK Debug, dan Signed Release untuk head aplikasi `7c3349a` lulus; kedua APK dipasang dan dijalankan di emulator. Artifact Signed Release tersedia. Perbaikan precache PWA terbaru sudah masuk MAIN; build ulang untuk perubahan Service Worker ini belum dijalankan.
 
 ## 1. Posisi pekerjaan sekarang
 
@@ -31,6 +31,8 @@ Dokumen ini adalah **satu-satunya catatan progres berjalan**. Setiap selesai sat
 - Integrasi tampilan media dibuat pada commit `41f721496b0cdcc77b26356a99225d9612428172`, CSS pada `f74978444070d72c5d853658a6c7e010be38f14f`, dan cleanup observer/request pada `7c3349aac1704ab19c3b7904a6c5945fe227593c`.
 - Kecocokan protokol WebSocket diperiksa terhadap Worker: shell meminta `km-chat-v1` dan bearer subprotocol; Worker memvalidasi keduanya dan mengirim event `message` dengan `conversation_id`. Ini pemeriksaan kode, bukan bukti handshake runtime.
 - Catatan perlindungan dan hasil audit sudah ditulis ke GitHub MAIN dan diverifikasi dengan fetch ulang.
+- Audit ketergantungan halaman: `index.html` hanya memuat `app-v2.js`/`app-v2.css`; `chat.html` terpisah memuat `chat.js`; `services.html` memuat `app.js`; halaman Explore dan Profile memuat modul masing-masing. Jadi renderer Chat shell utama dan `chat.js` tidak dijalankan bersamaan pada halaman yang sama. `feed.js` tidak dirujuk oleh halaman HTML yang diperiksa, tetapi tetap dipertahankan karena composer media dan fitur Feed di dalamnya belum dipindahkan/diuji penuh.
+- Ditemukan ketertinggalan konfigurasi precache: Service Worker `sw.js` sebelumnya mem-precache `feed.js`/`app.js` tetapi tidak mem-precache `app-v2.js` dan `app-v2.css` yang dipakai halaman utama. Diperbaiki dengan menambahkan kedua aset aktif dan menaikkan cache version ke `kerjamudah-preview-v42` pada commit `0b2664126a526cf8934103f627481f904cb38898`. `feed.js` tidak dihapus; tetap dipertahankan sampai seluruh fitur penggantinya terbukti lengkap.
 
 ### Belum selesai
 1. Periksa riwayat migrasi Durable Object yang terpasang jika diperlukan; binding `CHAT_INBOX` pada Worker TEST dan produksi sudah terkonfirmasi secara read-only. Tidak ada perubahan/deploy produksi yang dilakukan pada siklus ini.
@@ -40,16 +42,18 @@ Dokumen ini adalah **satu-satunya catatan progres berjalan**. Setiap selesai sat
 5. Uji end-to-end dengan dua akun nyata: kirim/terima pesan, pesan ganda, reconnect, unread badge, mark-as-read, foto, video, file, lokasi, pencarian, pin, dan kondisi offline.
 6. Integrasikan composer media ke shell utama: pilihan/pratinjau foto-video, upload multipart hanya saat posting diterbitkan, thumbnail, batas 15 MB foto/100 MB video, validasi durasi, dan pembersihan upload gagal. Pertahankan draft dan laporan posting bila dipindahkan.
 7. Port komentar (7 terbaru + lihat semua), follow pemilik, simpan/laporkan posting, analitik pemilik, filter/paginasi, dan draft ke shell utama. Pastikan semua aksi punya handler.
-8. Uji Feed media dan seluruh aksi di web/APK, kemudian uji Chat realtime dua akun dan deployment Worker/Pages secara read-only. Setelah pengganti terbukti berfungsi, baru bersihkan kode lama yang benar-benar duplikat.
+8. Validasi Service Worker v42 pada browser/PWA: instalasi, precache aset shell, pembaruan cache, dan mode offline.
+9. Uji Feed media dan seluruh aksi di web/APK, kemudian uji Chat realtime dua akun. Setelah pengganti terbukti berfungsi, baru bersihkan kode lama yang benar-benar duplikat.
 
 ### Belum dilakukan pada siklus audit Chat ini
-- Kode aplikasi berubah: integrasi transport realtime WebSocket + polling fallback ditambahkan ke shell utama di `frontend/app-v2.js`.
+- Kode aplikasi berubah: integrasi transport realtime WebSocket + polling fallback ditambahkan ke shell utama di `frontend/app-v2.js`; konfigurasi precache PWA diperbaiki di `frontend/sw.js`.
 - Belum ada file atau kode yang dihapus.
 - Composer upload media Feed belum dipindahkan; media yang sudah ada di postingan hanya ditampilkan. Pembuatan postingan di shell utama belum dapat melampirkan file.
 - Belum ada perubahan database/migrasi atau data pengguna.
 - Tidak ada deployment Worker/Pages baru yang dilakukan pada siklus ini; pemeriksaan Cloudflare hanya membaca status deployment yang sudah ada.
 - API checks dan pemeriksaan sintaks seluruh JavaScript frontend untuk head `7c3349a` lulus (workflow #51616582871).
-- Build APK Debug dan Signed Release untuk head `7c3349a` masih berjalan saat catatan diperbarui; build sebelumnya untuk integrasi Chat telah lulus.
+- Build APK Debug (workflow run `51616582824`) dan Signed Release (workflow run `51616582788`) untuk head `7c3349a` selesai dengan status success. Keduanya dipasang dan dijalankan di emulator; artifact release berukuran 5,112,689 byte tersedia.
+- Perubahan Service Worker v42 hanya menambah precache aset `app-v2.js` dan `app-v2.css` serta mengganti cache version; belum ada build APK atau uji PWA setelah perubahan ini.
 - Belum ada bukti handshake WebSocket dan pengiriman pesan realtime lintas dua akun pada aplikasi yang berjalan.
 
 ## 2. Keputusan produk dan arsitektur yang wajib dipertahankan
