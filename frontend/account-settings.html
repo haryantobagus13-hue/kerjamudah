@@ -33,7 +33,7 @@
     <form id="profileForm">
       <div class="grid">
         <label>Nama lengkap <em>Wajib</em><input name="full_name" required minlength="2" maxlength="100" autocomplete="name" placeholder="Nama lengkap kamu"></label>
-        <label>Nomor HP / WhatsApp<input name="phone" maxlength="24" inputmode="tel" autocomplete="tel" readonly placeholder="Belum diatur"><small>Perubahan nomor memerlukan verifikasi OTP. Fitur verifikasi belum diaktifkan.</small></label>
+        <label>Nomor HP / WhatsApp<input name="phone" maxlength="24" inputmode="tel" autocomplete="tel" readonly placeholder="Belum diatur"><small>Pengubahan nomor HP belum tersedia. Nomor yang tersimpan tidak akan diubah dari halaman ini.</small></label>
         <label>Email akun<input name="email" type="email" disabled></label>
         <label>Kota / Kabupaten<input name="city" maxlength="100" placeholder="Contoh: Depok"></label>
         <label>Provinsi<input name="province" maxlength="100" placeholder="Contoh: Jawa Barat"></label>
@@ -55,7 +55,7 @@
     </form>
   </section>
   <section class="panel order-panel"><div class="order-heading"><div><p class="eyebrow">POSTINGAN SAYA</p><h2>Konten yang saya unggah</h2></div><button id="refreshMyPosts" type="button" class="refresh-orders">Muat ulang</button></div><div id="myPostsList" class="order-list"></div></section>
-  <section class="panel order-panel"><p class="eyebrow">KEAMANAN AKUN</p><h2>Ubah kata sandi</h2><form id="changePasswordForm"><label>Kata sandi saat ini<input name="current_password" type="password" autocomplete="current-password" required></label><label>Kata sandi baru<input name="new_password" type="password" minlength="10" maxlength="128" autocomplete="new-password" required></label><button type="submit" class="review-submit">Simpan kata sandi baru</button><p id="passwordStatus" role="status"></p></form><p>Email dan nomor HP hanya dapat diubah setelah verifikasi. Pengaturan OTP belum tersedia, sehingga nilai akun tidak akan diubah tanpa verifikasi.</p></section>
+  <section class="panel order-panel"><p class="eyebrow">KEAMANAN AKUN</p><h2>Ubah kata sandi</h2><form id="changePasswordForm"><label>Kata sandi saat ini <span class="optional">Kosongkan jika akun lama belum memiliki kata sandi</span><input name="current_password" type="password" autocomplete="current-password"></label><label>Kata sandi baru<input name="new_password" type="password" minlength="10" maxlength="128" autocomplete="new-password" required></label><button type="submit" class="review-submit">Simpan kata sandi baru</button><p id="passwordStatus" role="status"></p></form><p>Jika akun dibuat sebelum sistem kata sandi tersedia, masuk dengan Google terlebih dahulu lalu buat kata sandi baru di sini. Untuk akun yang sudah memiliki kata sandi, masukkan kata sandi saat ini.</p></section>
     <section class="panel order-panel" aria-labelledby="notificationHeading">
     <div class="order-heading"><div><p class="eyebrow">PEMBARUAN AKUN</p><h2 id="notificationHeading">Notifikasi</h2></div><button id="refreshNotifications" type="button" class="refresh-orders">Muat ulang</button></div>
     <p id="notificationStatus" class="order-muted" role="status" aria-live="polite">Memuat notifikasi...</p>

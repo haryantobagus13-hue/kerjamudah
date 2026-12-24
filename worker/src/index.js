@@ -1,6 +1,5 @@
 import { hashPassword, verifyPassword, issueToken, verifyToken } from "./auth.js";
 import { verifyFirebaseIdToken } from "./firebase-auth.js";
-import { handleEmailOtpRoutes } from "./email-otp.js";
 import { neon } from "@neondatabase/serverless";
 import { AwsClient } from "aws4fetch";
 import { handleFeedRoutes } from "./feed.js";
@@ -148,8 +147,6 @@ async function handle(req,env){
  if(socialResponse)return socialResponse;
  const feedResponse=await handleFeedRoutes({req,env,url,path,sql,auth,json,fail,readJson,avatarReadUrl,storagePut,storageDelete,storageCreateMultipart,storageSignPart,storageListParts,storageCompleteMultipart,storageAbortMultipart,readLimitedBody,imageExtension});
  if(feedResponse)return feedResponse;
- const emailOtpResponse=await handleEmailOtpRoutes({req,path,sql,env,createSession:createPersistentSession,issueToken});
- if(emailOtpResponse)return emailOtpResponse;
  if(path==="/api/health"&&req.method==="GET"){await sql`SELECT 1 AS database_ok`;return json({ok:true,app:"KerjaMudah API",database:"connected",environment:env.APP_ENV||"unknown"});}
  if(path==="/api/auth/register"&&req.method==="POST"){
   let body;try{body=await readJson(req)}catch{return fail("Format data tidak valid.")}
@@ -196,6 +193,21 @@ async function handle(req,env){
   const session=await createPersistentSession(sql,user,req);
   return json({ok:true,data:{token:await issueToken(user,env,session.id),refresh_token:session.refreshToken,user}});
  }
+ if(path==="/api/auth/claim-password"&&req.method==="POST"){
+  let body;try{body=await readJson(req)}catch{return fail("Format data tidak valid.")}
+  let identity;try{identity=await verifyFirebaseIdToken(body.firebase_id_token)}catch{return fail("Sesi verifikasi email tidak valid. Buka tautan verifikasi email lalu coba lagi.",403)}
+  if(identity.emailVerified!==true)return fail("Email belum diverifikasi. Buka tautan verifikasi yang dikirim ke email.",403);
+  const password=String(body.password||"");
+  if(password.length<10||password.length>128)return fail("Kata sandi harus 10 sampai 128 karakter.");
+  const existing=await sql`SELECT id,email,full_name,role,is_active,password_hash FROM users WHERE lower(email)=${identity.email} LIMIT 1`;
+  if(!existing.length)return fail("Akun KerjaMudah dengan email ini tidak ditemukan.",404);
+  if(!existing[0].is_active)return fail("Akun KerjaMudah ini tidak aktif.",403);
+  const passwordHash=await hashPassword(password);
+  const updated=await sql`UPDATE users SET password_hash=${passwordHash},updated_at=now() WHERE id=${existing[0].id} AND password_hash IS NULL RETURNING id,email,full_name,role`;
+  if(!updated.length)return fail("Kata sandi akun sudah diatur. Silakan masuk.",409);
+  const user=updated[0],session=await createPersistentSession(sql,user,req);
+  return json({ok:true,message:"Kata sandi akun lama berhasil diaktifkan.",data:{token:await issueToken(user,env,session.id),refresh_token:session.refreshToken,user}});
+ }
  if(path==="/api/auth/login"&&req.method==="POST"){
   let body;try{body=await readJson(req)}catch{return fail("Format data tidak valid.")}
   const email=String(body.email||"").trim().toLowerCase(),password=String(body.password||"");if(!email||email.length>254||password.length<1||password.length>128)return fail("Email atau kata sandi belum valid.");
@@ -206,7 +218,7 @@ async function handle(req,env){
   const pairBlocked=await consumeLoginAttempt(sql,pairKey,8);
   if(ipBlocked||pairBlocked)return new Response(JSON.stringify({ok:false,message:"Terlalu banyak percobaan masuk. Coba kembali dalam 15 menit."}),{status:429,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","retry-after":"900","x-content-type-options":"nosniff"}});
   const rows=await sql`SELECT id,email,full_name,role,password_hash,is_active FROM users WHERE email=${email} LIMIT 1`;
-  if(!rows.length||!rows[0].is_active||!(await verifyPassword(password,rows[0].password_hash)))return fail("Email atau kata sandi salah.",401);
+  if(!rows.length||!rows[0].is_active||!rows[0].password_hash||!(await verifyPassword(password,rows[0].password_hash)))return fail("Email atau kata sandi salah. Jika akun lama dibuat tanpa kata sandi, masuk dengan Google lalu buat kata sandi di Pengaturan Akun.",401);
   await sql`DELETE FROM login_rate_limits WHERE key_hash=${pairKey}`;
   const user={id:rows[0].id,email:rows[0].email,full_name:rows[0].full_name,role:rows[0].role};
   const session=await createPersistentSession(sql,user,req);
@@ -254,7 +266,12 @@ async function handle(req,env){
   const currentPassword=String(body.current_password||""),newPassword=String(body.new_password||"");
   if(newPassword.length<10||newPassword.length>128)return fail("Kata sandi baru harus 10 sampai 128 karakter.");
   const rows=await sql`SELECT password_hash FROM users WHERE id=${user.sub} LIMIT 1`;
-  if(!rows.length||!(await verifyPassword(currentPassword,rows[0].password_hash)))return fail("Kata sandi saat ini tidak cocok.",401);
+  if(!rows.length)return fail("Akun tidak ditemukan.",404);
+  if(rows[0].password_hash){
+   if(!currentPassword||!(await verifyPassword(currentPassword,rows[0].password_hash)))return fail("Kata sandi saat ini tidak cocok.",401);
+  }else if(currentPassword){
+   return fail("Akun ini belum memiliki kata sandi. Kosongkan kata sandi saat ini lalu simpan kata sandi baru.",400);
+  }
   const hash=await hashPassword(newPassword);
   await sql`UPDATE users SET password_hash=${hash},updated_at=now() WHERE id=${user.sub}`;
   if(user.sid)await sql`UPDATE user_sessions SET revoked_at=now() WHERE user_id=${user.sub} AND id<>${user.sid} AND revoked_at IS NULL`;
@@ -339,7 +356,7 @@ async function handle(req,env){
   let body;try{body=await readJson(req)}catch{return fail("Format data tidak valid.")}
   const fullName=String(body.full_name||"").trim().slice(0,100),phone=String(body.phone||"").trim().slice(0,24);
   const currentUser=await sql`SELECT phone FROM users WHERE id=${user.sub} LIMIT 1`;
-  if((phone||"")!==(currentUser[0]?.phone||""))return fail("Perubahan nomor HP memerlukan verifikasi OTP. Nomor belum diubah.",409);
+  if((phone||"")!==(currentUser[0]?.phone||""))return fail("Pengubahan nomor HP belum tersedia. Nomor belum diubah.",409);
   const bio=String(body.bio||"").trim().slice(0,500),city=String(body.city||"").trim().slice(0,100),province=String(body.province||"").trim().slice(0,100);
   const publicBio=body.public_bio===true,publicSkills=body.public_skills===true,publicExperience=body.public_experience===true,publicEducation=body.public_education===true,publicPosts=body.public_posts===true,publicCity=body.public_city===true;
   const education=String(body.education_level||"").trim(),educationDetail=String(body.education_detail||"").trim().slice(0,160);
