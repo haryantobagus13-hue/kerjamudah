@@ -173,13 +173,6 @@ function fillProfile(data) {
 
   const publicLink=$("#viewPublicProfile");if(publicLink&&data?.id){publicLink.href="./public-profile.html?id="+encodeURIComponent(data.id);publicLink.hidden=false;}
   const friends=$("#profileFriendsCount"),followers=$("#profileFollowersCount"),following=$("#profileFollowingCount"),frl=$("#profileFriendsLink"),fl=$("#profileFollowersLink"),gl=$("#profileFollowingLink"),requestHint=$("#friendRequestHint");if(friends)friends.textContent=Number(data?.friend_count||0).toLocaleString("id-ID");if(followers)followers.textContent=Number(data?.followers_count||0).toLocaleString("id-ID");if(following)following.textContent=Number(data?.following_count||0).toLocaleString("id-ID");if(frl&&data?.id)frl.href="./connections.html?id="+encodeURIComponent(data.id)+"&type=friends";if(fl&&data?.id)fl.href="./connections.html?id="+encodeURIComponent(data.id)+"&type=followers";if(gl&&data?.id)gl.href="./connections.html?id="+encodeURIComponent(data.id)+"&type=following";if(requestHint)requestHint.textContent=Number(data?.incoming_friend_requests_count||0).toLocaleString("id-ID")+" permintaan baru menunggu jawaban.";
-  savedAvatarUrl = data?.avatar_url || null;
-  savedAvatar = Boolean(savedAvatarUrl);
-  setAvatarImage(savedAvatarUrl);
-  removeButton.hidden = !savedAvatar;
-  photoStatus.textContent = savedAvatar
-    ? "Foto profil tersimpan. Foto ini terhubung ke akunmu."
-    : "Belum ada foto profil.";
 }
 
 async function loadProfile() {
