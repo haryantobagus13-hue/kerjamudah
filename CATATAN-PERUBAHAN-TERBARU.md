@@ -17,6 +17,11 @@ Dokumen ini adalah satu-satunya catatan progres berjalan. Setelah pekerjaan berm
 - Verifikasi saat ini: file telah di-fetch ulang dan selector cascade yang berpotensi bentrok telah ditangani. GitHub Actions belum menampilkan workflow run atau status check untuk head ini; uji browser/perangkat dan build APK belum dilakukan. Deployment Pages juga belum diverifikasi. Jangan klaim tampilan live atau APK baru selesai.
 - Langkah berikut: jalankan pemeriksaan sintaks/build yang relevan, cek hasil render pada desktop dan HP, periksa login Google/email dan daftar (termasuk password mismatch), lalu pastikan Pages deploy dan APK build selesai sebelum menyatakan rilis.
 
+
+- Pembaruan verifikasi lanjutan: Cloudflare Pages project `kerjamudah` (production branch `main`) mengonfirmasi deployment terbaru untuk commit `aa5a63528386d21cacc7536b6e7af630687b5305` berstatus `success` (deployment `49228b89-b9fc-49b1-831f-7ba39118600c`). Artinya file background dan override CSS sudah diterbitkan ke Pages.
+- Workflow browser smoke test untuk source commit `656ef2bd999ed2d4c4336cb18a7f5346f0b79afd` selesai `success`; tes halaman login produksi dan permintaan login email lulus. API checks pada commit yang sama juga `success`: `npm run check`, Wrangler dry-run, dan pemeriksaan sintaks JavaScript frontend.
+- Build Debug APK (`51648788381`) dan Signed Release APK (`51648788407`) masih `in_progress` saat pemeriksaan terakhir. Belum ada APK baru yang boleh dinyatakan siap/diunduh; tunggu langkah build, verifikasi signature/package/permissions, dan emulator selesai.
+
 ### Perbaikan sesi login website (25 Desember 2026)
 - Temuan akar masalah: halaman utama sosial `frontend/index.html` hanya memuat `app-v2.js`, tidak memuat `session.js`. Padahal proses login menyimpan access token yang berlaku 15 menit dan refresh token; tanpa modul sesi pada halaman utama, token tidak diperbarui dan sesi dapat dianggap tidak aktif setelah token kedaluwarsa.
 - Perbaikan MAIN: `index.html` kini memuat `session.js` sebelum `app-v2.js`; `app-v2.js` menunggu `window.KM_SESSION.ready` (pemulihan/validasi sesi) sebelum memulai feed, chat realtime, notifikasi, dan rekomendasi. Token/refresh token tetap memakai penyimpanan yang sama, dan endpoint/API serta data akun tidak diubah.
