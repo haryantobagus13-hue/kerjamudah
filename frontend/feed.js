@@ -36,6 +36,8 @@ function releasePostImage(image){
 function pauseActiveFeedVideo(){if(activeFeedVideo&&!activeFeedVideo.paused)activeFeedVideo.pause();activeFeedVideo=null;}
 document.addEventListener("visibilitychange",()=>{if(document.hidden)pauseActiveFeedVideo();});
 window.addEventListener("pagehide",pauseActiveFeedVideo);
+window.addEventListener("hashchange",pauseActiveFeedVideo);
+window.addEventListener("popstate",pauseActiveFeedVideo);
 async function api(path,options={}){const headers={...(options.body?{"content-type":"application/json"}:{}),...(options.headers||{})};if(token())headers.authorization="Bearer "+token();const r=await fetch(API_BASE+path,{...options,headers});const j=await r.json().catch(()=>null);if(!r.ok||!j?.ok)throw new Error(j?.message||"Permintaan belum berhasil.");return j.data}
 function toast(s){const el=$("feedToast");el.textContent=s;el.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("show"),3000)}
 function requireAuth(){if(!token()){window.KM_SESSION?.requireLogin("Masuk atau daftar untuk menggunakan fitur ini.");return false}return true}
@@ -227,7 +229,7 @@ function bindFeedActions(){
   if(image.dataset.progressiveBound)return;image.dataset.progressiveBound="true";
   image.dataset.thumbnailSrc=image.dataset.thumbnailSrc||image.currentSrc||image.src;
   if(!feedImageObserver&&"IntersectionObserver" in window){
-   feedImageObserver=new IntersectionObserver(entries=>{for(const entry of entries){const img=entry.target;if(entry.isIntersecting){img.dataset.inView="true";loadVisiblePostImage(img);}else releasePostImage(img);}},{rootMargin:"120px 0px",threshold:0.01});
+   feedImageObserver=new IntersectionObserver(entries=>{for(const entry of entries){const img=entry.target;if(entry.isIntersecting){img.dataset.inView="true";loadVisiblePostImage(img);}else releasePostImage(img);}},{rootMargin:"0px",threshold:0.01});
   }
   if(feedImageObserver)feedImageObserver.observe(image);
   else {image.loading="lazy";image.addEventListener("click",()=>{image.src=image.dataset.fullSrc;},{once:true});}
