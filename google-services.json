@@ -12,7 +12,20 @@
           "package_name": "id.kerjamudah.app"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "771723837969-gfs1jm735f4faopu3ra4jhq6oehdd7iq.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "id.kerjamudah.app",
+            "certificate_hash": "c48d89c15e394c216866c717b14941aa5b5c5aca"
+          }
+        },
+        {
+          "client_id": "771723837969-foomgudfov1kt3cqdae99jb6kfag72rv.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyAabv2co67g_-D1E3O9USPfCK2I2Xyr8bc"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "771723837969-foomgudfov1kt3cqdae99jb6kfag72rv.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
