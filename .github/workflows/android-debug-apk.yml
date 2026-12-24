@@ -46,7 +46,9 @@ jobs:
         run: npm install --no-audit --no-fund
 
       - name: Bundle native Firebase Authentication bridge for the static frontend
-        run: npx esbuild frontend/native-auth-entry.js --bundle --format=esm --outfile=frontend/native-auth.bundle.js --platform=browser --target=es2020
+        run: |
+          rm -rf frontend/vendor/native-auth
+          npx esbuild frontend/native-auth-entry.js --bundle --format=esm --splitting --outdir=frontend/vendor/native-auth --entry-names=native-auth --chunk-names=chunks/[name]-[hash] --platform=browser --target=es2020 --external:firebase --external:firebase/*
 
       - name: Add Android platform
         run: npx cap add android
