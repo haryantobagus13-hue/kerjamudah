@@ -479,3 +479,15 @@ body.social-page:has(.messenger-layout){background:#f5f3f9!important}
 .upload-heading svg{width:23px;height:23px;fill:none;stroke:#6842c7;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .feed-header .icon-action{background:#fff!important;color:#17151d!important;border:1px solid #e8e5ed!important}
 .feed-header .icon-action svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* Notification tray: unified inbox with a clear mark-all-read action. */
+.notification-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 34px 14px 0}
+.notification-heading h2{margin:2px 0 0;font-size:21px;font-weight:850;color:#302744}
+.notification-heading .feed-kicker{margin:0;color:#8069b4;font-size:10px;font-weight:850;letter-spacing:1.1px}
+.mark-all-notifications{flex:none;border:1px solid #e4dcf2;border-radius:18px;background:#f4f0fc;color:#6842c7;padding:9px 13px;font-size:11px;font-weight:800;cursor:pointer}
+.mark-all-notifications:disabled{opacity:.55;cursor:wait}
+.notification-item{position:relative;padding:13px 14px 13px 18px!important;border-bottom:1px solid #f0edf5!important;text-align:left}
+.notification-item:not([data-read="true"]){background:#f7f3ff!important}
+.notification-item:not([data-read="true"]):before{content:"";position:absolute;left:7px;top:19px;width:6px;height:6px;border-radius:50%;background:#6842c7}
+.notification-item b{display:block;color:#302744;font-size:13px}
+.notification-item small{display:block;margin-top:4px;color:#81798e;font-size:11px;line-height:1.4}
