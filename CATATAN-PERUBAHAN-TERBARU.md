@@ -10,6 +10,30 @@ Dokumen ini adalah satu-satunya catatan progres berjalan. Setelah pekerjaan berm
 - Tanggal: 24 Desember 2026.
 - Fokus aktif: selesaikan build APK untuk perubahan Feed, lalu uji runtime interaksi Feed, upload media, Chat dua akun, dan PWA offline.
 
+### Pengendalian iklan mengganggu pada APK Android
+- Permintaan pengguna: hilangkan iklan yang muncul terus-menerus/mengganggu dari APK Android, tetapi simpan nama jaringan, domain asal, ID zona, dan kode integrasinya di catatan agar bisa dipasang kembali bila diminta.
+- Temuan kode yang berpotensi memicu pop-up/pop-under:
+  - **Monetag** — tag `https://quge5.com/88/tag.min.js`, zone `327114`.
+  - **Monetag** — integrasi service worker domain `5gvci.com`, zone ID `12558869`, pemanggilan `importScripts('https://5gvci.com/act/files/service-worker.min.js?r=sw')`.
+  - **Adsterra** — skrip pop/direct-link `https://bicea.org/14/931ce05367ffb7b96c7b8ef76b8a6f2c`.
+  - **Adsterra** — skrip pop/direct-link `https://afders.org/1/f7d9435d7e259a807ef3dc145485981a`.
+- Kode integrasi yang diarsipkan (tidak dimuat oleh APK setelah perubahan):
+  ```html
+  <script src="https://quge5.com/88/tag.min.js" data-zone="327114" async data-cfasync="false"></script>
+  <script data-cfasync="false" src="https://bicea.org/14/931ce05367ffb7b96c7b8ef76b8a6f2c"></script>
+  <script data-cfasync="false" src="https://afders.org/1/f7d9435d7e259a807ef3dc145485981a"></script>
+  ```
+  ```js
+  /* Monetag publisher service worker integration */
+  self.options = { "domain": "5gvci.com", "zoneId": 12558869 };
+  self.lary = "";
+  importScripts('https://5gvci.com/act/files/service-worker.min.js?r=sw');
+  ```
+- Filter diterapkan hanya pada hasil salinan aset Capacitor Android setelah `npx cap sync android`: build menghapus pemanggilan skrip Monetag dan skrip pop/direct-link Adsterra dari file HTML APK serta integrasi Monetag dari `sw.js` APK. **Situs web tetap mempertahankan integrasi yang ada**; banner Adsterra `/22/` dan kode AdSense tidak disentuh.
+- Build workflow Debug dan Signed Release diperbarui untuk menerapkan filter tersebut dan gagal dengan jelas jika aset Android tidak ditemukan atau tidak ada integrasi yang berhasil disaring.
+- Status verifikasi: menunggu workflow APK terbaru selesai, lalu periksa isi APK hasil build dan uji aplikasi di emulator/perangkat. Sampai verifikasi selesai, jangan menyatakan iklan sudah hilang dari APK terpasang.
+- Catatan teknis: kode iklan diarsipkan di dokumen ini sebagai referensi pemasangan kembali; tidak ada kredensial rahasia yang disimpan.
+
 ## 1. Status terkini
 
 ### Verifikasi duplikasi lanjutan
