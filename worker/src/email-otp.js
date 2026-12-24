@@ -61,6 +61,7 @@ export async function handleEmailOtpRoutes({req,path,sql,env,createSession,issue
  }
  const found=await sql`SELECT id,email,full_name,role,is_active FROM users WHERE lower(email)=${email} LIMIT 1`;
  if(intent==="register"&&found.length)return response({ok:false,message:"Email sudah terdaftar. Silakan masuk menggunakan email tersebut."},409);
+ if(intent==="login"&&!found.length)return response({ok:false,message:"Email belum terdaftar. Silakan buat akun terlebih dahulu."},404);
  const claimed=await sql`UPDATE email_login_otps SET code_hash=NULL,consumed_at=now(),updated_at=now() WHERE email=${email} AND code_hash=${candidate} AND consumed_at IS NULL AND expires_at>now() RETURNING email`;
  if(!claimed.length)return response({ok:false,message:"Kode OTP sudah digunakan. Minta kode baru jika perlu."},400);
  let user;
