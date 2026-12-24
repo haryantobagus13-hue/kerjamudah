@@ -110,7 +110,7 @@ function renderPostMedia(p){
  const items=Array.isArray(p.media_items)&&p.media_items.length?p.media_items:(p.media_url?[{media_url:p.media_url,media_type:p.media_type,media_thumbnail_url:p.media_thumbnail_url}]:[]);
  if(!items.length)return "";
  if(items[0].media_type==="video")return '<video class="post-media" controls playsinline preload="none" poster="'+esc(items[0].media_thumbnail_url||"")+'" data-video-src="'+esc(items[0].media_url)+'" aria-label="Video postingan"></video>';
- const visible=items.slice(0,4),galleryClass=items.length===1?"post-gallery post-gallery-single":"post-gallery";
+ const visible=items.slice(0,4),galleryClass="post-gallery post-gallery-count-"+Math.min(items.length,4)+(items.length===1?" post-gallery-single":"");
  const allItems=esc(JSON.stringify(items.map(item=>({media_url:item.media_url,media_thumbnail_url:item.media_thumbnail_url||item.media_url}))));
  return '<div class="'+galleryClass+'" data-gallery-count="'+items.length+'" data-gallery-items="'+allItems+'">'+visible.map((item,index)=>'<button type="button" class="post-gallery-item" data-gallery-index="'+index+'" data-full="'+esc(item.media_url)+'" aria-label="Lihat foto '+(index+1)+' dari '+items.length+'"><img src="'+esc(item.media_thumbnail_url||item.media_url)+'" alt="Foto postingan '+(index+1)+'" loading="lazy" decoding="async">'+(index===3&&items.length>4?'<span class="post-gallery-more">+'+(items.length-4)+'</span>':"")+'</button>').join("")+'</div>';
 }
