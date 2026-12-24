@@ -136,8 +136,7 @@ form?.addEventListener("submit",async event=>{
      saveSession(await backend("claim-password",{firebase_id_token:identity.idToken,password}));
     }catch(linkError){
      if(linkError.status===403){
-      await firebase("accounts:sendOobCode",{requestType:"VERIFY_EMAIL",idToken:identity.idToken});
-      throw new Error("Buka tautan verifikasi yang dikirim ke email, lalu ulangi proses pendaftaran untuk mengaktifkan kata sandi.");
+      throw new Error("Akun lama ini belum dapat diaktifkan dengan pendaftaran biasa. Silakan masuk menggunakan Google atau hubungi bantuan KerjaMudah.");
      }
      if(linkError.status===404){
       saveSession(await backend("register",{firebase_id_token:identity.idToken,email,full_name:String(values.get("full_name")||"").trim(),phone:String(values.get("phone")||"").trim(),password}));
@@ -151,10 +150,7 @@ form?.addEventListener("submit",async event=>{
     const result=await backend("register",{firebase_id_token:identity.idToken,email,full_name:String(values.get("full_name")||"").trim(),phone:String(values.get("phone")||"").trim(),password});
     saveSession(result);
    }catch(error){
-    if(error.status===409){
-     await firebase("accounts:sendOobCode",{requestType:"VERIFY_EMAIL",idToken:identity.idToken});
-     throw new Error("Email KerjaMudah sudah terdaftar. Tautan verifikasi telah dikirim. Klik tautan itu, lalu kirim formulir ini lagi untuk mengaktifkan kata sandi akun lama.");
-    }
+    if(error.status===409)throw new Error("Email sudah terdaftar. Silakan masuk menggunakan akun yang sudah ada.");
     throw error;
    }
   }
@@ -164,7 +160,7 @@ form?.addEventListener("submit",async event=>{
   if(code==="EMAIL_EXISTS")message="Email sudah memiliki akun autentikasi. Gunakan Masuk atau reset kata sandi.";
   else if(code==="EMAIL_NOT_FOUND"||code==="INVALID_PASSWORD"||code==="INVALID_LOGIN_CREDENTIALS"||error.status===401)message="Email atau kata sandi salah.";
   else if(error.status===409)message="Akun sudah memiliki kata sandi. Silakan masuk melalui halaman Masuk.";
-  else if(error.status===403&&kind==="register")message="Email belum diverifikasi. Buka tautan verifikasi yang dikirim ke email, lalu ulangi proses ini.";
+  else if(error.status===403&&kind==="register")message="Akun lama belum dapat diaktifkan melalui pendaftaran. Silakan masuk menggunakan Google atau hubungi bantuan KerjaMudah.";
 
   else if(error.status===403)message="Verifikasi autentikasi gagal. Periksa email dan coba kembali.";
   if(statusEl)statusEl.textContent=message;
