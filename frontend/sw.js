@@ -1,12 +1,4 @@
-/* Monetag publisher service worker integration */
-self.options = {
-    "domain": "5gvci.com",
-    "zoneId": 12558869
-};
-self.lary = "";
-importScripts('https://5gvci.com/act/files/service-worker.min.js?r=sw');
-
-const CACHE = "kerjamudah-preview-v42";
+const CACHE = "kerjamudah-preview-v43";
 const CORE_FILES = [
   "./index.html",
   "./app-v2.css",
