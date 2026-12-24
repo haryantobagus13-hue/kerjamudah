@@ -4,10 +4,10 @@ Dokumen ini adalah **satu-satunya catatan progres berjalan**. Setiap selesai sat
 
 - Repository: https://github.com/haryantobagus13-hue/kerjamudah
 - Branch kerja: `main`
-- Head kode aplikasi terakhir yang dicatat: `650d2e84c55925255f9fdea2b03ea57b9aa91124` (commit catatan progres menyusul).
+- Head kode aplikasi terakhir yang dicatat: `7c3349aac1704ab19c3b7904a6c5945fe227593c` (commit catatan progres menyusul).
 - Terakhir diperbarui: 24 Desember 2026
-- Fokus aktif: verifikasi integrasi Chat realtime di shell utama, lalu integrasi Feed/media.
-- Status rilis: pemeriksaan API dan JavaScript lulus; APK Debug dan Signed Release berhasil dibangun, diuji launch di emulator, dan artefak Signed Release berhasil diunggah (workflow #106). Deployment Worker/Pages serta uji dua akun realtime pada runtime masih belum diverifikasi.
+- Fokus aktif: lengkapi composer unggah media Feed dan validasi seluruh fitur Feed di shell utama; setelah itu uji runtime Chat realtime dua akun.
+- Status rilis: Chat build sebelumnya lulus penuh (workflow #105/#106). Build dan API checks untuk perubahan Feed media terbaru masih berjalan; deployment Worker/Pages serta uji dua akun realtime pada runtime belum diverifikasi.
 
 ## 1. Posisi pekerjaan sekarang
 
@@ -26,6 +26,10 @@ Dokumen ini adalah **satu-satunya catatan progres berjalan**. Setiap selesai sat
 - Shell utama memakai polling API setiap 30 detik sebagai fallback ketika WebSocket tidak terbuka, mencoba reconnect dengan jeda bertahap, dan menyinkronkan daftar percakapan/badge/ruang aktif saat koneksi pulih atau menerima event pesan.
 - Pengiriman pesan tetap melalui API yang sudah ada satu kali; event WebSocket hanya memicu sinkronisasi, bukan mengirim ulang pesan. Renderer Chat shell utama tetap dipertahankan.
 - Perubahan integrasi Chat dibuat di MAIN pada commit `95d972cb6042cf0498c4a9f96537f10c42275a27`; koreksi pembentukan URL WebSocket dibuat pada commit `650d2e84c55925255f9fdea2b03ea57b9aa91124`.
+- Feed utama `app-v2.js` sekarang merender lampiran foto/video dari struktur `media_items` maupun media tunggal. Foto memakai thumbnail lebih dahulu, mengunduh foto asli saat masuk viewport, membatalkan unduhan saat keluar viewport, dan memakai cache terbatas 24 MB/maksimal 2 item. Permintaan lama dibatalkan saat feed dirender ulang.
+- Feed utama kini menampilkan galeri foto 1–4+ dengan viewer, dan video memakai poster serta tombol putar manual (tanpa autoplay), kontrol video, fullscreen, serta pause saat keluar viewport atau aplikasi tidak aktif. Perubahan tampilan ada di `frontend/app-v2.css`.
+- Integrasi tampilan media dibuat pada commit `41f721496b0cdcc77b26356a99225d9612428172`, CSS pada `f74978444070d72c5d853658a6c7e010be38f14f`, dan cleanup observer/request pada `7c3349aac1704ab19c3b7904a6c5945fe227593c`.
+- Kecocokan protokol WebSocket diperiksa terhadap Worker: shell meminta `km-chat-v1` dan bearer subprotocol; Worker memvalidasi keduanya dan mengirim event `message` dengan `conversation_id`. Ini pemeriksaan kode, bukan bukti handshake runtime.
 - Catatan perlindungan dan hasil audit sudah ditulis ke GitHub MAIN dan diverifikasi dengan fetch ulang.
 
 ### Belum selesai
@@ -34,13 +38,14 @@ Dokumen ini adalah **satu-satunya catatan progres berjalan**. Setiap selesai sat
 3. Rancang satu coordinator Chat yang dapat dipakai shell utama: WebSocket sebagai transport utama, polling/API sebagai fallback, satu sumber state, sinkronisasi saat reconnect, dan hanya satu renderer aktif pada satu waktu.
 4. Verifikasi integrasi WebSocket yang baru ditambahkan ke shell utama: validasi JavaScript, handshake pada Worker yang benar-benar berjalan, dan alur dua akun. Renderer Chat shell utama tetap menjadi UI; polling API adalah fallback transport.
 5. Uji end-to-end dengan dua akun nyata: kirim/terima pesan, pesan ganda, reconnect, unread badge, mark-as-read, foto, video, file, lokasi, pencarian, pin, dan kondisi offline.
-6. Integrasikan fitur Feed/media lanjutan ke shell utama dengan memetakan dependensi terlebih dahulu; jangan mengganti renderer feed sebelum seluruh fitur dan perilaku media teruji.
-7. Setelah integrasi dan pengujian pengganti lulus, bersihkan implementasi lama yang benar-benar duplikat beserta referensinya. Jangan hapus renderer/API fallback Chat.
-8. Lanjutkan audit menu Temukan Orang, Profil, dan Notifikasi; jalankan regresi serta verifikasi workflow build web/APK dan status deploy.
+6. Integrasikan composer media ke shell utama: pilihan/pratinjau foto-video, upload multipart hanya saat posting diterbitkan, thumbnail, batas 15 MB foto/100 MB video, validasi durasi, dan pembersihan upload gagal. Pertahankan draft dan laporan posting bila dipindahkan.
+7. Port komentar (7 terbaru + lihat semua), follow pemilik, simpan/laporkan posting, analitik pemilik, filter/paginasi, dan draft ke shell utama. Pastikan semua aksi punya handler.
+8. Uji Feed media dan seluruh aksi di web/APK, kemudian uji Chat realtime dua akun dan deployment Worker/Pages secara read-only. Setelah pengganti terbukti berfungsi, baru bersihkan kode lama yang benar-benar duplikat.
 
 ### Belum dilakukan pada siklus audit Chat ini
 - Kode aplikasi berubah: integrasi transport realtime WebSocket + polling fallback ditambahkan ke shell utama di `frontend/app-v2.js`.
 - Belum ada file atau kode yang dihapus.
+- Composer upload media Feed belum dipindahkan; media yang sudah ada di postingan hanya ditampilkan. Pembuatan postingan di shell utama belum dapat melampirkan file.
 - Belum ada perubahan database/migrasi atau data pengguna.
 - Belum ada deployment Worker atau website/APK.
 - Belum ada bukti validasi runtime/handshake dan pengiriman realtime lintas dua akun pada shell utama; belum ada bukti workflow build atau deployment baru.
