@@ -195,8 +195,8 @@ async function handle(req,env){
  }
  if(path==="/api/auth/claim-password"&&req.method==="POST"){
   let body;try{body=await readJson(req)}catch{return fail("Format data tidak valid.")}
-  let identity;try{identity=await verifyFirebaseIdToken(body.firebase_id_token)}catch{return fail("Sesi verifikasi email tidak valid. Buka tautan verifikasi email lalu coba lagi.",403)}
-  if(identity.emailVerified!==true)return fail("Email belum diverifikasi. Buka tautan verifikasi yang dikirim ke email.",403);
+  let identity;try{identity=await verifyFirebaseIdToken(body.firebase_id_token)}catch{return fail("Sesi autentikasi akun lama tidak valid. Silakan masuk kembali dengan Google.",403)}
+  if(identity.emailVerified!==true)return fail("Akun lama ini perlu dipulihkan melalui login Google atau bantuan KerjaMudah.",403);
   const password=String(body.password||"");
   if(password.length<10||password.length>128)return fail("Kata sandi harus 10 sampai 128 karakter.");
   const existing=await sql`SELECT id,email,full_name,role,is_active,password_hash FROM users WHERE lower(email)=${identity.email} LIMIT 1`;
