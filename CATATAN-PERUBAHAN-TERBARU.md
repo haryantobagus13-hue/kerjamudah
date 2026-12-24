@@ -8,7 +8,7 @@ Dokumen ini adalah satu-satunya catatan progres berjalan. Setelah pekerjaan berm
 - Commit frontend Feed terbaru: `653ef297bcb7e75d4a3dfb960d2c3ace45e29140`.
 - Head MAIN saat pembaruan catatan ini: `653ef297bcb7e75d4a3dfb960d2c3ace45e29140`.
 - Tanggal: 24 Desember 2026.
-- Fokus aktif: selesaikan build APK untuk perubahan Feed, lalu uji runtime interaksi Feed, upload media, Chat dua akun, dan PWA offline.
+- Fokus aktif: perbaiki workflow build Android, hasilkan Signed Release APK dari MAIN terbaru, lalu verifikasi signature, isi paket, dan uji emulator.
 
 ### Pengendalian iklan mengganggu pada APK Android
 - Permintaan pengguna: hilangkan iklan yang muncul terus-menerus/mengganggu dari APK Android, tetapi simpan nama jaringan, domain asal, ID zona, dan kode integrasinya di catatan agar bisa dipasang kembali bila diminta.
@@ -29,12 +29,12 @@ Dokumen ini adalah satu-satunya catatan progres berjalan. Setelah pekerjaan berm
   self.lary = "";
   importScripts('https://5gvci.com/act/files/service-worker.min.js?r=sw');
   ```
-- Filter diterapkan hanya pada hasil salinan aset Capacitor Android setelah `npx cap sync android`: build menghapus pemanggilan skrip Monetag dan skrip pop/direct-link Adsterra dari file HTML APK serta integrasi Monetag dari `sw.js` APK. **Situs web tetap mempertahankan integrasi yang ada**; banner Adsterra `/22/` dan kode AdSense tidak disentuh.
-- Build workflow Debug dan Signed Release diperbarui untuk menerapkan filter tersebut dan gagal dengan jelas jika aset Android tidak ditemukan atau tidak ada integrasi yang berhasil disaring.
+- Filter diterapkan hanya pada hasil salinan aset Capacitor Android setelah `npx cap sync android`: build menghapus pemanggilan skrip Monetag dan skrip pop/direct-link Adsterra dari file HTML APK serta integrasi Monetag dari `sw.js` APK. Filter APK hanya memverifikasi aset Android hasil `cap sync`; sumber pop-up sudah dibersihkan dari HTML website dan service worker. Banner Adsterra `/22/` dan Native `/21/` tetap dipertahankan di website.
+- Build workflow Debug dan Signed Release kini memverifikasi bahwa aset Android hasil `cap sync` bebas dari skrip pop-up. Pemeriksaan lama keliru mewajibkan setidaknya satu skrip terhapus pada tahap build, padahal sumber website telah dibersihkan sebelumnya; keadaan bersih dianggap gagal walau memang tidak ada skrip tersisa. Pemeriksaan diganti menjadi validasi hasil akhir: gagal hanya jika salah satu sumber pop-up masih ada.
 - Pemeriksaan pola filter dengan contoh HTML/JavaScript lulus: skrip Monetag dan pop/direct-link Adsterra terhapus, sedangkan banner Adsterra `/22/` tetap dipertahankan. Build Debug run `51627510837` dan Signed Release run `51627518475` sedang berjalan untuk commit workflow terbaru sebelum penambahan menu informasi iklan; perubahan menu ini memicu build baru. APK belum dinyatakan selesai sampai artefak dan pemeriksaan emulator selesai.
 - Menu khusus **Informasi iklan** ditambahkan untuk APK Android dan dapat dibuka dari halaman Profil (juga dari sidebar pada layar lebar). Ini memastikan aksesnya tersedia pada layar HP ketika sidebar disembunyikan. Menu menampilkan nama jaringan (Monetag dan Adsterra), jenis integrasi, domain asal (`quge5.com`, `5gvci.com`, `bicea.org`, `afders.org`), dan ID zona. Menu tidak menjalankan atau memuat ulang kode iklan. Website tidak menampilkan menu ini.
-- Banner Adsterra `/22/` dan Google AdSense tetap dipertahankan; daftar yang ditampilkan di menu hanya sumber pop/direct-link dan service worker yang difilter dari APK.
-- Status verifikasi: filter iklan pada workflow sudah diperbaiki; menu informasi iklan kini ditambahkan untuk Android. Menunggu build baru setelah perubahan menu, lalu periksa isi APK hasil build dan uji aplikasi di emulator/perangkat. Sampai verifikasi selesai, jangan menyatakan iklan sudah hilang dari APK terpasang.
+- APK tidak memuat integrasi pop-up yang diarsipkan. Website mempertahankan Adsterra Banner `/22/` dan Native `/21/`; Google AdSense Auto Ads dinonaktifkan di website. Menu info iklan pada APK tetap menjadi arsip informasi, bukan pemuat iklan.
+- Status build: workflow sebelumnya gagal karena pemeriksaan mengharuskan ada perubahan file, padahal semua sumber pop-up sudah tidak ada di aset website. Workflow diperbaiki agar memeriksa bahwa sumber tersebut benar-benar tidak tersisa. Build Debug dan Signed Release baru harus selesai, artifact harus tersedia, signature/package/izin harus diverifikasi, dan emulator harus berhasil sebelum APK dinyatakan siap.
 - Catatan teknis: kode iklan diarsipkan di dokumen ini sebagai referensi pemasangan kembali; tidak ada kredensial rahasia yang disimpan.
 
 
