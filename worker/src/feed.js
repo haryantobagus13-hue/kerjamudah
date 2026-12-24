@@ -26,7 +26,8 @@ export async function handleFeedRoutes({req,env,url,path,sql,auth,json,fail,read
              EXISTS(SELECT 1 FROM saved_feed_posts s WHERE s.user_id=${viewer?.sub||null} AND s.post_id=p.id) AS is_saved,u.username,
              up.avatar_url,CASE WHEN up.public_bio THEN up.bio ELSE NULL END AS bio,CASE WHEN up.public_skills THEN up.skills ELSE ARRAY[]::text[] END AS skills,
              (SELECT COUNT(*)::int FROM feed_post_likes l WHERE l.post_id=p.id) AS like_count,
-             (SELECT COUNT(*)::int FROM feed_post_comments cm WHERE cm.post_id=p.id) AS comment_count
+             (SELECT COUNT(*)::int FROM feed_post_comments cm WHERE cm.post_id=p.id) AS comment_count,
+             (SELECT COUNT(*)::int FROM feed_post_shares sh WHERE sh.post_id=p.id) AS share_count
       FROM feed_posts p JOIN users u ON u.id=p.owner_id
       LEFT JOIN user_profiles up ON up.user_id=u.id
       WHERE p.status='published'
