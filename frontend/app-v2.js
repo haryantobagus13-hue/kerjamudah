@@ -154,7 +154,7 @@ async function uploadComposerMultipart(file,parentKey="",progress=()=>{}){
    const blob=file.slice((part-1)*chunkSize,Math.min(part*chunkSize,file.size));let done=false,lastError;
    for(let attempt=1;attempt<=3&&!done;attempt++){
     try{const signed=await api("/api/feed/media/sign-part",{method:"POST",body:JSON.stringify({media_key:session.media_key,upload_id:session.upload_id,part_number:part})});
-     await new Promise((resolve,reject)=>{const xhr=new XMLHttpRequest();xhr.open("PUT",signed.signed_url);xhr.setRequestHeader("content-type","application/octet-stream");xhr.upload.onprogress=e=>{if(e.lengthComputable)progress(Math.min(99,Math.round(((part-1+e.loaded/e.total)/total)*100));};xhr.onload=()=>xhr.status>=200&&xhr.status<300?resolve():reject(new Error("Unggahan bagian gagal (HTTP "+xhr.status+")."));xhr.onerror=()=>reject(new Error("Koneksi terputus. Coba terbitkan lagi untuk melanjutkan unggahan."));xhr.onabort=()=>reject(new Error("Unggahan dibatalkan."));xhr.send(blob);});
+     await new Promise((resolve,reject)=>{const xhr=new XMLHttpRequest();xhr.open("PUT",signed.signed_url);xhr.setRequestHeader("content-type","application/octet-stream");xhr.upload.onprogress=e=>{if(e.lengthComputable)progress(Math.min(99,Math.round(((part-1+e.loaded/e.total)/total)*100)));};xhr.onload=()=>xhr.status>=200&&xhr.status<300?resolve():reject(new Error("Unggahan bagian gagal (HTTP "+xhr.status+")."));xhr.onerror=()=>reject(new Error("Koneksi terputus. Coba terbitkan lagi untuk melanjutkan unggahan."));xhr.onabort=()=>reject(new Error("Unggahan dibatalkan."));xhr.send(blob);});
      done=true;
     }catch(error){lastError=error;if(attempt<3)await new Promise(resolve=>setTimeout(resolve,600*attempt));}
    }
