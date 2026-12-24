@@ -2,10 +2,6 @@ const $ = (selector) => document.querySelector(selector);
 const form = $("#profileForm");
 const statusEl = $("#status");
 const saveButton = $("#saveButton");
-const avatar = $("#avatarPreview");
-const fileInput = $("#avatarFile");
-const removeButton = $("#removeAvatar");
-const photoStatus = $("#photoStatus");
 const useTestApi=(location.hostname!=="kerjamudah.pages.dev"&&location.hostname.endsWith(".kerjamudah.pages.dev"))||(location.hostname==="localhost"&&location.protocol!=="capacitor:");
 const API_BASE=window.KERJAMUDAH_API_BASE||(useTestApi?"https://kerjamudah-api-test.haryantobagus13.workers.dev":"https://kerjamudah-api.haryantobagus13.workers.dev");
 
@@ -13,12 +9,7 @@ let token = localStorage.getItem("km_token") || localStorage.getItem("kerjamudah
 window.addEventListener("km:session-updated", () => {
   token = localStorage.getItem("km_token") || localStorage.getItem("kerjamudah_token") || "";
   if (saveButton) saveButton.disabled = !token;
-  if (fileInput) fileInput.disabled = !token;
-  if (removeButton) removeButton.disabled = !token;
 });
-let previewUrl = null;
-let savedAvatarUrl = null;
-let savedAvatar = false;
 
 
 const orderStatusLabels = {
@@ -123,11 +114,6 @@ function showMessage(message) {
   if (statusEl) statusEl.textContent = message;
 }
 
-function setAvatarImage(url) {
-  avatar.style.backgroundImage = url ? "url(" + JSON.stringify(String(url)) + ")" : "";
-  avatar.textContent = url ? "" : getInitials(form?.elements.full_name?.value);
-}
-
 function getInitials(name) {
   return (name || "KM").trim().split(/\s+/).slice(0, 2)
     .map((part) => part[0] || "").join("").toUpperCase();
@@ -142,10 +128,7 @@ function clearInvalidSession() {
   }
   token = "";
   if (saveButton) saveButton.disabled = true;
-  if (fileInput) fileInput.disabled = true;
-  if (removeButton) removeButton.disabled = true;
   showMessage("Sesi masuk sudah tidak berlaku. Silakan Masuk kembali dengan akun yang sama.");
-  if (photoStatus) photoStatus.textContent = "Masuk kembali untuk mengelola foto profil.";
   window.setTimeout(() => {
     const next = encodeURIComponent(location.pathname + location.search + location.hash);
     location.replace("./login.html?next=" + next);
@@ -213,68 +196,6 @@ async function loadProfile() {
   }
 }
 
-form.elements.full_name.addEventListener("input", (event) => {
-  if (!savedAvatar && !previewUrl) setAvatarImage(null);
-});
-
-async function handleAvatarFile(input) {
-  const file = input.files?.[0];
-  if (!file) return;
-
-  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-    showMessage("Pilih foto berformat JPG, PNG, atau WebP.");
-    input.value = "";
-    return;
-  }
-  if (file.size > 5 * 1024 * 1024) {
-    showMessage("Ukuran foto maksimal 5 MB. Pilih foto yang lebih kecil.");
-    fileInput.value = "";
-    return;
-  }
-  if (!token) {
-    showMessage("Silakan masuk terlebih dahulu.");
-    fileInput.value = "";
-    return;
-  }
-
-  if (previewUrl) URL.revokeObjectURL(previewUrl);
-  previewUrl = URL.createObjectURL(file);
-  setAvatarImage(previewUrl);
-  photoStatus.textContent = "Foto sedang diunggah...";
-  showMessage("Mengunggah foto profil. Jangan tutup halaman dulu.");
-
-  try {
-    const uploadOptions={method:"POST",headers:{authorization:"Bearer "+token,"content-type":file.type,"x-upload-id":crypto.randomUUID()},body:file};
-    const response=await (window.KM_UPLOAD?window.KM_UPLOAD(API_BASE+"/api/profile/avatar",uploadOptions):fetch(API_BASE+"/api/profile/avatar",uploadOptions));
-    const result = await readResponse(response);
-    if (!result.data?.avatar_url) {
-      throw new Error("Server belum mengembalikan alamat foto yang tersimpan.");
-    }
-
-    savedAvatarUrl = result.data.avatar_url;
-    savedAvatar = true;
-    setAvatarImage(savedAvatarUrl);
-    removeButton.hidden = false;
-    photoStatus.textContent = "Foto profil berhasil tersimpan di akunmu.";
-    showMessage("Foto profil berhasil disimpan.");
-    URL.revokeObjectURL(previewUrl);
-    previewUrl = null;
-  } catch (error) {
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
-    previewUrl = null;
-    setAvatarImage(savedAvatarUrl);
-    photoStatus.textContent = savedAvatar
-      ? "Upload gagal. Foto profil sebelumnya tetap digunakan."
-      : "Foto belum tersimpan. Periksa koneksi dan coba lagi.";
-    showMessage(error.message || "Foto belum dapat disimpan.");
-  } finally {
-    fileInput.value = "";
-  }
-}
-fileInput.addEventListener("change",()=>handleAvatarFile(fileInput));
-$("#avatarCameraFile")?.addEventListener("change",()=>handleAvatarFile($("#avatarCameraFile")));
-$("#takeAvatarPhoto")?.addEventListener("click",()=>$("#avatarCameraFile")?.click());
-
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!token) {
@@ -298,31 +219,6 @@ form.addEventListener("submit", async (event) => {
     showMessage(error.message || "Profil belum dapat disimpan.");
   } finally {
     if (token) saveButton.disabled = false;
-  }
-});
-
-removeButton.addEventListener("click", async () => {
-  if (!savedAvatar || !token) return;
-  if (!window.confirm("Hapus foto profil dari akunmu?")) return;
-
-  removeButton.disabled = true;
-  showMessage("Menghapus foto profil...");
-  try {
-    const response = await fetch(API_BASE + "/api/profile/avatar", {
-      method: "DELETE",
-      headers: { authorization: "Bearer " + token }
-    });
-    await readResponse(response);
-    savedAvatar = false;
-    savedAvatarUrl = null;
-    setAvatarImage(null);
-    removeButton.hidden = true;
-    photoStatus.textContent = "Foto profil sudah dihapus.";
-    showMessage("Foto profil berhasil dihapus.");
-  } catch (error) {
-    showMessage(error.message || "Foto profil belum dapat dihapus.");
-  } finally {
-    removeButton.disabled = false;
   }
 });
 
