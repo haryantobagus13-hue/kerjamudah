@@ -122,8 +122,8 @@ async function createMediaThumbnail(file){
 }
 async function uploadPostMedia(file){
  if(!file)return null;
- const image=file.type.startsWith("image/"),max=(image?15:500)*1024*1024;
- if(file.size>max)throw new Error(image?"Foto maksimal 15 MB.":"Video maksimal 500 MB.");
+ const image=file.type.startsWith("image/"),max=(image?15:100)*1024*1024;
+ if(file.size>max)throw new Error(image?"Foto maksimal 15 MB.":"Video maksimal 100 MB.");
  if(!image&&file.size===0)throw new Error("File video kosong.");
  await validateVideoDuration(file);
  const uploaded=await uploadMultipartFile(file);
@@ -135,10 +135,10 @@ async function uploadPostMedia(file){
 function renderPostMedia(p){
  const items=Array.isArray(p.media_items)&&p.media_items.length?p.media_items:(p.media_url?[{media_url:p.media_url,media_type:p.media_type,media_thumbnail_url:p.media_thumbnail_url}]:[]);
  if(!items.length)return "";
- if(items[0].media_type==="video")return '<video class="post-media" controls playsinline preload="none" poster="'+esc(items[0].media_thumbnail_url||"")+'" data-video-src="'+esc(items[0].media_url)+'" aria-label="Video postingan"></video>';
+ if(items[0].media_type==="video")return '<div class="post-video-frame"><video class="post-media" controls playsinline preload="none" poster="'+esc(items[0].media_thumbnail_url||"")+'" data-video-src="'+esc(items[0].media_url)+'" aria-label="Video postingan"></video><button type="button" class="post-video-fullscreen" aria-label="Tampilkan video layar penuh" title="Layar penuh">⛶</button></div>';
  const visible=items.slice(0,4),galleryClass="post-gallery post-gallery-count-"+Math.min(items.length,4)+(items.length===1?" post-gallery-single":"");
  const allItems=esc(JSON.stringify(items.map(item=>({media_url:item.media_url,media_thumbnail_url:item.media_thumbnail_url||item.media_url}))));
- return '<div class="'+galleryClass+'" data-gallery-count="'+items.length+'" data-gallery-items="'+allItems+'">'+visible.map((item,index)=>'<button type="button" class="post-gallery-item" data-gallery-index="'+index+'" data-full="'+esc(item.media_url)+'" aria-label="Lihat foto '+(index+1)+' dari '+items.length+'"><img src="'+esc(item.media_thumbnail_url||item.media_url)+'" alt="Foto postingan '+(index+1)+'" loading="lazy" decoding="async">'+(index===3&&items.length>4?'<span class="post-gallery-more">+'+(items.length-4)+'</span>':"")+'</button>').join("")+'</div>';
+ return '<div class="'+galleryClass+'" data-gallery-count="'+items.length+'" data-gallery-items="'+allItems+'">'+visible.map((item,index)=>'<button type="button" class="post-gallery-item" data-gallery-index="'+index+'" data-full="'+esc(item.media_url)+'" aria-label="Lihat foto '+(index+1)+' dari '+items.length+'"><img src="'+esc(item.media_thumbnail_url||item.media_url)+'" alt="Foto postingan '+(index+1)+'" loading="eager" decoding="async" fetchpriority="high" data-full-src="'+esc(item.media_url)+'">'+(index===3&&items.length>4?'<span class="post-gallery-more">+'+(items.length-4)+'</span>':"")+'</button>').join("")+'</div>';
 }
 function showPostGallery(items,index=0){
  if(!items.length)return;
@@ -250,7 +250,7 @@ function bindFeedActions(){
  });
  document.querySelectorAll(".post-card").forEach(card=>{
   const gallery=card.querySelector(".post-gallery");
-  if(gallery&&!gallery.dataset.viewerBound){gallery.dataset.viewerBound="true";gallery.querySelectorAll(".post-gallery-item").forEach(button=>button.addEventListener("click",()=>{const items=JSON.parse(gallery.dataset.galleryItems||"[]").map(item=>({...item,media_type:"image"}));showPostGallery(items,Number(button.dataset.galleryIndex||0));}));}
+  if(gallery&&!gallery.dataset.viewerBound){gallery.dataset.viewerBound="true";gallery.querySelectorAll(".post-gallery-item").forEach(button=>{const image=button.querySelector("img");image?.addEventListener("error",()=>{const full=image.dataset.fullSrc;if(full&&image.src!==full)image.src=full;},{once:true});button.addEventListener("click",()=>{const items=JSON.parse(gallery.dataset.galleryItems||"[]").map(item=>({...item,media_type:"image"}));showPostGallery(items,Number(button.dataset.galleryIndex||0));});});}
   const link=card.querySelector(".post-owner-info a");if(!link)return;
   const ownerId=new URL(link.href).searchParams.get("id");if(!ownerId)return;
   const button=document.createElement("button");button.type="button";button.dataset.followOwner=ownerId;
