@@ -140,15 +140,12 @@ form?.addEventListener("submit",async event=>{
    try{identity=await firebase("accounts:signUp",{email,password,returnSecureToken:true});}
    catch(error){
     if(error.message!=="EMAIL_EXISTS")throw error;
-    throw new Error("Email sudah terdaftar. Silakan masuk menggunakan akun yang sudah ada.");
+    // Recover a Firebase identity created by an earlier attempt whose
+    // KerjaMudah account provisioning did not finish.
+    identity=await firebase("accounts:signInWithPassword",{email,password,returnSecureToken:true});
    }
-   try{
-    const result=await backend("register",{firebase_id_token:identity.idToken,email,full_name:String(values.get("full_name")||"").trim(),password});
-    saveSession(result);
-   }catch(error){
-    if(error.status===409)throw new Error("Email sudah terdaftar. Silakan masuk menggunakan akun yang sudah ada.");
-    throw error;
-   }
+   const result=await backend("register",{firebase_id_token:identity.idToken,email,full_name:String(values.get("full_name")||"").trim(),password});
+   saveSession(result);
   }
  }catch(error){
   const code=String(error.message||"");
