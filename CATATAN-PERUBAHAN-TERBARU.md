@@ -6,8 +6,8 @@ Dokumen ini adalah satu-satunya catatan progres berjalan. Setelah pekerjaan berm
 - Branch: `main`
 - Commit kode aplikasi terakhir: `e423e8454f881c2ea2e5c22117b629cd278bf972` (cleanup multipart).
 - Commit pembersihan duplikasi CSS terbaru: `637e90ab19f9d7f2c68bcef6d1fd9599e1365687`.
-- Commit catatan audit terbaru: `a553d4428169e4e0ecbda0a880fdbcedad4b3f6a`.
-- Head MAIN saat pembaruan catatan ini: `a553d4428169e4e0ecbda0a880fdbcedad4b3f6a`.
+- Commit catatan audit sebelumnya: `a553d4428169e4e0ecbda0a880fdbcedad4b3f6a`.
+- Head MAIN saat pembaruan catatan ini: `edbab91d41729013fce76bb1f5bce45c25e59ac6`.
 - Tanggal: 24 Desember 2026.
 - Fokus aktif: tunggu workflow APK/API untuk commit pembersihan CSS, lalu lanjutkan uji runtime composer foto/video, port aksi Feed, Chat dua akun, dan PWA offline.
 
@@ -48,12 +48,12 @@ Dokumen ini adalah satu-satunya catatan progres berjalan. Setelah pekerjaan berm
 ### Belum selesai
 1. Uji runtime composer media sungguhan di browser dan APK: foto tunggal, banyak foto, video, batas ukuran/durasi, pembatalan, jaringan terputus/resume, thumbnail gagal, publikasi gagal, dan cleanup media yatim.
 2. Audit kontrak upload multipart end-to-end: bentuk respons `list-parts`, penandatanganan part, complete/abort, jenis MIME yang diterima Worker, serta struktur `media_items`.
-3. Port dan uji sisa aksi Feed ke shell utama: komentar (7 terbaru + lihat semua/sembunyikan), follow pemilik, simpan/laporkan posting, analitik pemilik, filter/paginasi, dan draft. Pastikan seluruh tombol memiliki handler.
+3. Port dan uji sisa aksi Feed ke shell utama: komentar saat ini masih memakai `prompt` dan belum menampilkan 7 komentar terbaru; tombol simpan/laporkan belum muncul di `postCard`; backend laporan tersedia, endpoint simpan perlu dipastikan sebelum UI dipasang. Lanjutkan follow pemilik, analitik pemilik, filter/paginasi, dan draft. Pastikan seluruh tombol memiliki handler.
 4. Uji Chat runtime dua akun: handshake WebSocket, kirim/terima, tidak ada pesan ganda, reconnect/offline, unread badge/mark-as-read, foto/video/file/lokasi, pencarian, pin, dan fallback polling.
-6. Validasi Service Worker v42 di browser/PWA: instalasi, precache aset shell, pembaruan cache, dan mode offline.
-7. Uji seluruh Feed dan Chat pada web/APK. Hapus kode lama seperti `feed.js` hanya setelah seluruh fitur pengganti terbukti lengkap, semua referensi diperiksa, dan runtime test lulus.
-8. Setelah uji selesai, lakukan audit keamanan/otorisasi route Chat, akses lampiran, batas file, lokasi, presence, broadcast, retry, dan idempotensi.
-9. Periksa apakah ada kebutuhan migrasi Durable Object tambahan sebelum deployment; jangan melakukan deployment hanya berdasarkan keberadaan binding.
+5. Validasi Service Worker v42 di browser/PWA: instalasi, precache aset shell, pembaruan cache, dan mode offline.
+6. Uji seluruh Feed dan Chat pada web/APK. Hapus kode lama seperti `feed.js` hanya setelah seluruh fitur pengganti terbukti lengkap, semua referensi diperiksa, dan runtime test lulus.
+7. Setelah uji selesai, lakukan audit keamanan/otorisasi route Chat, akses lampiran, batas file, lokasi, presence, broadcast, retry, dan idempotensi.
+8. Periksa apakah ada kebutuhan migrasi Durable Object tambahan sebelum deployment; jangan melakukan deployment hanya berdasarkan keberadaan binding.
 
 ## 2. Keputusan produk dan arsitektur yang wajib dipertahankan
 
