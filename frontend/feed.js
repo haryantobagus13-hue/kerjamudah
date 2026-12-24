@@ -209,7 +209,7 @@ function bindFeedActions(){
  document.querySelectorAll("[data-save-post]").forEach(b=>b.onclick=async()=>{if(!requireAuth())return;const saved=b.dataset.saved==="true";b.disabled=true;try{const result=await api("/api/feed/posts/"+b.dataset.savePost+"/save",{method:saved?"DELETE":"POST",body:"{}"});b.dataset.saved=result.saved?"true":"false";b.textContent=result.saved?"Tersimpan":"Simpan";toast(result.saved?"Postingan disimpan.":"Postingan dihapus dari Simpan.");}catch(e){toast(e.message)}finally{b.disabled=false}});
  document.querySelectorAll('[data-action="share"]').forEach(b=>b.onclick=async()=>{
   const url=location.origin+location.pathname+"?post="+b.dataset.id;
-  try{if(navigator.share)await navigator.share({title:"Postingan KerjaMudah",url});else{await navigator.clipboard.writeText(url);toast("Tautan postingan disalin.")}}catch{}
+  try{if(navigator.share)await navigator.share({title:"Postingan KerjaMudah",url});else{await navigator.clipboard.writeText(url);toast("Tautan postingan disalin.")}const count=b.querySelector(".post-share-count");if(count)count.textContent=String(Number(count.textContent||0)+1);}catch{}
  });
  document.querySelectorAll('[data-action="like"]').forEach(b=>b.onclick=async()=>{
   if(!requireAuth())return;
