@@ -6,13 +6,22 @@ Dokumen ini adalah satu-satunya catatan progres berjalan. Setelah pekerjaan berm
 - Branch: `main`
 - Head MAIN sebelum pembaruan catatan ini: `b2611ad4ad604162a5a7f5735585f25394bb66f6`.
 - Tanggal: 25 Desember 2026.
-- Fokus aktif: verifikasi runtime unggah Feed, penguncian scroll/unduhan saat modal, cache satu halaman 30 detik, koneksi, dan editor foto profil/sampul; selesaikan pemeriksaan Signed Release APK serta uji emulator.
-- Selesai terbaru: memperbaiki selector formulir unggah yang menghentikan proses sebelum upload; memperbaiki selector pemulihan modal; modal unggah/notifikasi mengunci latar dan menghentikan media; perpindahan SPA menyimpan satu halaman sebelumnya dengan event listener tetap utuh selama maksimal 30 detik dan membuang cache medianya setelah kedaluwarsa; retry hanya untuk GET/HEAD agar POST tidak terkirim ganda; foto sampul dan avatar dapat diganti langsung dari Profil; editor foto di Pengaturan dihapus; gaya riwayat, teks bantuan, dan kontrol pilih semua diperhalus.
+
+### Perbaikan sesi login website (25 Desember 2026)
+- Temuan akar masalah: halaman utama sosial `frontend/index.html` hanya memuat `app-v2.js`, tidak memuat `session.js`. Padahal proses login menyimpan access token yang berlaku 15 menit dan refresh token; tanpa modul sesi pada halaman utama, token tidak diperbarui dan sesi dapat dianggap tidak aktif setelah token kedaluwarsa.
+- Perbaikan MAIN: `index.html` kini memuat `session.js` sebelum `app-v2.js`; `app-v2.js` menunggu `window.KM_SESSION.ready` (pemulihan/validasi sesi) sebelum memulai feed, chat realtime, notifikasi, dan rekomendasi. Token/refresh token tetap memakai penyimpanan yang sama, dan endpoint/API serta data akun tidak diubah.
+- Cache Service Worker dinaikkan dari `kerjamudah-preview-v45` ke `kerjamudah-preview-v46`; URL versi `session.js` dan `app-v2.js` diperbarui agar browser mengambil file baru.
+- Commit perubahan: `3e2ea9b` (index), `2e0ef8b` (bootstrap), `56d8c13` (cache). Perubahan sudah berada di MAIN.
+- Status verifikasi: pemeriksaan sumber menunjukkan urutan skrip dan gate sesi sudah terpasang. Deploy Pages, uji login email/Google, refresh token setelah kedaluwarsa, reload halaman, navigasi ke Profil/Chat, dan pengujian browser masih harus dikonfirmasi sebelum dinyatakan tuntas.
+- Keamanan/data: tidak mengubah database, akun, kata sandi, token pengguna yang tersimpan, atau Worker API. Pengguna tidak perlu mendaftar ulang.
+
+- Fokus aktif: verifikasi perbaikan sesi login website; lanjutkan uji runtime unggah Feed, modal, cache satu halaman 30 detik, koneksi, foto profil/sampul, dan build APK terbaru.
+- Selesai terbaru: memperbaiki akar masalah sesi login website dengan memuat modul sesi pada halaman utama dan menunggu pemulihan/validasi sesi sebelum boot aplikasi; perubahan unggah, modal, cache navigasi 30 detik, koneksi, editor avatar/sampul, dan pemolesan UI tetap dipertahankan.
 - Database produksi: kolom `user_profiles.cover_url` ditambahkan secara aditif melalui migrasi `0014_profile_cover_image.sql`; perubahan diuji pada branch migrasi sementara, diterapkan ke branch produksi, lalu diperiksa kembali. Kolom tersedia; perubahan tidak menghapus atau mengubah baris profil lama. Worker production deployment run `51635106881` berhasil, termasuk validasi kode, dry-run Wrangler, deploy, smoke test health/feed, dan pemeriksaan homepage publik.
 
 - Pembaruan verifikasi terbaru: Pages production project `kerjamudah` berhasil deploy dari branch MAIN untuk commit cache 30 detik (`92f0ed2e4b1dce589796f7b6532a5d1a8c460777`) dan commit catatan (`8c0aa2ef29db421242ab3041e06963ac2a46257b`); deployment terbaru berstatus success. API checks pada commit kode cache 30 detik lulus (`51637766747`), termasuk `npm run check`, Wrangler dry-run, dan sintaks seluruh JavaScript frontend. Debug APK (`51637766794`) dan Signed Release APK (`51637766743`) masih berjalan; tahap build APK, signature/package verification, dan emulator belum selesai.
 - Belum selesai: uji manual unggah foto/video dengan akun aktif; uji ganti sampul/avatar dari galeri dan reload; uji navigasi kembali sebelum/sesudah 30 detik, modal unggah/notifikasi, serta pemulihan koneksi; tunggu API checks dan Signed Release APK terbaru.
-- Langkah berikut: pastikan workflow commit terbaru lulus, verifikasi Worker produksi dan website, lalu uji alur nyata di browser/emulator sebelum menyatakan APK siap.
+- Langkah berikut: pastikan deploy Pages dari commit login selesai, lalu uji login dan refresh sesi di browser. Setelah itu lanjutkan pengujian runtime fitur Feed/Profil dan verifikasi APK.
 
 ### Perbaikan unggah, navigasi, koneksi, dan profil (25 Desember 2026)
 - Unggah Beranda: selector ID formulir yang keliru (`$("#postForm")` padahal helper memakai `getElementById`) diperbaiki menjadi selector ID yang benar. Selector tombol tutup modal pada jalur pemulihan error juga diperbaiki. Ini adalah penyebab konkret handler berhenti setelah tombol menampilkan “Menyiapkan…”, sebelum unggahan dimulai.
