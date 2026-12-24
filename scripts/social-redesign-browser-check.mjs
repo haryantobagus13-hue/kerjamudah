@@ -118,6 +118,17 @@ try{
  await page.locator(".gallery-viewer-next").click();
  assert(await page.locator(".gallery-viewer-count").textContent()==="5 / 6","Navigasi galeri harus dapat membuka foto berikutnya.");
  await page.locator(".gallery-viewer-close").click();
+ await page.locator('button[data-create="info"]').click();
+ assert(await page.locator("#createDialog").evaluate(el=>el.open),"Dialog buat postingan harus terbuka.");
+ assert(await page.locator("#postMedia").getAttribute("multiple")!==null,"Pemilih lampiran harus mendukung beberapa foto.");
+ await page.locator("#postMedia").setInputFiles([
+  {name:"foto-1.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/S5cAAAAASUVORK5CYII=","base64")},
+  {name:"foto-2.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/S5cAAAAASUVORK5CYII=","base64")}
+ ]);
+ assert(await page.locator("#postMediaPreview .post-media-preview-item").count()===2,"Dua foto yang dipilih harus tampil sebagai pratinjau.");
+ await page.locator("#postMediaPreview [data-remove-post-media]").first().click();
+ assert(await page.locator("#postMediaPreview .post-media-preview-item").count()===1,"Foto yang dihapus harus hilang dari pratinjau.");
+ await page.locator('[data-close="createDialog"]').click();
  const firstComments=page.locator('.post-comments[data-comments-for="11111111-1111-4111-8111-111111111111"]');
  await page.waitForFunction(()=>document.querySelectorAll('.post-comments[data-comments-for="11111111-1111-4111-8111-111111111111"] .post-comment').length===5);
  assert(await firstComments.locator(".post-comment").count()===5,"Feed harus membatasi komentar awal menjadi lima.");
