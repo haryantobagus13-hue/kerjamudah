@@ -1,0 +1,81 @@
+name: Import clean KerjaMudah baseline from ZIP
+
+on:
+  push:
+    branches:
+      - feat/kerjamudah-redesign-v1-cleanup
+    paths:
+      - kerjamudah-redesign-v1.zip
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kerjamudah-zip-import
+  cancel-in-progress: false
+
+jobs:
+  replace-branch-tree:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout target branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+
+      - name: Safely extract and replace branch contents
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 <<'PY'
+          from pathlib import Path, PurePosixPath
+          from zipfile import ZipFile
+          import shutil
+          import stat
+          import subprocess
+          import tempfile
+
+          archive = Path("kerjamudah-redesign-v1.zip")
+          if not archive.is_file():
+              raise SystemExit("Expected kerjamudah-redesign-v1.zip at repository root.")
+
+          with ZipFile(archive) as zf:
+              infos = zf.infolist()
+              files = [i for i in infos if not i.is_dir()]
+              if len(files) != 130:
+                  raise SystemExit(f"Unexpected archive file count: {len(files)} (expected 130).")
+              for info in infos:
+                  name = info.filename
+                  path = PurePosixPath(name)
+                  if path.is_absolute() or ".." in path.parts or "\\" in name:
+                      raise SystemExit(f"Unsafe ZIP path rejected: {name}")
+                  if not name.startswith("kerjamudah-main/"):
+                      raise SystemExit(f"Unexpected top-level ZIP path: {name}")
+                  mode = (info.external_attr >> 16) & 0xFFFF
+                  if stat.S_ISLNK(mode):
+                      raise SystemExit(f"ZIP symlink rejected: {name}")
+
+              with tempfile.TemporaryDirectory(prefix="kerjamudah-import-") as tmp:
+                  zf.extractall(tmp)
+                  source = Path(tmp) / "kerjamudah-main"
+                  if not source.is_dir():
+                      raise SystemExit("Expected kerjamudah-main/ directory was not found.")
+
+                  tracked = subprocess.check_output(["git", "ls-files", "-z"])
+                  paths = [p.decode() for p in tracked.split(b"\\0") if p]
+                  if paths:
+                      subprocess.run(["git", "rm", "-f", "--", *paths], check=True)
+
+                  shutil.copytree(source, Path("."), dirs_exist_ok=True)
+
+          archive.unlink(missing_ok=True)
+          subprocess.run(["git", "add", "-A"], check=True)
+          staged = subprocess.run(["git", "diff", "--cached", "--quiet"])
+          if staged.returncode == 0:
+              raise SystemExit("Import produced no changes; refusing an empty commit.")
+          subprocess.run(["git", "config", "user.name", "github-actions[bot]"], check=True)
+          subprocess.run(["git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"], check=True)
+          subprocess.run(["git", "commit", "-m", "Import clean KerjaMudah redesign baseline from ZIP"], check=True)
+          subprocess.run(["git", "push", "origin", f"HEAD:refs/heads/{__import__('os').environ['GITHUB_REF_NAME']}"], check=True)
+          PY
