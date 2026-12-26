@@ -3,7 +3,7 @@ name: KerjaMudah social redesign browser checks
 on:
   push:
     branches:
-      - feat/social-purple-redesign
+      - feat/kerjamudah-redesign-v1-cleanup
     paths:
       - "frontend/**"
       - "worker/**"
@@ -16,13 +16,13 @@ permissions:
 
 jobs:
   browser-preview:
-    if: github.ref_name == 'feat/social-purple-redesign'
+    if: github.ref_name == 'feat/kerjamudah-redesign-v1-cleanup'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: feat/social-purple-redesign
+          ref: feat/kerjamudah-redesign-v1-cleanup
       - uses: actions/setup-node@v4
         with:
           node-version: 22
