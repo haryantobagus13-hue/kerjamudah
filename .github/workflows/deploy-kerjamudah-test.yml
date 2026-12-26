@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - feat/social-purple-redesign
+      - feat/kerjamudah-redesign-v1-cleanup
     paths:
       - "worker/**"
       - "frontend/**"
@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   validate-test-config:
-    if: github.ref_name == 'feat/social-purple-redesign'
+    if: github.ref_name == 'feat/kerjamudah-redesign-v1-cleanup'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -30,7 +30,7 @@ jobs:
       - name: Checkout selected branch
         uses: actions/checkout@v4
         with:
-          ref: feat/social-purple-redesign
+          ref: feat/kerjamudah-redesign-v1-cleanup
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -48,7 +48,7 @@ jobs:
 
   deploy-test-worker:
     needs: validate-test-config
-    if: success() && github.ref_name == 'feat/social-purple-redesign'
+    if: success() && github.ref_name == 'feat/kerjamudah-redesign-v1-cleanup'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -57,7 +57,7 @@ jobs:
       - name: Checkout selected branch
         uses: actions/checkout@v4
         with:
-          ref: feat/social-purple-redesign
+          ref: feat/kerjamudah-redesign-v1-cleanup
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -79,14 +79,14 @@ jobs:
 
   browser-preview:
     needs: deploy-test-worker
-    if: success() && github.ref_name == 'feat/social-purple-redesign'
+    if: success() && github.ref_name == 'feat/kerjamudah-redesign-v1-cleanup'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - name: Checkout selected branch
         uses: actions/checkout@v4
         with:
-          ref: feat/social-purple-redesign
+          ref: feat/kerjamudah-redesign-v1-cleanup
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
