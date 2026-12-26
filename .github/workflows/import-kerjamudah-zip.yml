@@ -31,6 +31,7 @@ jobs:
           python3 <<'PY'
           from pathlib import Path, PurePosixPath
           from zipfile import ZipFile
+          import os
           import shutil
           import stat
           import subprocess
@@ -63,7 +64,7 @@ jobs:
                       raise SystemExit("Expected kerjamudah-main/ directory was not found.")
 
                   tracked = subprocess.check_output(["git", "ls-files", "-z"])
-                  paths = [p.decode() for p in tracked.split(b"\\0") if p]
+                  paths = [p.decode() for p in tracked.split(bytes([0])) if p]
                   if paths:
                       subprocess.run(["git", "rm", "-f", "--", *paths], check=True)
 
@@ -74,8 +75,10 @@ jobs:
           staged = subprocess.run(["git", "diff", "--cached", "--quiet"])
           if staged.returncode == 0:
               raise SystemExit("Import produced no changes; refusing an empty commit.")
+          if staged.returncode != 1:
+              raise SystemExit("Unable to inspect staged import changes.")
           subprocess.run(["git", "config", "user.name", "github-actions[bot]"], check=True)
           subprocess.run(["git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"], check=True)
           subprocess.run(["git", "commit", "-m", "Import clean KerjaMudah redesign baseline from ZIP"], check=True)
-          subprocess.run(["git", "push", "origin", f"HEAD:refs/heads/{__import__('os').environ['GITHUB_REF_NAME']}"], check=True)
+          subprocess.run(["git", "push", "origin", f"HEAD:refs/heads/{os.environ['GITHUB_REF_NAME']}"], check=True)
           PY
